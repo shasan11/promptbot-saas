@@ -7,7 +7,6 @@ use App\Http\Controllers\Tenant\Admin\Administration\BusinessHourController;
 use App\Http\Controllers\Tenant\Admin\Administration\DepartmentController;
 use App\Http\Controllers\Tenant\Admin\Administration\HolidayController;
 use App\Http\Controllers\Tenant\Admin\Administration\InvitationController;
-use App\Http\Controllers\Tenant\Admin\Administration\OverviewController;
 use App\Http\Controllers\Tenant\Admin\Administration\RoleController;
 use App\Http\Controllers\Tenant\Admin\Administration\TeamController;
 use App\Http\Controllers\Tenant\Admin\Administration\UserController as AdministrationUserController;
@@ -76,6 +75,8 @@ use App\Http\Controllers\Tenant\Admin\Task\TaskController;
 use App\Http\Controllers\Tenant\Admin\Ticket\TicketController;
 use App\Http\Controllers\Tenant\Admin\Ticket\TicketSettingsController;
 use App\Http\Controllers\Tenant\Auth\TenantAuthenticatedSessionController;
+use App\Http\Controllers\Tenant\Auth\TenantNewPasswordController;
+use App\Http\Controllers\Tenant\Auth\TenantPasswordResetLinkController;
 use App\Http\Controllers\Tenant\Channel\InboundEmailController;
 use App\Http\Controllers\Tenant\Channel\InboundInstagramController;
 use App\Http\Controllers\Tenant\Channel\InboundMessengerController;
@@ -113,6 +114,21 @@ Route::middleware([
         Route::redirect('/tenant/login', '/login');
         Route::get('/login', [TenantAuthenticatedSessionController::class, 'create'])->name('tenant.login');
         Route::post('/login', [TenantAuthenticatedSessionController::class, 'store']);
+
+        // Password recovery for workspace staff. Customers had a full reset
+        // flow through the portal guard and staff had none, so a locked-out
+        // agent could only be restored by another administrator.
+        Route::get('/forgot-password', [TenantPasswordResetLinkController::class, 'create'])->name('tenant.password.request');
+        Route::post('/forgot-password', [TenantPasswordResetLinkController::class, 'store'])
+            // Rate limited on top of the broker's own throttle: the broker
+            // throttles per address, this throttles per client, which is what
+            // stops the endpoint being used to enumerate accounts.
+            ->middleware('throttle:6,1')
+            ->name('tenant.password.email');
+        Route::get('/reset-password/{token}', [TenantNewPasswordController::class, 'create'])->name('tenant.password.reset');
+        Route::post('/reset-password', [TenantNewPasswordController::class, 'store'])
+            ->middleware('throttle:6,1')
+            ->name('tenant.password.store');
 
         Route::get('/invitation/{token}', [InvitationAcceptController::class, 'show'])->name('tenant.invitation.show');
         Route::post('/invitation/{token}/accept', [InvitationAcceptController::class, 'accept'])->name('tenant.invitation.accept');
@@ -154,6 +170,10 @@ Route::middleware([
         Route::put('/profile/password', [ProfileController::class, 'password'])->name('profile.password');
         Route::get('/search', SearchController::class)->name('search');
         Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+        // Polled by the open tab to raise desktop notifications, which cannot
+        // ride Inertia's shared props because they must appear without a page
+        // navigation. Throttled because every open tab hits it on a timer.
+        Route::get('/notifications/feed', [NotificationController::class, 'feed'])->middleware('throttle:60,1')->name('notifications.feed');
         Route::put('/notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
         Route::put('/notifications/{id}/read', [NotificationController::class, 'read'])->name('notifications.read');
         Route::put('/notification-preferences', [NotificationController::class, 'preference'])->name('notifications.preferences');
@@ -195,6 +215,10 @@ Route::middleware([
         // of the same fields the edit form already displays would be a second
         // place to keep in sync for no gain.
         Route::resource('bot-profiles', BotProfileController::class)->except('show');
+        // Runs a real generation against the saved profile so an admin can hear
+        // the voice they configured. POST because it costs a provider call and
+        // must not be replayable from a bookmark or prefetch.
+        Route::post('bot-profiles/{botProfile}/preview', [BotProfileController::class, 'preview'])->name('bot-profiles.preview');
 
         Route::prefix('inbox')->name('inbox.')->group(function (): void {
             Route::get('/', [ConversationController::class, 'index'])->name('index');
@@ -203,6 +227,14 @@ Route::middleware([
             Route::put('{conversation}', [ConversationController::class, 'update'])->name('update');
             Route::post('{conversation}/assign', [ConversationController::class, 'assign'])->name('assign');
             Route::post('{conversation}/follow', [ConversationController::class, 'follow'])->name('follow');
+            // Taking over from the AI is implicit — it happens on a teammate's
+            // first reply — so handing back has to be explicit, or a
+            // conversation stays owned by a human forever and silently stops
+            // being auto-answered.
+            // Batch triage. Authorisation is re-checked per conversation
+            // inside the controller, never once for the whole batch.
+            Route::post('bulk', [ConversationController::class, 'bulk'])->name('bulk');
+            Route::post('{conversation}/return-to-ai', [ConversationController::class, 'returnToAi'])->name('return-to-ai');
             Route::post('{conversation}/ai', [AIInboxCopilotController::class, 'run'])->middleware(['tenant.feature:ai_platform', 'throttle:20,1'])->name('ai.run');
             Route::post('messages/{message}/attachments', [AttachmentController::class, 'store'])->name('attachments.store');
             Route::get('attachments/{attachment}/download', [AttachmentController::class, 'download'])->middleware('signed')->name('attachments.download');
@@ -264,7 +296,8 @@ Route::middleware([
         Route::redirect('/settings', '/administration/workspace/general')->name('settings.edit');
 
         Route::prefix('administration')->name('administration.')->group(function (): void {
-            Route::get('/', OverviewController::class)->name('index');
+            // The overview page is gone; Configuration opens on Users.
+            Route::redirect('/', '/administration/users')->name('index');
 
             Route::post('users/bulk-action', [AdministrationUserController::class, 'bulkAction'])->name('users.bulk-action');
             Route::post('users/{user}/activate', [AdministrationUserController::class, 'activate'])->name('users.activate');

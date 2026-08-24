@@ -132,7 +132,34 @@ class AgentConfigurationService
         ];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * What a deployed version pins.
+     *
+     * Deliberately *not* extended with the behaviour-and-voice fields added to
+     * `BotProfile`. Those two configurations answer different questions and
+     * have different lifecycles:
+     *
+     *   - An Agent version pins what the agent *is* — its instructions, model,
+     *     limits, tools and security posture, including `require_citations`,
+     *     which is the one behaviour input that can tighten the knowledge
+     *     policy. Pinning matters here because redeploying is a deliberate,
+     *     audited act and a workspace needs to be able to roll one back.
+     *
+     *   - A BotProfile describes how the business *sounds* on a channel, and
+     *     is read live at reply time. That is intentional: changing "reply in
+     *     the customer's language" or softening the tone should take effect on
+     *     the next message, not require redeploying every agent attached to
+     *     every channel. A workspace editing its voice does not think of
+     *     itself as changing an agent.
+     *
+     * The consequence to be aware of: editing a bot profile changes how
+     * already-deployed agents speak, immediately and without a new version.
+     * That is the intended product behaviour, not an oversight — the profile
+     * screen says so, and every reply records the behaviour that produced it
+     * in message metadata so a past reply can still be explained.
+     *
+     * @return array<string, mixed>
+     */
     public function snapshot(Agent $agent): array
     {
         return collect($agent->only(['agent_key','name','description','purpose','system_instructions','provider_config_id','model','model_parameters','deployment_mode','require_citations','human_approval_mode','auto_reply_enabled','memory_enabled','memory_strategy','max_context_tokens','max_tool_calls','max_steps','timeout_seconds','fallback_behavior']))->all();

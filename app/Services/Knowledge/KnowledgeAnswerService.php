@@ -38,9 +38,17 @@ class KnowledgeAnswerService
      *                                         voice without being able to
      *                                         weaken the grounding and
      *                                         anti-fabrication rules.
+     * @param  bool  $inlineCitations  Whether the surface receiving this answer
+     *                                 can render `[1]`-style markers. False for
+     *                                 every customer channel by default: the
+     *                                 markers were being generated here and
+     *                                 regex-stripped downstream, which mangled
+     *                                 punctuation and occasionally left orphan
+     *                                 brackets. Not asking for them is both
+     *                                 cleaner and one fewer lossy step.
      * @return array<string, mixed>
      */
-    public function answer(RetrievalOutcome $outcome, string $question, ?string $styleInstruction = null): array
+    public function answer(RetrievalOutcome $outcome, string $question, ?string $styleInstruction = null, bool $inlineCitations = true): array
     {
         if ($outcome->isEmpty()) {
             return [
@@ -53,7 +61,7 @@ class KnowledgeAnswerService
 
         if ($this->features->isEnabled(self::FEATURE_KEY)) {
             try {
-                return $this->generate($outcome, $question, $styleInstruction);
+                return $this->generate($outcome, $question, $styleInstruction, $inlineCitations);
             } catch (AIException $exception) {
                 report($exception);
                 // Fall through to the extractive preview — a broken provider
@@ -67,11 +75,11 @@ class KnowledgeAnswerService
     }
 
     /** @return array<string, mixed> */
-    private function generate(RetrievalOutcome $outcome, string $question, ?string $styleInstruction = null): array
+    private function generate(RetrievalOutcome $outcome, string $question, ?string $styleInstruction = null, bool $inlineCitations = true): array
     {
         $result = $this->ai->forPurpose(AIPurpose::RagAnswer)->chat(new ChatRequest(
             messages: [
-                new ChatMessage('system', trim($this->systemPrompt().($styleInstruction ? "\n\nStyle for this workspace:\n".$styleInstruction : ''))),
+                new ChatMessage('system', trim($this->systemPrompt($inlineCitations).($styleInstruction ? "\n\nStyle for this workspace:\n".$styleInstruction : ''))),
                 new ChatMessage('user', "Context:\n{$outcome->context}\n\nQuestion: {$question}"),
             ],
             // 0.2 read as near-extractive in practice — the model leaned on
@@ -144,9 +152,9 @@ class KnowledgeAnswerService
         return $topScore >= 0.75 ? 'high' : ($topScore >= 0.45 ? 'medium' : 'low');
     }
 
-    private function systemPrompt(): string
+    private function systemPrompt(bool $inlineCitations = true): string
     {
-        return <<<'PROMPT'
+        $prompt = <<<'PROMPT'
             You are a warm, professional customer support agent. You are talking
             directly to a customer, not summarizing a document for a colleague.
 
@@ -172,13 +180,22 @@ class KnowledgeAnswerService
               guess or pad the answer with unrelated material.
 
             Citations:
-            - Cite the source of each claim inline using [1], [2], etc., matching
-              the order excerpts appear in the reference material. Citations
-              support the sentence; they are not the sentence.
+            {{CITATIONS}}
 
             Never mention "the context," "the provided material," "excerpts," or
             any other system/internal detail — just answer like a person who
             already knows the answer.
             PROMPT;
+
+        // Asking for markers a surface cannot render was the root of the
+        // "[1]" bug: they were generated here and stripped downstream, and
+        // stripping is lossy. When the caller says the surface has no way to
+        // present them, they are simply never produced.
+        return str_replace('{{CITATIONS}}', $inlineCitations
+            ? "- Cite the source of each claim inline using [1], [2], etc., matching\n"
+                ."  the order excerpts appear in the reference material. Citations\n"
+                .'  support the sentence; they are not the sentence.'
+            : "- Do not write citation markers such as [1] or [2]. Source attribution\n"
+                .'  is handled outside your reply.', $prompt);
     }
 }

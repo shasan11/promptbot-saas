@@ -1,4 +1,4 @@
-import Pagination from '@/Components/Superadmin/Pagination';
+import Pagination from '@/Components/UI/Pagination';
 import CustomersShell from '@/Components/Tenant/Customers/CustomersShell';
 import Avatar from '@/Components/UI/Avatar';
 import Badge from '@/Components/UI/Badge';

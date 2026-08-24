@@ -70,7 +70,7 @@ export default function UploadZone({
                     addFiles(event.dataTransfer.files);
                 }}
                 className={`rounded-lg border-2 border-dashed p-8 text-center transition-colors ${
-                    dragging ? 'border-brand-400 bg-brand-50' : 'border-slate-300 bg-slate-50/60'
+                    dragging ? 'border-brand-400 bg-brand-500/10' : 'border-slate-300 bg-slate-50/60'
                 }`}
             >
                 <FileUp className="mx-auto h-8 w-8 text-slate-400" aria-hidden="true" />

@@ -26,7 +26,10 @@ class ProfileController extends Controller
                 'jobTitle' => $user->job_title,
                 'locale' => $user->locale ?: 'en',
                 'timezone' => $user->timezone ?: config('app.timezone'),
-                'avatarUrl' => $user->avatar_path ? '/storage/'.ltrim($user->avatar_path, '/') : null,
+                // The public disk is tenant-suffixed by Stancl, so it must be
+                // served through the tenant-aware asset route rather than the
+                // central /storage symlink.
+                'avatarUrl' => $user->avatar_path ? tenant_asset($user->avatar_path) : null,
                 'status' => $user->status->value,
                 'lastLoginAt' => $user->last_login_at,
                 'passwordChangedAt' => $user->password_changed_at,

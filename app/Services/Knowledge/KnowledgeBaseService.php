@@ -15,6 +15,7 @@ use App\Services\Knowledge\Embedding\EmbeddingProviderFactory;
 use App\Services\Tenant\TenantAuditLogService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 /**
  * Creating, configuring and retiring knowledge bases.
@@ -33,7 +34,22 @@ class KnowledgeBaseService
     {
         $this->limits->assertWithinLimit('knowledge_bases');
 
-        $provider = $this->providers->make($attributes['embedding_provider'] ?? (string) config('knowledge.embeddings.default_provider'));
+        $requestedProvider = $attributes['embedding_provider'] ?? (string) config('knowledge.embeddings.default_provider');
+
+        try {
+            $provider = $this->providers->make($requestedProvider);
+        } catch (InvalidArgumentException $exception) {
+            // A platform default can become unavailable after a provider is
+            // disabled or loses health. New workspaces must still be usable:
+            // fall back to the built-in engine when the user did not make an
+            // explicit provider choice. Explicit choices continue to surface
+            // the configuration error instead of silently changing engines.
+            if (array_key_exists('embedding_provider', $attributes) || $requestedProvider === 'local') {
+                throw $exception;
+            }
+
+            $provider = $this->providers->make('local');
+        }
 
         $base = KnowledgeBase::create(array_merge($attributes, [
             'slug' => $this->uniqueSlug($attributes['name']),

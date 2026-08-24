@@ -2,7 +2,7 @@ import Badge from '@/Components/UI/Badge';
 import Button from '@/Components/UI/Button';
 import EmptyState from '@/Components/UI/EmptyState';
 import Input from '@/Components/UI/Input';
-import Pagination from '@/Components/Superadmin/Pagination';
+import Pagination from '@/Components/UI/Pagination';
 import Select from '@/Components/UI/Select';
 import { HealthBadge, StatusBadge } from '@/Components/Tenant/Connections/ConnectionBadges';
 import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';

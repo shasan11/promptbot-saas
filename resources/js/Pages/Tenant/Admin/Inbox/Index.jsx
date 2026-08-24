@@ -1,8 +1,11 @@
-import Pagination from '@/Components/Superadmin/Pagination';
+import Pagination from '@/Components/UI/Pagination';
 import Avatar from '@/Components/UI/Avatar';
 import Badge from '@/Components/UI/Badge';
+import Button from '@/Components/UI/Button';
 import EmptyState from '@/Components/UI/EmptyState';
 import SearchInput from '@/Components/UI/SearchInput';
+import BulkActionBar from '@/Components/UI/BulkActionBar';
+import useBulkSelection from '@/Lib/useBulkSelection';
 import Select from '@/Components/UI/Select';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router } from '@inertiajs/react';
@@ -10,7 +13,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import {
     Archive,
     AtSign,
-    ChevronRight,
+    CircleAlert,
     CircleUserRound,
     Clock3,
     Inbox,
@@ -74,6 +77,17 @@ const priorityTone = {
     low: 'neutral',
 };
 
+const statusTone = {
+    open: 'info',
+    pending: 'warning',
+    waiting_on_customer: 'warning',
+    resolved: 'success',
+    closed: 'neutral',
+    snoozed: 'neutral',
+};
+
+const humanize = (value) => String(value || '').replaceAll('_', ' ');
+
 
 const formatDate = (date) => {
     if (!date) return '';
@@ -117,8 +131,19 @@ export default function Index({
     filters,
     teams,
     channels,
+    users = [],
+    overview = {},
 }) {
     const [search, setSearch] = useState(filters.search || '');
+    const selection = useBulkSelection(conversations.data.map((conversation) => conversation.id));
+
+    // Bulk requests preserve scroll and clear the selection on success, so the
+    // bar disappears exactly when the rows it referred to have been updated.
+    const runBulk = (payload) => router.post(
+        route('tenant.admin.inbox.bulk'),
+        { ids: selection.selected, ...payload },
+        { preserveScroll: true, preserveState: true, onSuccess: () => selection.clear() },
+    );
 
     const activeView = filters.view || 'all';
 
@@ -152,56 +177,37 @@ export default function Index({
         <AuthenticatedLayout title="Inbox">
             <Head title="Inbox" />
 
-            <div
-                className="
-                    overflow-hidden
-                    rounded-xl
-                    border border-slate-200
-                    bg-white
-                    shadow-sm
-                "
-            >
-                <div className="grid min-h-[calc(100vh-8rem)] lg:grid-cols-[190px_minmax(0,1fr)]">
+            <header className="mb-6 flex flex-col gap-4 border-b border-slate-200/80 pb-5 xl:flex-row xl:items-end xl:justify-between">
+                <div>
+                    <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-700">Customer conversations</p>
+                    <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">Inbox</h1>
+                    <p className="mt-1 text-sm text-slate-500">Triage what needs attention, then open a thread with the context already in view.</p>
+                </div>
+                <div className="grid grid-cols-3 gap-2 sm:w-auto">
+                    <button type="button" onClick={() => apply({ view: 'all' })} className="min-w-[6.5rem] rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left shadow-soft transition hover:border-brand-200 hover:bg-brand-50/40">
+                        <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500"><MailOpen className="h-3.5 w-3.5 text-brand-600" />Unread</span>
+                        <span className="mt-1 block text-lg font-bold tracking-tight text-slate-950">{overview.unread || 0}</span>
+                    </button>
+                    <button type="button" onClick={() => apply({ view: 'unassigned' })} className="min-w-[6.5rem] rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left shadow-soft transition hover:border-brand-200 hover:bg-brand-50/40">
+                        <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500"><UserRoundCheck className="h-3.5 w-3.5 text-brand-600" />Unassigned</span>
+                        <span className="mt-1 block text-lg font-bold tracking-tight text-slate-950">{overview.unassigned || 0}</span>
+                    </button>
+                    <button type="button" onClick={() => apply({ priority: 'urgent' })} className="min-w-[6.5rem] rounded-xl border border-rose-100 bg-rose-50/40 px-3 py-2.5 text-left shadow-soft transition hover:border-rose-200 hover:bg-rose-50">
+                        <span className="flex items-center gap-1.5 text-[11px] font-semibold text-rose-700"><CircleAlert className="h-3.5 w-3.5" />High priority</span>
+                        <span className="mt-1 block text-lg font-bold tracking-tight text-rose-950">{overview.urgent || 0}</span>
+                    </button>
+                </div>
+            </header>
+
+            <div className="grid gap-x-5 lg:grid-cols-[8rem_minmax(0,1fr)] xl:gap-x-7">
 
                     {/* ==========================================
                         INBOX SIDEBAR
                     =========================================== */}
 
-                    <aside
-                        className="
-                            border-b border-slate-200
-                            bg-slate-50/70
-                            lg:border-b-0
-                            lg:border-r
-                        "
-                    >
+                    <aside className="mb-4 border-b border-slate-200/70 pb-2 lg:mb-0 lg:border-b-0 lg:border-r lg:border-slate-200/70 lg:pb-0 lg:pr-3">
 
-                        {/* Desktop heading */}
-                        <div className="hidden px-4 pb-2 pt-5 lg:block">
-                            <div className="flex items-center gap-2">
-                                <div
-                                    className="
-                                        flex h-8 w-8
-                                        items-center justify-center
-                                        rounded-lg
-                                        bg-brand-50
-                                        text-brand-700
-                                    "
-                                >
-                                    <Inbox className="h-4 w-4" />
-                                </div>
-
-                                <div>
-                                    <h1 className="text-sm font-bold text-navy-900">
-                                        Inbox
-                                    </h1>
-
-                                    <p className="text-[11px] text-slate-400">
-                                        Conversations
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
+                        <p className="hidden px-2 pb-3 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400 lg:block">Views</p>
 
 
                         {/* Mobile horizontal views */}
@@ -210,7 +216,7 @@ export default function Index({
                                 sidebar-scroll
                                 flex gap-1
                                 overflow-x-auto
-                                px-3 py-3
+                                pb-3
                                 lg:hidden
                             "
                         >
@@ -232,22 +238,24 @@ export default function Index({
                                         className={`
                                             flex shrink-0
                                             items-center gap-1.5
-                                            rounded-lg
-                                            px-3 py-2
+                                            relative
+                                            px-2.5 py-2
                                             text-xs font-semibold
-                                            transition-all
+                                            transition-colors
                                             ${
                                                 active
                                                     ? `
-                                                        bg-white
                                                         text-brand-700
-                                                        shadow-sm
-                                                        ring-1
-                                                        ring-slate-200
+                                                        after:absolute
+                                                        after:bottom-0
+                                                        after:left-2.5
+                                                        after:right-2.5
+                                                        after:h-[2px]
+                                                        after:rounded-full
+                                                        after:bg-brand-500
                                                     `
                                                     : `
                                                         text-slate-500
-                                                        hover:bg-white
                                                         hover:text-slate-800
                                                     `
                                             }
@@ -264,11 +272,7 @@ export default function Index({
 
                         {/* Desktop sidebar views */}
                         <nav
-                            className="
-                                hidden space-y-1
-                                px-2.5 py-3
-                                lg:block
-                            "
+                            className="hidden space-y-0.5 lg:block"
                             aria-label="Inbox views"
                         >
                             {views.map((view) => {
@@ -287,36 +291,35 @@ export default function Index({
                                             })
                                         }
                                         className={`
-                                            group
+                                            group relative
                                             flex w-full
                                             items-center
-                                            gap-2.5
-                                            rounded-lg
-                                            px-2.5 py-2
+                                            gap-2
+                                            rounded-md
+                                            px-2 py-1.5
                                             text-left
-                                            text-[13px]
+                                            text-[12px]
                                             font-medium
-                                            transition-all
+                                            transition-colors
                                             ${
                                                 active
                                                     ? `
-                                                        bg-white
                                                         text-brand-700
-                                                        shadow-sm
-                                                        ring-1
-                                                        ring-slate-200/70
                                                     `
                                                     : `
-                                                        text-slate-600
-                                                        hover:bg-white
+                                                        text-slate-500
                                                         hover:text-slate-900
                                                     `
                                             }
                                         `}
                                     >
+                                        {active && (
+                                            <span className="absolute -left-3 h-5 w-[2px] rounded-full bg-brand-500" />
+                                        )}
+
                                         <Icon
                                             className={`
-                                                h-4 w-4
+                                                h-3.5 w-3.5
                                                 shrink-0
                                                 ${
                                                     active
@@ -334,9 +337,6 @@ export default function Index({
                                             {view.label}
                                         </span>
 
-                                        {active && (
-                                            <ChevronRight className="h-3.5 w-3.5 text-brand-400" />
-                                        )}
                                     </button>
                                 );
                             })}
@@ -354,14 +354,7 @@ export default function Index({
                             FILTER TOOLBAR
                         ======================================= */}
 
-                        <div
-                            className="
-                                border-b border-slate-200
-                                bg-white
-                                px-3 py-3
-                                sm:px-4
-                            "
-                        >
+                        <div className="pb-4">
                             <div
                                 className="
                                     flex flex-col gap-2.5
@@ -393,7 +386,7 @@ export default function Index({
                                 {/* Filters */}
                                 <div
                                     className="
-                                        grid grid-cols-2 gap-2
+                                        grid grid-cols-1 gap-2 sm:grid-cols-3
                                         md:flex
                                         md:shrink-0
                                     "
@@ -461,6 +454,18 @@ export default function Index({
                                             ),
                                         )}
                                     </Select>
+
+                                    <Select
+                                        value={filters.priority || ''}
+                                        onChange={(event) => apply({ priority: event.target.value })}
+                                        className="w-full md:w-36"
+                                    >
+                                        <option value="">Any priority</option>
+                                        <option value="urgent">Urgent</option>
+                                        <option value="high">High</option>
+                                        <option value="normal">Normal</option>
+                                        <option value="low">Low</option>
+                                    </Select>
                                 </div>
                             </div>
                         </div>
@@ -470,16 +475,9 @@ export default function Index({
                             LIST HEADER
                         ======================================= */}
 
-                        <div
-                            className="
-                                flex items-center justify-between
-                                border-b border-slate-100
-                                bg-slate-50/40
-                                px-4 py-2.5
-                            "
-                        >
+                        <div className="flex items-center justify-between gap-3 border-b border-slate-200/70 px-0.5 pb-2.5 pt-1">
                             <div className="min-w-0">
-                                <p className="text-xs font-semibold text-slate-600">
+                                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">
                                     {
                                         views.find(
                                             (view) =>
@@ -508,10 +506,10 @@ export default function Index({
                             CONVERSATIONS
                         ======================================= */}
 
-                        <div className="min-h-0 flex-1">
+                        <div className="min-h-0 flex-1 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-soft">
 
                             {conversations.data.length ? (
-                                <div className="divide-y divide-slate-100">
+                                <div className="divide-y divide-slate-200/70">
 
                                     {conversations.data.map(
                                         (conversation) => {
@@ -549,11 +547,24 @@ export default function Index({
                                                     ) ||
                                                 'Unknown';
 
+                                            const status = conversation.status || 'open';
+                                            const aiState = conversation.control_state === 'ai'
+                                                ? 'AI active'
+                                                : conversation.control_state === 'pending_human'
+                                                    ? 'Needs human'
+                                                    : 'Human owned';
+                                            const aiUrgency = conversation.ai_insight?.urgency;
+
                                             return (
+                                                <div key={conversation.public_uuid} className={`relative flex items-stretch transition-colors ${selection.isSelected(conversation.id) ? 'bg-brand-50/35' : ''}`}>
+                                                    <label className="flex shrink-0 cursor-pointer items-center pl-1.5 pr-1" onClick={(e) => e.stopPropagation()}>
+                                                        <span className="sr-only">Select conversation from {name}</span>
+                                                        <input type="checkbox" className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" checked={selection.isSelected(conversation.id)} onChange={() => selection.toggle(conversation.id)} />
+                                                    </label>
                                                 <Link
-                                                    key={
-                                                        conversation.public_uuid
-                                                    }
+
+
+
                                                     href={route(
                                                         'tenant.admin.inbox.show',
                                                         conversation.public_uuid,
@@ -562,15 +573,16 @@ export default function Index({
                                                         group
                                                         relative
                                                         block
-                                                        px-3 py-3
+                                                        min-w-0 flex-1
+                                                        px-3 py-4
                                                         transition-colors
-                                                        sm:px-4
+                                                        sm:px-3.5
                                                         ${
                                                             unread
-                                                                ? 'bg-brand-50/20'
-                                                                : 'bg-white'
+                                                                ? 'bg-brand-50/15'
+                                                                : 'bg-transparent'
                                                         }
-                                                        hover:bg-slate-50
+                                                        hover:bg-slate-50/70
                                                     `}
                                                 >
                                                     {/* Unread indicator */}
@@ -581,7 +593,8 @@ export default function Index({
                                                                 bottom-0
                                                                 left-0
                                                                 top-0
-                                                                w-[3px]
+                                                                w-[2px]
+                                                                rounded-r-full
                                                                 bg-brand-500
                                                             "
                                                         />
@@ -630,7 +643,7 @@ export default function Index({
                                                         {/* Main content */}
                                                         <div className="min-w-0">
 
-                                                            {/* Name */}
+                                                            {/* Customer and thread context */}
                                                             <div
                                                                 className="
                                                                     flex
@@ -671,7 +684,12 @@ export default function Index({
                                                                             }
                                                                         </Badge>
                                                                     )}
+                                                                <Badge tone={statusTone[status] || 'neutral'}>{humanize(status)}</Badge>
                                                             </div>
+
+                                                            {conversation.contact?.email && (
+                                                                <p className="mt-0.5 truncate text-xs text-slate-400">{conversation.contact.email}</p>
+                                                            )}
 
 
                                                             {/* Preview */}
@@ -743,6 +761,12 @@ export default function Index({
                                                                     ),
                                                                 )}
 
+                                                                <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${conversation.control_state === 'pending_human' ? 'bg-amber-50 text-amber-700' : conversation.control_state === 'human' ? 'bg-slate-100 text-slate-600' : 'bg-brand-50 text-brand-700'}`}>{aiState}</span>
+
+                                                                {aiUrgency && <Badge tone={aiUrgency === 'urgent' ? 'danger' : aiUrgency === 'high' ? 'warning' : 'neutral'}>AI: {humanize(aiUrgency)}</Badge>}
+
+                                                                <span className="text-[11px] text-slate-400">{conversation.message_count || 0} messages</span>
+
 
                                                                 {/* Mobile assignee */}
                                                                 <span
@@ -765,7 +789,7 @@ export default function Index({
                                                         <div
                                                             className="
                                                                 hidden
-                                                                min-w-[120px]
+                                                                min-w-[104px]
                                                                 shrink-0
                                                                 flex-col
                                                                 items-end
@@ -793,12 +817,12 @@ export default function Index({
                                                                 className="
                                                                     mt-2
                                                                     inline-flex
-                                                                    max-w-[140px]
+                                                                    max-w-[118px]
                                                                     items-center
                                                                     rounded-md
-                                                                    bg-slate-100
-                                                                    px-2
-                                                                    py-1
+                                                                    bg-slate-100/80
+                                                                    px-1.5
+                                                                    py-0.5
                                                                     text-[10px]
                                                                     font-medium
                                                                     capitalize
@@ -814,7 +838,7 @@ export default function Index({
                                                             <p
                                                                 className="
                                                                     mt-1.5
-                                                                    max-w-[140px]
+                                                                    max-w-[118px]
                                                                     truncate
                                                                     text-[11px]
                                                                     text-slate-400
@@ -846,6 +870,7 @@ export default function Index({
                                                     </span>
 
                                                 </Link>
+                                                </div>
                                             );
                                         },
                                     )}
@@ -877,14 +902,7 @@ export default function Index({
                         ======================================= */}
 
                         {conversations.data.length > 0 && (
-                            <div
-                                className="
-                                    border-t border-slate-200
-                                    bg-slate-50/30
-                                    px-3 py-3
-                                    sm:px-4
-                                "
-                            >
+                            <div className="border-t border-slate-200/70 px-1 py-3">
                                 <Pagination
                                     links={
                                         conversations.links
@@ -894,8 +912,23 @@ export default function Index({
                         )}
 
                     </section>
-                </div>
             </div>
+
+            <BulkActionBar count={selection.count} onClear={selection.clear} noun="conversation">
+                <Select
+                    aria-label="Assign selected conversations to"
+                    className="h-8 w-40 text-xs text-slate-900"
+                    value=""
+                    onChange={(event) => event.target.value && runBulk({ action: 'assign', assignee_id: event.target.value })}
+                >
+                    <option value="">Assign to…</option>
+                    <option value="">Unassigned</option>
+                    {users.map((user) => <option key={user.id} value={user.id}>{user.name}</option>)}
+                </Select>
+                <Button size="sm" variant="secondary" onClick={() => runBulk({ action: 'read' })}>Mark read</Button>
+                <Button size="sm" variant="secondary" onClick={() => runBulk({ action: 'status', status: 'resolved' })}>Resolve</Button>
+                <Button size="sm" variant="secondary" onClick={() => runBulk({ action: 'status', status: 'closed' })}>Close</Button>
+            </BulkActionBar>
         </AuthenticatedLayout>
     );
 }

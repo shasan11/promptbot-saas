@@ -12,9 +12,12 @@ use App\Models\Customer\CustomerActivity;
 use App\Models\Inbox\Conversation;
 use App\Models\Team;
 use App\Services\AI\AutonomousReplyService;
+use App\Services\AI\Response\CustomerIntentRouter;
+use App\Services\AI\Response\ResponseResult;
 use App\Services\Channels\WebChatAutoReplyService;
 use App\Services\Inbox\ConversationControlService;
 use App\Services\Inbox\ConversationReplyOrchestrator;
+use App\Services\Inbox\ConversationReplyPoster;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Mockery;
@@ -64,13 +67,25 @@ class ConversationControlTest extends TestCase
             WebChatWidget::create(['channel_id' => $channel->id, 'public_key' => Str::random(48), 'widget_name' => 'Support']);
         }
 
-        return Conversation::create(array_merge([
+        $conversation = Conversation::create(array_merge([
             'contact_id' => $contact->id,
             'channel_id' => $channel->id,
             'status' => 'open',
             'first_message_at' => now(),
             'last_message_at' => now(),
         ], $attributes));
+
+        // The orchestrator only ever runs because a customer message arrived,
+        // and delivery refuses to post over anything but an inbound message —
+        // a conversation with no messages at all is a state that cannot occur
+        // in production and would make these tests pass for the wrong reason.
+        $conversation->messages()->create([
+            'sender_type' => 'contact', 'sender_id' => $contact->id, 'sender_name' => $contact->display_name,
+            'direction' => 'inbound', 'message_type' => 'text', 'body' => 'Hello there.',
+            'status' => 'delivered', 'sent_at' => now(),
+        ]);
+
+        return $conversation;
     }
 
     private function control(): ConversationControlService
@@ -173,6 +188,76 @@ class ConversationControlTest extends TestCase
         tenancy()->end();
     }
 
+    /**
+     * A conversation must be able to get *out* of human ownership.
+     *
+     * Takeover is implicit — `ConversationService::reply()` calls
+     * `humanTookOver()` on a teammate's first reply — but nothing in the
+     * application ever called `returnToAi()`. Every conversation a human had
+     * ever answered stayed in `human` forever and silently stopped being
+     * auto-answered, which is indistinguishable from auto-reply being broken.
+     */
+    public function test_a_resolved_conversation_is_handed_back_to_the_ai(): void
+    {
+        [$tenant, $domain] = $this->createTenantWithDomain();
+        $agent = $this->createTenantUser($tenant, ['name' => 'Dana Agent'], 'Tenant Administrator');
+
+        tenancy()->initialize($tenant);
+        $conversation = $this->makeConversation();
+        $this->control()->humanTookOver($conversation, $agent);
+        $this->assertSame(ControlState::Human, $conversation->refresh()->control_state);
+        tenancy()->end();
+
+        // Resolving the thread returns it to the AI, so a later message from
+        // the same customer is answered rather than sitting unanswered.
+        $this->actingAs($agent, 'tenant')
+            ->put("http://{$domain}/inbox/{$conversation->public_uuid}", ['status' => 'resolved'])
+            ->assertRedirect();
+
+        tenancy()->initialize($tenant);
+        $this->assertSame(ControlState::Ai, $conversation->refresh()->control_state);
+        $this->assertTrue($conversation->control_state->allowsAutomatedReply());
+        tenancy()->end();
+
+        // And it can be handed back explicitly, without resolving.
+        tenancy()->initialize($tenant);
+        $second = $this->makeConversation();
+        $this->control()->humanTookOver($second, $agent);
+        tenancy()->end();
+
+        $this->actingAs($agent, 'tenant')
+            ->post("http://{$domain}/inbox/{$second->public_uuid}/return-to-ai")
+            ->assertRedirect();
+
+        tenancy()->initialize($tenant);
+        $this->assertSame(ControlState::Ai, $second->refresh()->control_state);
+        tenancy()->end();
+    }
+
+    /**
+     * A thread queued for a person must not be yanked back to the bot — that
+     * would strand a customer who explicitly asked for a human.
+     */
+    public function test_a_conversation_waiting_for_a_teammate_is_never_handed_back(): void
+    {
+        [$tenant, $domain] = $this->createTenantWithDomain();
+        $agent = $this->createTenantUser($tenant, ['name' => 'Dana Agent'], 'Tenant Administrator');
+
+        tenancy()->initialize($tenant);
+        $conversation = $this->makeConversation();
+        $this->control()->escalate($conversation, 'customer_requested_human');
+        $this->assertSame(ControlState::PendingHuman, $conversation->refresh()->control_state);
+        tenancy()->end();
+
+        $this->actingAs($agent, 'tenant')
+            ->post("http://{$domain}/inbox/{$conversation->public_uuid}/return-to-ai")
+            ->assertSessionHasErrors('control_state');
+
+        tenancy()->initialize($tenant);
+        $this->assertSame(ControlState::PendingHuman, $conversation->refresh()->control_state);
+        tenancy()->end();
+    }
+
     public function test_ai_failures_escalate_exactly_at_the_threshold_and_can_be_disabled(): void
     {
         [$tenant] = $this->createTenantWithDomain();
@@ -233,7 +318,7 @@ class ConversationControlTest extends TestCase
         foreach (['is this a human being answering me out of curiosity', 'my agent booked the flight'] as $innocuous) {
             $ordinary = $this->makeConversation();
             $engine = Mockery::mock(WebChatAutoReplyService::class);
-            $engine->shouldReceive('reply')->once()->andReturn(true);
+            $engine->shouldReceive('reply')->once()->andReturn(ResponseResult::answered('Sure — here is what I can tell you.'));
             $noAgent = Mockery::mock(AutonomousReplyService::class);
             $noAgent->shouldReceive('eligibleAgent')->andReturn(null);
 
@@ -292,7 +377,7 @@ class ConversationControlTest extends TestCase
         $autonomous = Mockery::mock(AutonomousReplyService::class);
         $autonomous->shouldReceive('eligibleAgent')->andReturn(null);
         $widget = Mockery::mock(WebChatAutoReplyService::class);
-        $widget->shouldReceive('reply')->twice()->andReturn(false);
+        $widget->shouldReceive('reply')->twice()->andReturn(ResponseResult::failed('', 'engine_unavailable'));
 
         $orchestrator = $this->orchestrator($autonomous, $widget);
         $orchestrator->handleInbound($conversation, 'what is your VAT number');
@@ -350,7 +435,7 @@ class ConversationControlTest extends TestCase
         $widget = Mockery::mock(WebChatAutoReplyService::class);
         // With escalate_on_request off, an explicit handoff request falls
         // through to the engine instead of escalating.
-        $widget->shouldReceive('reply')->once()->andReturn(false);
+        $widget->shouldReceive('reply')->once()->andReturn(ResponseResult::failed('', 'engine_unavailable'));
 
         $this->orchestrator($autonomous, $widget)->handleInbound($conversation, 'get me to a human');
 
@@ -363,6 +448,12 @@ class ConversationControlTest extends TestCase
 
     private function orchestrator(AutonomousReplyService $autonomous, WebChatAutoReplyService $widget): ConversationReplyOrchestrator
     {
-        return new ConversationReplyOrchestrator($this->control(), $autonomous, $widget);
+        return new ConversationReplyOrchestrator(
+            $this->control(),
+            $autonomous,
+            $widget,
+            app(CustomerIntentRouter::class),
+            app(ConversationReplyPoster::class),
+        );
     }
 }

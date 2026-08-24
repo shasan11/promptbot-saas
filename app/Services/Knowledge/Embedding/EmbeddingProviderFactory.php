@@ -81,7 +81,11 @@ class EmbeddingProviderFactory
                 'configured' => match ($config['driver']) {
                     'local' => true,
                     'ai_manager' => $this->features->isEnabled('knowledge_embeddings'),
-                    'tenant_ai' => ProviderConfig::query()->where('enabled', true)->whereNotNull('default_embedding_model')->exists(),
+                    'tenant_ai' => ProviderConfig::query()
+                        ->where('enabled', true)
+                        ->where('status', ProviderStatus::Healthy)
+                        ->whereNotNull('default_embedding_model')
+                        ->exists(),
                     default => false,
                 },
                 'label' => match ($key) {

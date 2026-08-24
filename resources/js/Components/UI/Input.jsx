@@ -12,4 +12,7 @@ const Input = forwardRef(function Input({ error = false, className = '', ...prop
     );
 });
 
+// Opts this primitive in to FormField's automatic label / ARIA wiring.
+Input.isFormControl = true;
+
 export default Input;

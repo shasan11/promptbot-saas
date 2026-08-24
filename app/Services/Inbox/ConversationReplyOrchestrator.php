@@ -2,12 +2,15 @@
 
 namespace App\Services\Inbox;
 
-use App\Enums\Inbox\ControlState;
+use App\Enums\AI\CustomerIntent;
+use App\Enums\AI\ResponseStatus;
 use App\Models\Channel\BotProfile;
 use App\Models\Inbox\Conversation;
 use App\Services\AI\AutonomousReplyService;
+use App\Services\AI\Response\BotBehaviorProfile;
+use App\Services\AI\Response\CustomerIntentRouter;
+use App\Services\AI\Response\ResponseResult;
 use App\Services\Channels\WebChatAutoReplyService;
-use Illuminate\Support\Str;
 
 /**
  * The single entry point that decides how an inbound customer message gets
@@ -16,52 +19,47 @@ use Illuminate\Support\Str;
  * Before this existed, two independent systems raced for the same message:
  * `WebChatAutoReplyService` ran synchronously inside the visitor's HTTP
  * request, while `AnalyzeConversationJob → AutoReplyConversationJob` ran the
- * Agent path on a queue. They coordinated only by
- * `WebChatAutoReplyService::hasAutonomousAgent()` — a check that deferred to
- * the Agent path without verifying the Agent path would actually reply. When
- * it didn't (see the recipient bug), nobody replied at all.
+ * Agent path on a queue. Everything now flows through here, in one order.
  *
- * Everything now flows through here, in one order, reading one explicit
- * control state:
+ * What this revision adds is that the two engines no longer *decide* anything
+ * about how to respond — they only execute. Intent routing, the behaviour
+ * profile, the knowledge policy and the failure accounting all happen here,
+ * once, so an autonomous Agent and the widget's knowledge path answer the same
+ * message the same way:
  *
- *   control state gate → customer-intent gate → engine selection → reply
- *
- * The two reply services survive as *engines*; this class owns the decision.
+ *   human-ownership gate
+ *     → intent routing
+ *     → effective behaviour profile
+ *     → risk gate
+ *     → engine execution (knowledge policy decides retrieval inside)
+ *     → structured result
+ *     → delivery or escalation
  */
 class ConversationReplyOrchestrator
 {
-    /**
-     * Phrases that mean "stop talking to me, get me a person". Matched
-     * conservatively — a false positive costs one unnecessary handoff, while
-     * ignoring a real request is the single most frustrating thing a support
-     * bot can do, so the trade is deliberately asymmetric.
-     */
-    private const HUMAN_REQUEST_PATTERN = '/\b(speak|talk|chat)\s+(to|with)\s+(an?\s+)?(human|person|agent|someone|somebody|representative|rep)\b'
-        .'|\b(real|live)\s+(human|person|agent)\b'
-        .'|\b(human|agent)\s+please\b'
-        .'|\bcustomer\s+(service|support)\s+(agent|rep|representative)\b'
-        .'|\b(get|connect)\s+me\s+(to|with)\s+(an?\s+)?(human|person|agent)\b/i';
-
     public function __construct(
         private readonly ConversationControlService $control,
         private readonly AutonomousReplyService $autonomous,
         private readonly WebChatAutoReplyService $widgetReply,
+        private readonly CustomerIntentRouter $router,
+        private readonly ConversationReplyPoster $poster,
     ) {}
 
     /**
      * @param  string  $message  The inbound customer text that triggered this.
      */
-    public function handleInbound(Conversation $conversation, string $message): void
+    public function handleInbound(Conversation $conversation, string $message, ?int $inboundMessageId = null): void
     {
         $conversation->loadMissing(['channel.webChatWidget', 'channel.botProfile', 'contact']);
 
         // Never null — a channel with no profile falls back to documented
         // defaults matching the values these rules used when hardcoded.
         $profile = $conversation->channel?->effectiveBotProfile() ?? BotProfile::defaults();
+        $intent = $this->router->classify($message);
 
         // 1. Explicit request for a person always wins, before any generation
         //    cost is incurred and regardless of how confident the AI is.
-        if ($profile->escalate_on_request && $this->wantsHuman($message)) {
+        if ($profile->escalate_on_request && $intent === CustomerIntent::HumanHandoffRequest) {
             $this->control->escalate($conversation, 'customer_requested_human', teamId: $profile->escalation_team_id);
 
             return;
@@ -75,21 +73,75 @@ class ConversationReplyOrchestrator
 
         // 3. Risk gate. `ConversationInsight` already computes sentiment and
         //    risk flags on every inbound message; nothing consumed them for
-        //    routing until now.
+        //    routing until this gate existed.
         if ($this->shouldEscalateOnRisk($conversation, $profile)) {
             return;
         }
 
-        // 4. Engine selection. An explicitly deployed autonomous Agent is a
+        $agent = $this->autonomous->eligibleAgent($conversation);
+
+        // Resolved once and used for everything below — the deterministic
+        // reply, the engine, and the settlement. This is what makes the
+        // channel's tone, length and language settings apply to autonomous
+        // Agent replies; previously the Agent path never read the profile at
+        // all and answered in whatever voice its system prompt implied.
+        $behavior = BotBehaviorProfile::resolve($profile, $agent);
+
+        // 4. Context-free pleasantries are answered here, before any engine is
+        //    chosen. A greeting, a thank-you and a goodbye have no subject to
+        //    be contextual about, so a model call buys nothing — and routing
+        //    them through an engine made them depend on that engine's send
+        //    gates, which is how a strict-knowledge Agent ended up silently
+        //    ignoring "hi".
+        //
+        //    Acknowledgements and clarifications deliberately fall through:
+        //    "ok" and "what do you mean?" are mid-conversation and genuinely
+        //    need the transcript, so an engine answers them when one exists.
+        if (in_array($intent, [CustomerIntent::Greeting, CustomerIntent::Gratitude, CustomerIntent::Farewell], true)
+            && ($reply = $this->router->deterministicReply($intent))) {
+            $text = $intent === CustomerIntent::Greeting ? $behavior->greetingFor($reply) : $reply;
+
+            $this->poster->post(
+                $conversation,
+                ResponseResult::answered($text, 0.8, metadata: ['generated_by' => 'intent_router']),
+                $intent,
+                $behavior->knowledgePolicy,
+                $inboundMessageId,
+            );
+
+            return;
+        }
+
+        // 5. Engine selection. An explicitly deployed autonomous Agent is a
         //    deliberate configuration and outranks the widget's simpler
         //    knowledge-only path; the widget path is the fallback for
         //    workspaces that never set an Agent up.
-        $replied = false;
 
-        if ($agent = $this->autonomous->eligibleAgent($conversation)) {
-            $replied = $this->autonomous->replyWithAgent($conversation, $agent);
+        if ($agent) {
+            $result = $this->autonomous->replyWithAgent($conversation, $agent, $behavior, $inboundMessageId);
         } elseif ($widget = $conversation->channel?->webChatWidget) {
-            $replied = $this->widgetReply->reply($widget, $conversation, $message);
+            $result = $this->widgetReply->reply($widget, $conversation, $message, $behavior, $intent);
+
+            // The Agent engine delivers its own successful replies (it needs
+            // the Suggestion-aware send gate); the widget engine only decides
+            // what to say, so posting happens here. Only genuine answers are
+            // posted at this point — fallback wording for the failure statuses
+            // is sent by `settle()`, which handles both engines identically.
+            if (in_array($result->status, [ResponseStatus::Answered, ResponseStatus::NeedsClarification], true)
+                && ! $this->poster->post($conversation, $result, $intent, $behavior->knowledgePolicy, $inboundMessageId)) {
+                $result = ResponseResult::failed('', 'delivery_failed', $result->metadata);
+            }
+
+            // The widget's own `handoff_on_no_answer` switch applies to
+            // exactly that: a question the bot could not answer. An engine
+            // that never ran (feature disabled, provider unreachable) is an
+            // operational fault, and reopening every conversation because a
+            // provider is down would bury the Inbox rather than help it.
+            if ($result->needsHandoff
+                && in_array($result->status, [ResponseStatus::InsufficientKnowledge, ResponseStatus::Blocked], true)
+                && $this->widgetReply->handsOffOnNoAnswer($widget)) {
+                $this->widgetReply->flagForHuman($conversation);
+            }
         } else {
             // No engine is configured for this channel at all, so there is no
             // AI failure to record — this conversation was always destined
@@ -97,17 +149,45 @@ class ConversationReplyOrchestrator
             return;
         }
 
+        $this->settle($conversation, $result, $behavior, $intent, $inboundMessageId);
+    }
+
+    /**
+     * Turns the structured result into the follow-up actions it implies.
+     *
+     * The old code did `if (! $replied) { recordAiFailure(...) }` — a single
+     * boolean covering "the provider errored", "the knowledge base had
+     * nothing", "the send gate refused" and "the generated text was broken".
+     * They need different handling: a blocked reply must still say *something*
+     * to the customer, whereas a refused send gate must not.
+     */
+    private function settle(Conversation $conversation, ResponseResult $result, BotBehaviorProfile $behavior, CustomerIntent $intent, ?int $inboundMessageId): void
+    {
+        // A reply the quality layer rejected has already been withheld. The
+        // customer is owed a reply nonetheless — silence is what makes a bot
+        // look broken — so the profile's fallback wording is sent in its
+        // place, and the escalation counter still ticks.
+        //
+        // `isSendable()` is deliberately not used here: `Blocked` is not a
+        // deliverable status — its *rejected* text must never be sent — but
+        // the safe replacement wording it carries instead is exactly what
+        // should go out, so the text is checked directly.
+        if (in_array($result->status, [ResponseStatus::Blocked, ResponseStatus::InsufficientKnowledge], true) && trim($result->text) !== '') {
+            $this->poster->post($conversation, $result, $intent, $behavior->knowledgePolicy, $inboundMessageId);
+        }
+
+        if ($result->needsHandoff && $behavior->handoffStyle === 'immediate' && $result->status === ResponseStatus::Handoff) {
+            $this->control->escalate($conversation, (string) ($result->metadata['handoff_reason'] ?? 'ai_handoff'), teamId: $behavior->escalationTeamId);
+
+            return;
+        }
+
         // 5. A reply that did not happen is a failure the customer can feel.
         //    Counting it is what makes "hand off after N unanswerable
         //    questions" work instead of letting the bot fail indefinitely.
-        if (! $replied) {
-            $this->control->recordAiFailure($conversation, $profile->escalate_after_failures, $profile->escalation_team_id);
+        if ($result->status->countsAsFailure()) {
+            $this->control->recordAiFailure($conversation, $behavior->escalateAfterFailures, $behavior->escalationTeamId);
         }
-    }
-
-    private function wantsHuman(string $message): bool
-    {
-        return (bool) preg_match(self::HUMAN_REQUEST_PATTERN, Str::lower($message));
     }
 
     /**

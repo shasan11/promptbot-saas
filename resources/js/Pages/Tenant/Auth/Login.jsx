@@ -3,7 +3,7 @@ import Button from '@/Components/UI/Button';
 import FormField from '@/Components/UI/FormField';
 import Input from '@/Components/UI/Input';
 import TenantAuthLayout from '@/Layouts/TenantAuthLayout';
-import { Head, usePage, useForm } from '@inertiajs/react';
+import { Head, Link, usePage, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
 export default function Login({ status }) {
@@ -42,10 +42,23 @@ export default function Login({ status }) {
                     </div>
                 </FormField>
 
-                <label className="flex items-center gap-2 text-sm text-slate-600">
-                    <input type="checkbox" checked={data.remember} onChange={(event) => setData('remember', event.target.checked)} className="rounded border-slate-300 text-brand-600 focus:ring-brand-600" />
-                    Remember me
-                </label>
+                <div className="flex items-center justify-between gap-3">
+                    <label className="flex items-center gap-2 text-sm text-slate-600">
+                        <input type="checkbox" checked={data.remember} onChange={(event) => setData('remember', event.target.checked)} className="rounded border-slate-300 text-brand-600 focus:ring-brand-600" />
+                        Remember me
+                    </label>
+
+                    {/* Recovery has to be reachable from the screen where
+                        people discover they are locked out. Kept outside the
+                        password field's <label> so clicking it navigates
+                        instead of focusing the input. */}
+                    <Link
+                        href={route('tenant.password.request')}
+                        className="text-sm font-semibold text-brand-700 hover:text-brand-800"
+                    >
+                        Forgot password?
+                    </Link>
+                </div>
 
                 <Button type="submit" variant="brand" size="lg" loading={processing} className="w-full">{processing ? 'Signing in…' : 'Sign in'}</Button>
             </form>

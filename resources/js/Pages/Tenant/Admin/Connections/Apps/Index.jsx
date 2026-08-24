@@ -1,7 +1,7 @@
 import Button from '@/Components/UI/Button';
 import { CapabilityList } from '@/Components/Tenant/Connections/ConnectionBadges';
 import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';
-import Pagination from '@/Components/Superadmin/Pagination';
+import Pagination from '@/Components/UI/Pagination';
 import SearchInput from '@/Components/UI/SearchInput';
 import Select from '@/Components/UI/Select';
 import { Head, Link, router } from '@inertiajs/react';

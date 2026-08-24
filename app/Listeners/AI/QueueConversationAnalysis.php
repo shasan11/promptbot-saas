@@ -30,8 +30,15 @@ class QueueConversationAnalysis
         // Only a customer message should trigger an automated answer —
         // outbound and internal notes must never cause the bot to reply to
         // itself or to an agent's own note.
+        //
+        // The message *id* is dispatched rather than its body. The job loads
+        // the row itself, which lets it re-check whether the message still
+        // needs a reply by the time it actually runs, and gives every inbound
+        // message its own job — the previous conversation-keyed uniqueness
+        // meant a second message arriving mid-generation was never enqueued
+        // at all.
         if ($event->message->direction === 'inbound') {
-            GenerateConversationReplyJob::dispatch($event->conversation->id, (string) $event->message->body);
+            GenerateConversationReplyJob::dispatch($event->conversation->id, $event->message->id);
         }
 
         AnalyzeConversationJob::dispatch($event->conversation->id);

@@ -37,7 +37,7 @@ export default function DocumentShow({ document, extractedText, chunks, versions
                     {can?.download && document.storage_path && (
                         <a
                             href={route('tenant.admin.knowledge.documents.download', document.uuid)}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-soft transition-colors hover:bg-slate-50"
                         >
                             <Download className="h-4 w-4" aria-hidden="true" />
                             Download original
@@ -47,7 +47,7 @@ export default function DocumentShow({ document, extractedText, chunks, versions
                         <button
                             type="button"
                             onClick={() => router.post(route('tenant.admin.knowledge.documents.reindex', document.uuid))}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-soft transition-colors hover:bg-slate-50"
                         >
                             <RefreshCw className="h-4 w-4" aria-hidden="true" />
                             Re-process
@@ -57,7 +57,7 @@ export default function DocumentShow({ document, extractedText, chunks, versions
                         <button
                             type="button"
                             onClick={() => setDeleteOpen(true)}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-rose-300 bg-white px-3 py-2 text-sm font-semibold text-rose-700 shadow-sm hover:bg-rose-50"
+                            className="inline-flex items-center gap-1.5 rounded-md border border-rose-300 bg-white px-3 py-2 text-sm font-semibold text-rose-700 shadow-sm hover:bg-rose-500/10"
                         >
                             <Trash2 className="h-4 w-4" aria-hidden="true" />
                             Delete
@@ -70,7 +70,7 @@ export default function DocumentShow({ document, extractedText, chunks, versions
                 This document will stop being used for AI answers immediately. This action cannot be undone.
             </ConfirmDialog>
             {document.last_error && (
-                <div className="mb-5 flex gap-3 rounded-lg border border-rose-200 bg-rose-50 p-4" role="alert">
+                <div className="mb-5 flex gap-3 rounded-lg border border-rose-500/30 bg-rose-500/10 p-4" role="alert">
                     <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" aria-hidden="true" />
                     <div>
                         <p className="text-sm font-semibold text-rose-900">Processing failed</p>

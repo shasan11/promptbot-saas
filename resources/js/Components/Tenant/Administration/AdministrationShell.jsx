@@ -1,9 +1,8 @@
-import HorizontalWorkspaceShell from '@/Components/Tenant/HorizontalWorkspaceShell';
-import { Building2, CalendarDays, Clock3, Layers, LayoutGrid, Settings, Shield, UserPlus, Users } from 'lucide-react';
+import VerticalWorkspaceShell from '@/Components/Tenant/VerticalWorkspaceShell';
+import { Building2, CalendarDays, Clock3, Layers, Settings, Shield, UserPlus, Users } from 'lucide-react';
 
 const sections = [
     { label: 'People & access', items: [
-        { label: 'Overview', route: 'tenant.admin.administration.index', pattern: 'tenant.admin.administration.index', icon: LayoutGrid, permission: 'users.view' },
         { label: 'Users', route: 'tenant.admin.administration.users.index', pattern: 'tenant.admin.administration.users.*', icon: Users, permission: 'users.view' },
         { label: 'Invitations', route: 'tenant.admin.administration.invitations.index', pattern: 'tenant.admin.administration.invitations.*', icon: UserPlus, permission: 'invitations.view' },
         { label: 'Teams', route: 'tenant.admin.administration.teams.index', pattern: 'tenant.admin.administration.teams.*', icon: Layers, permission: 'teams.view' },
@@ -18,5 +17,11 @@ const sections = [
 ];
 
 export default function AdministrationShell(props) {
-    return <HorizontalWorkspaceShell workspace="Administration" sections={sections} {...props} />;
+    return (
+        <VerticalWorkspaceShell
+            workspace="Configuration"
+            sections={sections}
+            {...props}
+        />
+    );
 }

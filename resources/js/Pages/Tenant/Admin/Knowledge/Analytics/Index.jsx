@@ -1,5 +1,5 @@
 import KnowledgeShell from '@/Components/Knowledge/KnowledgeShell';
-import StatCard from '@/Components/Superadmin/StatCard';
+import StatCard from '@/Components/UI/StatCard';
 import { SectionCard } from '@/Components/UI/Card';
 import EmptyState from '@/Components/UI/EmptyState';
 import Select from '@/Components/UI/Select';
@@ -35,7 +35,7 @@ export default function KnowledgeAnalytics({ analytics, days }) {
                     title="No retrieval activity yet"
                     description="Once your agents start answering questions — or you test queries in the playground — usage, success rates and knowledge gaps appear here."
                     action={(
-                        <Link href={route('tenant.admin.knowledge.playground.index')} className="rounded-md bg-navy-900 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-navy-800">
+                        <Link href={route('tenant.admin.knowledge.playground.index')} className="rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-soft transition-colors hover:bg-brand-700">
                             Try the retrieval playground
                         </Link>
                     )}
@@ -136,7 +136,7 @@ export default function KnowledgeAnalytics({ analytics, days }) {
 
                     {cost?.length > 0 && (
                         <SectionCard title="AI usage and cost" className="mt-6">
-                            <table className="min-w-full text-sm">
+                            <div className="overflow-x-auto"><table className="min-w-full text-sm">
                                 <thead>
                                     <tr className="text-left text-xs uppercase tracking-wide text-slate-400">
                                         <th scope="col" className="pb-2">Operation</th>
@@ -157,7 +157,7 @@ export default function KnowledgeAnalytics({ analytics, days }) {
                                         </tr>
                                     ))}
                                 </tbody>
-                            </table>
+                            </table></div>
                         </SectionCard>
                     )}
                 </>

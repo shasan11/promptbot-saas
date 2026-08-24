@@ -1,6 +1,6 @@
 import DataTable from '@/Components/Superadmin/DataTable';
 import PageHeader from '@/Components/Superadmin/PageHeader';
-import StatCard from '@/Components/Superadmin/StatCard';
+import StatCard from '@/Components/UI/StatCard';
 import StatusBadge from '@/Components/Superadmin/StatusBadge';
 import Button from '@/Components/UI/Button';
 import { SectionCard } from '@/Components/UI/Card';

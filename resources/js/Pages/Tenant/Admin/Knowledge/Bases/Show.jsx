@@ -1,12 +1,13 @@
 import KnowledgeShell from '@/Components/Knowledge/KnowledgeShell';
+import AddKnowledgeDialog from '@/Components/Knowledge/AddKnowledgeDialog';
 import KnowledgeStatusBadge from '@/Components/Knowledge/KnowledgeStatusBadge';
 import SourceTypeBadge from '@/Components/Knowledge/SourceTypeBadge';
-import StatCard from '@/Components/Superadmin/StatCard';
+import StatCard from '@/Components/UI/StatCard';
 import { SectionCard } from '@/Components/UI/Card';
 import EmptyState from '@/Components/UI/EmptyState';
 import Tabs from '@/Components/UI/Tabs';
-import { Link, router } from '@inertiajs/react';
-import { Database, FlaskConical, Layers, RefreshCw, Settings, Upload } from 'lucide-react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { Bot, CheckCircle2, Database, FlaskConical, Layers, RefreshCw, Settings, Upload } from 'lucide-react';
 import { useState } from 'react';
 
 function formatBytes(bytes) {
@@ -18,7 +19,17 @@ function formatBytes(bytes) {
 }
 
 export default function KnowledgeBaseShow({ base, collections, sources, grants, analytics, coverage, can }) {
-    const [tab, setTab] = useState('overview');
+    const page = usePage();
+    const initialTab = new URLSearchParams((page.url || '').split('?')[1] || '').get('tab');
+    const [tab, setTab] = useState(['overview', 'sources', 'collections', 'access'].includes(initialTab) ? initialTab : 'overview');
+    const [addOpen, setAddOpen] = useState(false);
+    const agentGrants = grants.filter((grant) => grant.grantee_type === 'agent');
+    const changeTab = (value) => {
+        setTab(value);
+        const url = new URL(window.location.href);
+        value === 'overview' ? url.searchParams.delete('tab') : url.searchParams.set('tab', value);
+        window.history.replaceState(window.history.state, '', url);
+    };
 
     return (
         <KnowledgeShell
@@ -26,17 +37,18 @@ export default function KnowledgeBaseShow({ base, collections, sources, grants, 
             description={base.description}
             actions={(
                 <>
-                    <Link
-                        href={route('tenant.admin.knowledge.documents.index', { knowledge_base: base.uuid })}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+                    <button
+                        type="button"
+                        onClick={() => setAddOpen(true)}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-soft transition-colors hover:bg-slate-50"
                     >
                         <Upload className="h-4 w-4" aria-hidden="true" />
                         Add knowledge
-                    </Link>
+                    </button>
                     {can?.testRetrieval && (
                         <Link
-                            href={route('tenant.admin.knowledge.playground.index')}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+                            href={route('tenant.admin.knowledge.playground.index', { knowledge_base: base.uuid })}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-soft transition-colors hover:bg-slate-50"
                         >
                             <FlaskConical className="h-4 w-4" aria-hidden="true" />
                             Test retrieval
@@ -46,7 +58,7 @@ export default function KnowledgeBaseShow({ base, collections, sources, grants, 
                         <button
                             type="button"
                             onClick={() => router.post(route('tenant.admin.knowledge.bases.reindex', base.uuid))}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-soft transition-colors hover:bg-slate-50"
                         >
                             <RefreshCw className="h-4 w-4" aria-hidden="true" />
                             Re-index
@@ -55,7 +67,7 @@ export default function KnowledgeBaseShow({ base, collections, sources, grants, 
                     {can?.update && (
                         <Link
                             href={route('tenant.admin.knowledge.bases.edit', base.uuid)}
-                            className="inline-flex items-center gap-1.5 rounded-md bg-navy-900 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-navy-800"
+                            className="inline-flex items-center gap-1.5 rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-soft transition-colors hover:bg-brand-700"
                         >
                             <Settings className="h-4 w-4" aria-hidden="true" />
                             Settings
@@ -80,7 +92,7 @@ export default function KnowledgeBaseShow({ base, collections, sources, grants, 
                     { value: 'access', label: 'Access', count: grants.length },
                 ]}
                 active={tab}
-                onChange={setTab}
+                onChange={changeTab}
             />
 
             <div className="mt-5">
@@ -91,6 +103,19 @@ export default function KnowledgeBaseShow({ base, collections, sources, grants, 
                             <StatCard title="Documents" value={base.document_count} icon={Layers} tone="blue" />
                             <StatCard title="Chunks" value={base.chunk_count.toLocaleString()} icon={Layers} tone="emerald" />
                             <StatCard title="Storage" value={formatBytes(base.storage_bytes)} icon={Database} tone="slate" />
+                        </div>
+
+                        <div className={`mt-5 flex flex-col gap-4 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between ${agentGrants.length ? 'border-emerald-200 bg-emerald-50/70' : 'border-amber-200 bg-amber-50/70'}`}>
+                            <div className="flex items-start gap-3">
+                                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${agentGrants.length ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-white'}`}>
+                                    {agentGrants.length ? <CheckCircle2 className="h-5 w-5" aria-hidden="true" /> : <Bot className="h-5 w-5" aria-hidden="true" />}
+                                </span>
+                                <div>
+                                    <p className="text-sm font-semibold text-slate-900">{agentGrants.length ? `Available to ${agentGrants.length} AI agent${agentGrants.length === 1 ? '' : 's'}` : 'Not connected to an AI agent yet'}</p>
+                                    <p className="mt-0.5 text-xs leading-5 text-slate-600">{agentGrants.length ? 'This knowledge can now be used to ground those agents’ answers.' : 'Your team can view this base, but agents need an explicit grant before they can answer from it.'}</p>
+                                </div>
+                            </div>
+                            <button type="button" onClick={() => changeTab('access')} className="shrink-0 text-xs font-semibold text-slate-700 hover:text-slate-950">View access</button>
                         </div>
 
                         <div className="mt-6 grid gap-6 lg:grid-cols-2">
@@ -132,7 +157,7 @@ export default function KnowledgeBaseShow({ base, collections, sources, grants, 
 
                 {tab === 'sources' && (
                     sources.length ? (
-                        <ul className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+                        <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-soft">
                             {sources.map((source) => (
                                 <li key={source.uuid} className="flex items-center justify-between gap-3 px-4 py-3">
                                     <div className="min-w-0">
@@ -157,9 +182,9 @@ export default function KnowledgeBaseShow({ base, collections, sources, grants, 
                             title="No sources yet"
                             description="Upload documents, index a website or write FAQs to give this knowledge base something to answer from."
                             action={(
-                                <Link href={route('tenant.admin.knowledge.documents.index', { knowledge_base: base.uuid })} className="rounded-md bg-navy-900 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-navy-800">
+                                <button type="button" onClick={() => setAddOpen(true)} className="rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-soft transition-colors hover:bg-brand-700">
                                     Add knowledge
-                                </Link>
+                                </button>
                             )}
                         />
                     )
@@ -167,7 +192,7 @@ export default function KnowledgeBaseShow({ base, collections, sources, grants, 
 
                 {tab === 'collections' && (
                     collections.length ? (
-                        <ul className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+                        <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-soft">
                             {collections.map((collection) => (
                                 <li key={collection.uuid} className="px-4 py-3" style={{ paddingLeft: `${1 + collection.depth * 1.25}rem` }}>
                                     <p className="text-sm font-medium text-slate-800">{collection.name}</p>
@@ -181,7 +206,7 @@ export default function KnowledgeBaseShow({ base, collections, sources, grants, 
                             title="No collections"
                             description="Collections group related documents inside a knowledge base, and can be used to scope what an agent may read."
                             action={(
-                                <Link href={route('tenant.admin.knowledge.collections.index', { knowledge_base: base.uuid })} className="rounded-md bg-navy-900 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-navy-800">
+                                <Link href={route('tenant.admin.knowledge.collections.index', { knowledge_base: base.uuid })} className="rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-soft transition-colors hover:bg-brand-700">
                                     Manage collections
                                 </Link>
                             )}
@@ -220,6 +245,7 @@ export default function KnowledgeBaseShow({ base, collections, sources, grants, 
                     </SectionCard>
                 )}
             </div>
+            <AddKnowledgeDialog open={addOpen} onClose={() => setAddOpen(false)} knowledgeBase={base.uuid} />
         </KnowledgeShell>
     );
 }

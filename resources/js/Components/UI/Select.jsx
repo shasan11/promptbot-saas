@@ -14,4 +14,7 @@ const Select = forwardRef(function Select({ error = false, className = '', child
     );
 });
 
+// Opts this primitive in to FormField's automatic label / ARIA wiring.
+Select.isFormControl = true;
+
 export default Select;

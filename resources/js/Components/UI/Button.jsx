@@ -38,8 +38,22 @@ export default function Button({
     );
 
     if (href) {
+        // A disabled link must not navigate. `aria-disabled` alone is
+        // advisory — it announces the state and does nothing to prevent the
+        // click — so a button that looked disabled during an in-flight
+        // submission was still fully operable, which is worse than having no
+        // disabled state at all. Dropping the href (and with it the anchor's
+        // keyboard behaviour and tab stop) is what actually disables it.
+        if (disabled || loading) {
+            return (
+                <span className={classes} role="link" aria-disabled="true">
+                    {content}
+                </span>
+            );
+        }
+
         return (
-            <Link href={href} className={classes} aria-disabled={disabled || loading} {...props}>
+            <Link href={href} className={classes} {...props}>
                 {content}
             </Link>
         );

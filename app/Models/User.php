@@ -3,14 +3,15 @@
 namespace App\Models;
 
 use App\Enums\Tenant\UserStatus;
+use App\Models\Operations\AgentPresence;
+use App\Notifications\Tenant\TenantResetPasswordNotification;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Database\Eloquent\Relations\HasOne;
-use App\Models\Operations\AgentPresence;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
@@ -89,5 +90,20 @@ class User extends Authenticatable
     public function isOwner(): bool
     {
         return $this->hasRole('Tenant Owner');
+    }
+
+    /**
+     * Overridden so the reset link points at the workspace, not the operator
+     * console.
+     *
+     * Laravel's default builds its URL from the `password.reset` route, which
+     * this application assigns to the central superadmin screen. Without this,
+     * a staff reset email sent an agent to `/superadmin/reset-password`, where
+     * the token belongs to a different guard and user table and the reset
+     * silently fails.
+     */
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new TenantResetPasswordNotification($token));
     }
 }

@@ -1,5 +1,5 @@
 import AIShell from '@/Components/AI/AIShell';
-import StatCard from '@/Components/Superadmin/StatCard';
+import StatCard from '@/Components/UI/StatCard';
 import Badge from '@/Components/UI/Badge';
 import { SectionCard } from '@/Components/UI/Card';
 import EmptyState from '@/Components/UI/EmptyState';

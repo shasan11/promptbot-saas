@@ -1,4 +1,4 @@
-import Pagination from '@/Components/Superadmin/Pagination';
+import Pagination from '@/Components/UI/Pagination';
 import Badge from '@/Components/UI/Badge';
 import Button from '@/Components/UI/Button';
 import EmptyState from '@/Components/UI/EmptyState';
@@ -67,6 +67,12 @@ const views = [
     },
 ];
 
+
+function humanize(value) {
+    const text = String(value ?? '').replaceAll('_', ' ').trim();
+
+    return text ? text[0].toUpperCase() + text.slice(1) : '';
+}
 
 const priorityTone = {
     urgent: 'danger',
@@ -175,43 +181,13 @@ export default function Index({
     return (
         <AuthenticatedLayout
             title="Tickets"
-            header={
-                <div
-                    className="
-                        flex flex-col gap-4
-                        sm:flex-row
-                        sm:items-center
-                        sm:justify-between
-                    "
-                >
-                    <div className="min-w-0">
-                        <h1 className="text-xl font-bold text-navy-900">
-                            Tickets
-                        </h1>
-
-                        <p className="mt-1 text-sm text-slate-500">
-                            Track structured support work through resolution.
-                        </p>
-                    </div>
-
-
-                    {permissions.includes(
-                        'tickets.create',
-                    ) && (
-                        <div className="shrink-0">
-                            <Button
-                                href={route(
-                                    'tenant.admin.tickets.create',
-                                )}
-                                variant="brand"
-                                icon={Plus}
-                            >
-                                Create ticket
-                            </Button>
-                        </div>
-                    )}
-                </div>
-            }
+            heading="Tickets"
+            description="Track structured support work through resolution."
+            actions={permissions.includes('tickets.create') && (
+                <Button href={route('tenant.admin.tickets.create')} variant="brand" icon={Plus}>
+                    Create ticket
+                </Button>
+            )}
         >
             <Head title="Tickets" />
 
@@ -228,7 +204,7 @@ export default function Index({
                 <div
                     className="
                         grid
-                        min-h-[calc(100vh-11rem)]
+                        min-h-[calc(100dvh-11rem)]
                         lg:grid-cols-[190px_minmax(0,1fr)]
                     "
                 >
@@ -255,8 +231,9 @@ export default function Index({
                                         flex h-8 w-8
                                         items-center justify-center
                                         rounded-lg
-                                        bg-brand-50
-                                        text-brand-700
+                                        bg-brand-500/10
+                                        text-brand-600
+                                        dark:text-brand-400
                                     "
                                 >
                                     <TicketCheck className="h-4 w-4" />
@@ -631,10 +608,9 @@ export default function Index({
                                 <SlidersHorizontal className="h-3.5 w-3.5" />
 
                                 <span>
-                                    {tickets.total ??
-                                        tickets.data
-                                            .length}{' '}
-                                    tickets
+                                    {(tickets.total ?? tickets.data.length) === 1
+                                        ? '1 ticket'
+                                        : `${tickets.total ?? tickets.data.length} tickets`}
                                 </span>
                             </div>
 
@@ -831,8 +807,7 @@ export default function Index({
                                                                         'neutral'
                                                                     }
                                                                 >
-                                                                    {ticket.priority ||
-                                                                        'normal'}
+                                                                    {humanize(ticket.priority || 'normal')}
                                                                 </Badge>
 
                                                             </td>
@@ -896,8 +871,8 @@ export default function Index({
                                         icon={
                                             TicketCheck
                                         }
-                                        title="No tickets found"
-                                        description="Create a ticket or link one from a conversation."
+                                        title="Nothing here"
+                                        description="No tickets match this view. Try another one, clear the filters, or raise a new ticket."
                                         className="max-w-md"
                                     />
                                 </div>

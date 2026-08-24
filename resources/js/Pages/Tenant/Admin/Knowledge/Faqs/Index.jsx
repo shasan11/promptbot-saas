@@ -1,6 +1,6 @@
 import KnowledgeShell from '@/Components/Knowledge/KnowledgeShell';
 import KnowledgeStatusBadge from '@/Components/Knowledge/KnowledgeStatusBadge';
-import Pagination from '@/Components/Superadmin/Pagination';
+import Pagination from '@/Components/UI/Pagination';
 import EmptyState from '@/Components/UI/EmptyState';
 import Button from '@/Components/UI/Button';
 import { FilterBar } from '@/Components/UI/FilterBar';
@@ -10,16 +10,20 @@ import Modal from '@/Components/UI/Modal';
 import SearchInput from '@/Components/UI/SearchInput';
 import Select from '@/Components/UI/Select';
 import Textarea from '@/Components/UI/Textarea';
-import { router, useForm } from '@inertiajs/react';
+import { router, useForm, usePage } from '@inertiajs/react';
 import { HelpCircle, Plus } from 'lucide-react';
 import { useState } from 'react';
 
 export default function FaqsIndex({ faqs, filters, bases, categories, statuses, languages, can }) {
+    const page = usePage();
+    const params = new URLSearchParams((page.url || '').split('?')[1] || '');
+    const requestedBase = filters.knowledge_base || params.get('knowledge_base') || '';
+    const initialBase = bases.some((base) => base.uuid === requestedBase) ? requestedBase : (bases[0]?.uuid || '');
     const [search, setSearch] = useState(filters.search || '');
-    const [open, setOpen] = useState(false);
+    const [open, setOpen] = useState(params.get('add') === '1');
 
     const { data, setData, post, processing, errors, reset } = useForm({
-        knowledge_base: bases[0]?.uuid || '',
+        knowledge_base: initialBase,
         question: '',
         answer: '',
         category: '',
@@ -73,7 +77,7 @@ export default function FaqsIndex({ faqs, filters, bases, categories, statuses, 
                 <>
                     <ul className="space-y-3">
                         {faqs.data.map((faq) => (
-                            <li key={faq.uuid} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+                            <li key={faq.uuid} className="rounded-xl border border-slate-200 bg-white p-4 shadow-soft">
                                 <div className="flex flex-wrap items-start justify-between gap-3">
                                     <div className="min-w-0 flex-1">
                                         <p className="font-medium text-slate-900">{faq.question}</p>

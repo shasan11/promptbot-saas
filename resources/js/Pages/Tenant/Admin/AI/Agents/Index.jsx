@@ -9,6 +9,7 @@ import Textarea from "@/Components/UI/Textarea";
 import { router, useForm } from "@inertiajs/react";
 import { Pause, Play, Plus } from "lucide-react";
 import { useState } from "react";
+import useConfirm from "@/Lib/useConfirm";
 
 const defaults = {
     name: "",
@@ -164,6 +165,7 @@ function VersionHistory({ agent, canManage }) {
             "",
     );
     const [right, setRight] = useState(agent.versions?.[0]?.public_uuid || "");
+    const [confirm, confirmDialog] = useConfirm();
     if (!agent.versions?.length) return null;
     const a = agent.versions.find((version) => version.public_uuid === left);
     const b = agent.versions.find((version) => version.public_uuid === right);
@@ -241,10 +243,7 @@ function VersionHistory({ agent, canManage }) {
                                 size="sm"
                                 variant="ghost"
                                 onClick={() =>
-                                    window.confirm(
-                                        `Restore version ${version.version} into the draft?`,
-                                    ) &&
-                                    router.post(
+                                    confirm({ title: `Restore version ${version.version}?`, consequence: 'This replaces the current draft with that version. Deployed behaviour is unchanged until you deploy again.', reversible: true, confirmLabel: 'Restore into draft' }, () => router.post(
                                         route(
                                             "tenant.admin.ai.agents.versions.restore",
                                             [
@@ -254,7 +253,7 @@ function VersionHistory({ agent, canManage }) {
                                         ),
                                         {},
                                         { preserveScroll: true },
-                                    )
+                                    ))
                                 }
                             >
                                 Restore
@@ -263,6 +262,7 @@ function VersionHistory({ agent, canManage }) {
                     </div>
                 ))}
             </div>
+            {confirmDialog}
         </div>
     );
 }

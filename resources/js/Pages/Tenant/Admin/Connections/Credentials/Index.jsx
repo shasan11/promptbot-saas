@@ -1,7 +1,8 @@
-import Pagination from '@/Components/Superadmin/Pagination';
+import Pagination from '@/Components/UI/Pagination';
 import Badge from '@/Components/UI/Badge';
 import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';
 import { Head, Link, useForm } from '@inertiajs/react';
+import useConfirm from '@/Lib/useConfirm';
 
 function CredentialRow({ credential }) {
     const rotateForm = useForm({
@@ -9,6 +10,7 @@ function CredentialRow({ credential }) {
         reason: '',
     });
     const revokeForm = useForm({ reason: '' });
+    const [confirm, confirmDialog] = useConfirm();
 
     const rotate = (event) => {
         event.preventDefault();
@@ -21,14 +23,17 @@ function CredentialRow({ credential }) {
     const revoke = (event) => {
         event.preventDefault();
 
-        if (!window.confirm('Revoke this credential?')) {
-            return;
-        }
-
-        revokeForm.post(route('tenant.admin.connections.credentials.revoke', credential.id), {
-            preserveScroll: true,
-            onSuccess: () => revokeForm.reset(),
-        });
+        confirm(
+            {
+                title: 'Revoke this credential?',
+                consequence: 'Any connection or agent action using this credential stops working immediately and will need a new one.',
+                confirmLabel: 'Revoke credential',
+            },
+            () => revokeForm.post(route('tenant.admin.connections.credentials.revoke', credential.id), {
+                preserveScroll: true,
+                onSuccess: () => revokeForm.reset(),
+            }),
+        );
     };
 
     return (
@@ -76,6 +81,9 @@ function CredentialRow({ credential }) {
                         </button>
                     </div>
                     {rotateForm.errors.credential && <div className="mt-1 text-xs text-red-600">{rotateForm.errors.credential}</div>}
+                    {/* Mounted inside a cell so the markup stays valid; the
+                        dialog itself portals out to the document body. */}
+                    {confirmDialog}
                 </td>
             </tr>
         </>
@@ -87,7 +95,7 @@ export default function Index({ credentials }) {
         <ConnectionsShell title="Credentials" description="Masked credential inventory with status, last use, and rotation metadata. Raw secrets are never returned to the UI.">
             <Head title="Credentials" />
             <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-soft">
-                <table className="min-w-full divide-y divide-slate-200 text-sm">
+                <div className="overflow-x-auto"><table className="min-w-full divide-y divide-slate-200 text-sm">
                     <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                         <tr>
                             <th className="px-4 py-3">Connection</th>
@@ -103,7 +111,7 @@ export default function Index({ credentials }) {
                             <CredentialRow key={credential.id} credential={credential} />
                         ))}
                     </tbody>
-                </table>
+                </table></div>
             </div>
             <Pagination links={credentials.links} />
         </ConnectionsShell>

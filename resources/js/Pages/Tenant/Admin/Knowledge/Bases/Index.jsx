@@ -1,12 +1,12 @@
 import KnowledgeShell from '@/Components/Knowledge/KnowledgeShell';
 import KnowledgeStatusBadge from '@/Components/Knowledge/KnowledgeStatusBadge';
-import Pagination from '@/Components/Superadmin/Pagination';
+import Pagination from '@/Components/UI/Pagination';
 import EmptyState from '@/Components/UI/EmptyState';
 import { FilterBar } from '@/Components/UI/FilterBar';
 import SearchInput from '@/Components/UI/SearchInput';
 import Select from '@/Components/UI/Select';
 import { Link, router } from '@inertiajs/react';
-import { Library, Plus } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Library, Plus } from 'lucide-react';
 import { useState } from 'react';
 
 export default function KnowledgeBasesIndex({ bases, filters, statuses, languages, can }) {
@@ -27,14 +27,25 @@ export default function KnowledgeBasesIndex({ bases, filters, statuses, language
             actions={can?.create && (
                 <Link
                     href={route('tenant.admin.knowledge.bases.create')}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-navy-900 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-navy-800"
+                    className="inline-flex items-center gap-1.5 rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-soft transition-colors hover:bg-brand-700"
                 >
                     <Plus className="h-4 w-4" aria-hidden="true" />
                     Create knowledge base
                 </Link>
             )}
         >
-            <FilterBar className="mb-4">
+            <div className="mb-6 rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-brand-50/80 p-5 shadow-soft sm:flex sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-600 text-white shadow-soft"><BookOpen className="h-5 w-5" aria-hidden="true" /></span>
+                    <div>
+                        <p className="text-base font-bold text-slate-950">Your AI’s source of truth</p>
+                        <p className="mt-1 max-w-xl text-sm leading-6 text-slate-500">Create separate knowledge bases for each team, product, customer or use case.</p>
+                    </div>
+                </div>
+                <p className="mt-3 text-sm font-semibold text-slate-600 sm:mt-0"><span className="text-slate-950">{bases.total.toLocaleString()}</span> knowledge base{bases.total === 1 ? '' : 's'}</p>
+            </div>
+
+            <FilterBar className="mb-5">
                 <form
                     onSubmit={(event) => { event.preventDefault(); applyFilter({ search }); }}
                     className="min-w-[16rem] flex-1"
@@ -75,7 +86,7 @@ export default function KnowledgeBasesIndex({ bases, filters, statuses, language
                     action={can?.create && !filters.search && !filters.status && (
                         <Link
                             href={route('tenant.admin.knowledge.bases.create')}
-                            className="inline-flex items-center gap-1.5 rounded-md bg-navy-900 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-navy-800"
+                            className="inline-flex items-center gap-1.5 rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-soft transition-colors hover:bg-brand-700"
                         >
                             <Plus className="h-4 w-4" aria-hidden="true" />
                             Create knowledge base
@@ -83,63 +94,45 @@ export default function KnowledgeBasesIndex({ bases, filters, statuses, language
                     )}
                 />
             ) : (
-                <>
-                    {/* Twelve columns do not fit a phone. Below `md` the table
-                        becomes cards rather than a horizontal scroll nobody finds. */}
-                    <div className="hidden overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm md:block">
-                        <table className="min-w-full divide-y divide-slate-200 text-sm">
-                            <thead className="bg-slate-50">
-                                <tr>
-                                    {['Knowledge base', 'Sources', 'Documents', 'Chunks', 'Access', 'Status', 'Last updated'].map((heading) => (
-                                        <th key={heading} scope="col" className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
-                                            {heading}
-                                        </th>
-                                    ))}
+                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-soft">
+                    <div className="overflow-x-auto">
+                        <table className="min-w-[860px] w-full border-collapse text-left">
+                            <thead className="border-b border-slate-200 bg-slate-50/80">
+                                <tr className="text-[11px] font-bold uppercase tracking-[0.1em] text-slate-500">
+                                    <th className="px-5 py-3.5">Knowledge base</th>
+                                    <th className="px-4 py-3.5 text-center">Sources</th>
+                                    <th className="px-4 py-3.5 text-center">Documents</th>
+                                    <th className="px-4 py-3.5 text-center">Chunks</th>
+                                    <th className="px-4 py-3.5">Access</th>
+                                    <th className="px-4 py-3.5">Status</th>
+                                    <th className="px-5 py-3.5 text-right">Updated</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
                                 {bases.data.map((base) => (
-                                    <tr key={base.uuid} className="hover:bg-slate-50">
-                                        <td className="px-4 py-3">
-                                            <Link href={route('tenant.admin.knowledge.bases.show', base.uuid)} className="font-semibold text-slate-900 hover:text-brand-700">
-                                                {base.name}
+                                    <tr key={base.uuid} className="group transition-colors hover:bg-brand-50/35">
+                                        <td className="px-5 py-4">
+                                            <Link href={route('tenant.admin.knowledge.bases.show', base.uuid)} className="flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2">
+                                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 group-hover:bg-brand-100"><Library className="h-4 w-4" aria-hidden="true" /></span>
+                                                <span className="min-w-0">
+                                                    <span className="flex items-center gap-2 text-sm font-bold text-slate-950 group-hover:text-brand-700">{base.name}<ArrowUpRight className="h-3.5 w-3.5 text-slate-300 opacity-0 transition group-hover:opacity-100" aria-hidden="true" /></span>
+                                                    <span className="mt-0.5 block max-w-sm truncate text-xs text-slate-500">{base.description || 'No description yet'}</span>
+                                                </span>
                                             </Link>
-                                            {base.description && <p className="mt-0.5 line-clamp-1 max-w-md text-xs text-slate-500">{base.description}</p>}
                                         </td>
-                                        <td className="px-4 py-3 text-slate-600">{base.source_count}</td>
-                                        <td className="px-4 py-3 text-slate-600">{base.document_count}</td>
-                                        <td className="px-4 py-3 text-slate-600">{base.chunk_count.toLocaleString()}</td>
-                                        <td className="px-4 py-3 text-slate-600">
-                                            {base.visibility === 'workspace' ? 'Workspace' : `${base.access_grants_count} grant(s)`}
-                                        </td>
-                                        <td className="px-4 py-3"><KnowledgeStatusBadge status={base.status} /></td>
-                                        <td className="px-4 py-3 text-xs text-slate-500">
-                                            {new Date(base.updated_at).toLocaleDateString()}
-                                        </td>
+                                        <td className="px-4 py-4 text-center text-sm font-semibold text-slate-700">{base.source_count}</td>
+                                        <td className="px-4 py-4 text-center text-sm font-semibold text-slate-700">{base.document_count}</td>
+                                        <td className="px-4 py-4 text-center text-sm font-semibold text-slate-700">{base.chunk_count.toLocaleString()}</td>
+                                        <td className="px-4 py-4 text-sm text-slate-600">{base.visibility === 'workspace' ? 'Workspace' : `${base.access_grants_count} grants`}</td>
+                                        <td className="px-4 py-4"><KnowledgeStatusBadge status={base.status} /></td>
+                                        <td className="whitespace-nowrap px-5 py-4 text-right text-xs font-medium text-slate-500">{new Date(base.updated_at).toLocaleDateString()}</td>
                                     </tr>
                                 ))}
                             </tbody>
                         </table>
                     </div>
-
-                    <ul className="space-y-3 md:hidden">
-                        {bases.data.map((base) => (
-                            <li key={base.uuid} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-                                <div className="flex items-start justify-between gap-3">
-                                    <Link href={route('tenant.admin.knowledge.bases.show', base.uuid)} className="font-semibold text-slate-900">
-                                        {base.name}
-                                    </Link>
-                                    <KnowledgeStatusBadge status={base.status} />
-                                </div>
-                                <p className="mt-2 text-xs text-slate-500">
-                                    {base.source_count} sources · {base.document_count} documents · {base.chunk_count.toLocaleString()} chunks
-                                </p>
-                            </li>
-                        ))}
-                    </ul>
-
-                    <Pagination links={bases.links} />
-                </>
+                    <div className="border-t border-slate-100 px-4 py-1 sm:px-5"><Pagination links={bases.links} /></div>
+                </div>
             )}
         </KnowledgeShell>
     );

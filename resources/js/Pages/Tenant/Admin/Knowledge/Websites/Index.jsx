@@ -1,7 +1,7 @@
 import KnowledgeShell from '@/Components/Knowledge/KnowledgeShell';
 import KnowledgeStatusBadge from '@/Components/Knowledge/KnowledgeStatusBadge';
 import SourceTypeBadge from '@/Components/Knowledge/SourceTypeBadge';
-import Pagination from '@/Components/Superadmin/Pagination';
+import Pagination from '@/Components/UI/Pagination';
 import { SectionCard } from '@/Components/UI/Card';
 import Button from '@/Components/UI/Button';
 import EmptyState from '@/Components/UI/EmptyState';
@@ -10,15 +10,19 @@ import Input from '@/Components/UI/Input';
 import Modal from '@/Components/UI/Modal';
 import Select from '@/Components/UI/Select';
 import Switch from '@/Components/UI/Switch';
-import { Link, useForm } from '@inertiajs/react';
+import { Link, useForm, usePage } from '@inertiajs/react';
 import { Globe, Plus } from 'lucide-react';
 import { useState } from 'react';
 
 export default function WebsitesIndex({ sources, pages, bases, syncFrequencies, crawlLimits, can }) {
-    const [open, setOpen] = useState(false);
+    const page = usePage();
+    const params = new URLSearchParams((page.url || '').split('?')[1] || '');
+    const requestedBase = params.get('knowledge_base') || '';
+    const initialBase = bases.some((base) => base.uuid === requestedBase) ? requestedBase : (bases[0]?.uuid || '');
+    const [open, setOpen] = useState(params.get('add') === '1');
 
     const { data, setData, post, processing, errors, reset } = useForm({
-        knowledge_base: bases[0]?.uuid || '',
+        knowledge_base: initialBase,
         source_type: 'website_crawl',
         url: '',
         name: '',
@@ -87,7 +91,7 @@ export default function WebsitesIndex({ sources, pages, bases, syncFrequencies, 
                             <thead className="bg-slate-50">
                                 <tr>
                                     {['Page', 'Words', 'Chunks', 'Status', 'Last crawled'].map((h) => (
-                                        <th key={h} scope="col" className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500">{h}</th>
+                                        <th key={h} scope="col" className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">{h}</th>
                                     ))}
                                 </tr>
                             </thead>

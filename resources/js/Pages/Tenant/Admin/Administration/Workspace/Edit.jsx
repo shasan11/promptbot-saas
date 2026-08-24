@@ -25,26 +25,37 @@ export default function Edit({ group, groups, title, description, fields, canUpd
     };
 
     return (
-        <AdministrationShell title="Workspace settings" description="General identity, branding, and localization for this workspace.">
+        <AdministrationShell
+            title="Workspace settings"
+            description="How this workspace introduces itself: identity, branding and localisation."
+            toolbar={(
+                <div className="sidebar-scroll -mx-1 overflow-x-auto px-1">
+                    <div className="inline-flex gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
+                        {groups.map((item) => (
+                            <Link
+                                key={item.key}
+                                href={route('tenant.admin.administration.workspace.edit', item.key)}
+                                aria-current={item.key === group ? 'page' : undefined}
+                                className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-semibold transition ${
+                                    item.key === group
+                                        ? 'bg-white text-slate-900 shadow-soft'
+                                        : 'text-slate-500 hover:text-slate-800'
+                                }`}
+                            >
+                                {item.title}
+                            </Link>
+                        ))}
+                    </div>
+                </div>
+            )}
+        >
             <Head title={`Workspace · ${title}`} />
 
-            <div className="flex gap-1 overflow-x-auto border-b border-slate-200">
-                {groups.map((g) => (
-                    <Link
-                        key={g.key}
-                        href={route('tenant.admin.administration.workspace.edit', g.key)}
-                        className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition ${g.key === group ? 'border-brand-600 text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
-                    >
-                        {g.title}
-                    </Link>
-                ))}
-            </div>
-
-            <form onSubmit={submit} className="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-soft">
-                <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+            <form onSubmit={submit}>
+                <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
                     <div>
-                        <h2 className="text-lg font-bold text-slate-900">{title}</h2>
-                        <p className="mt-1 max-w-2xl text-sm text-slate-500">{description}</p>
+                        <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
+                        <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-500">{description}</p>
                     </div>
                     {recentlySuccessful && <Badge tone="brand">Saved</Badge>}
                     {!canUpdate && <Badge tone="neutral">Read only</Badge>}
@@ -53,7 +64,7 @@ export default function Edit({ group, groups, title, description, fields, canUpd
                 <div className="grid gap-5 md:grid-cols-2">
                     {fields.map((field) => (
                         <label key={field.key} className={field.type === 'textarea' || field.type === 'image' ? 'block md:col-span-2' : 'block'}>
-                            <span className="text-sm font-semibold text-slate-700">{field.label}</span>
+                            <span className="text-xs font-semibold text-slate-700">{field.label}</span>
 
                             {field.type === 'image' ? (
                                 <ImageField
@@ -69,14 +80,14 @@ export default function Edit({ group, groups, title, description, fields, canUpd
                             )}
 
                             {field.help && <p className="mt-1 text-xs text-slate-500">{field.help}</p>}
-                            {errors[field.key] && <p className="mt-1 text-xs font-semibold text-rose-600">{errors[field.key]}</p>}
+                            {errors[field.key] && <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">{errors[field.key]}</p>}
                         </label>
                     ))}
                 </div>
 
                 {canUpdate && (
-                    <div className="mt-6 flex items-center justify-end gap-3">
-                        {isDirty && <span className="mr-auto text-xs font-medium text-amber-700">Unsaved changes</span>}
+                    <div className="mt-6 flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
+                        {isDirty && <span className="mr-auto text-xs font-medium text-amber-700 dark:text-amber-300">You have unsaved changes</span>}
                         <Button type="submit" variant="brand" loading={processing} disabled={!isDirty}>Save {title.toLowerCase()}</Button>
                     </div>
                 )}

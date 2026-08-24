@@ -1,5 +1,5 @@
 import AIShell from '@/Components/AI/AIShell';
-import StatCard from '@/Components/Superadmin/StatCard';
+import StatCard from '@/Components/UI/StatCard';
 import { SectionCard } from '@/Components/UI/Card';
 import { Coins, Gauge, MessageSquare, Zap } from 'lucide-react';
 

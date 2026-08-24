@@ -33,7 +33,7 @@ export default function SourceShow({ source, freshness, documents, pages, syncRu
                         <button
                             type="button"
                             onClick={() => router.post(route('tenant.admin.knowledge.sources.sync', source.uuid))}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-soft transition-colors hover:bg-slate-50"
                         >
                             <RefreshCw className="h-4 w-4" aria-hidden="true" />
                             Sync now
@@ -48,7 +48,7 @@ export default function SourceShow({ source, freshness, documents, pages, syncRu
                                     : 'tenant.admin.knowledge.sources.disable',
                                 source.uuid
                             ))}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-soft transition-colors hover:bg-slate-50"
                         >
                             {source.status === 'disabled' ? <Play className="h-4 w-4" aria-hidden="true" /> : <Ban className="h-4 w-4" aria-hidden="true" />}
                             {source.status === 'disabled' ? 'Enable' : 'Disable'}
@@ -58,7 +58,7 @@ export default function SourceShow({ source, freshness, documents, pages, syncRu
                         <button
                             type="button"
                             onClick={() => setDeleteOpen(true)}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-rose-300 bg-white px-3 py-2 text-sm font-semibold text-rose-700 shadow-sm hover:bg-rose-50"
+                            className="inline-flex items-center gap-1.5 rounded-md border border-rose-300 bg-white px-3 py-2 text-sm font-semibold text-rose-700 shadow-sm hover:bg-rose-500/10"
                         >
                             <Trash2 className="h-4 w-4" aria-hidden="true" />
                             Delete
@@ -71,7 +71,7 @@ export default function SourceShow({ source, freshness, documents, pages, syncRu
                 Its {source.chunk_count} knowledge chunk(s) will stop being used for AI answers immediately. This action cannot be undone.
             </ConfirmDialog>
             {source.last_error && (
-                <div className="mb-5 flex gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4" role="alert">
+                <div className="mb-5 flex gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-4" role="alert">
                     <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
                     <div>
                         <p className="text-sm font-semibold text-amber-900">This source needs attention</p>

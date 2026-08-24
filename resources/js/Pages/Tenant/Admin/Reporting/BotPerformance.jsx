@@ -60,15 +60,9 @@ export default function BotPerformance({ metrics }) {
     return (
         <AuthenticatedLayout
             title="Bot performance"
-            header={(
-                <div className="flex flex-wrap items-end justify-between gap-3">
-                    <div>
-                        <h1 className="text-xl font-bold">Bot performance</h1>
-                        <p className="text-sm text-slate-500">How much work the assistant handled, and where it handed over.</p>
-                    </div>
-                    <Button variant="secondary" href={route('tenant.admin.reports.index')}>Support reporting</Button>
-                </div>
-            )}
+            heading="Bot performance"
+            description="How much work the assistant handled, and where it handed over."
+            actions={<Button variant="secondary" href={route('tenant.admin.reports.index')}>Support reporting</Button>}
         >
             <Head title="Bot performance" />
 

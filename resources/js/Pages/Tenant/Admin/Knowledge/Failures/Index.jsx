@@ -1,5 +1,5 @@
 import KnowledgeShell from '@/Components/Knowledge/KnowledgeShell';
-import Pagination from '@/Components/Superadmin/Pagination';
+import Pagination from '@/Components/UI/Pagination';
 import EmptyState from '@/Components/UI/EmptyState';
 import { FilterBar } from '@/Components/UI/FilterBar';
 import Select from '@/Components/UI/Select';
@@ -60,11 +60,11 @@ export default function FailedSources({ failures, filters, categories, can }) {
                             const category = categories.find((c) => c.value === failure.category);
 
                             return (
-                                <li key={failure.uuid} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+                                <li key={failure.uuid} className="rounded-xl border border-slate-200 bg-white p-4 shadow-soft">
                                     <div className="flex flex-wrap items-start justify-between gap-3">
                                         <div className="min-w-0 flex-1">
                                             <div className="flex flex-wrap items-center gap-2">
-                                                <span className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
+                                                <span className="rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
                                                     {category?.label || failure.category}
                                                 </span>
                                                 <span className="text-xs text-slate-400">

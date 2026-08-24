@@ -8,5 +8,5 @@ const items = [
 ];
 
 export default function EngagementShell({ secondarySections = [], ...props }) {
-    return <HorizontalWorkspaceShell workspace="AI & Engagement" items={items} sections={secondarySections} {...props} />;
+    return <HorizontalWorkspaceShell workspace="Customer engagement" items={items} sections={secondarySections} {...props} />;
 }

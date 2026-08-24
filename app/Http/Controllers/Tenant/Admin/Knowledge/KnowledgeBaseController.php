@@ -19,8 +19,10 @@ use App\Services\Knowledge\KnowledgeBaseService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use InvalidArgumentException;
 
 class KnowledgeBaseController extends Controller
 {
@@ -65,7 +67,11 @@ class KnowledgeBaseController extends Controller
     {
         Gate::authorize('create', KnowledgeBase::class);
 
-        $base = $this->bases->create($request->validated(), $request->user('tenant'));
+        try {
+            $base = $this->bases->create($request->validated(), $request->user('tenant'));
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['embedding_provider' => $exception->getMessage()]);
+        }
 
         return redirect()
             ->route('tenant.admin.knowledge.bases.show', $base->uuid)
@@ -117,7 +123,11 @@ class KnowledgeBaseController extends Controller
         $base = $this->resolveBase($knowledgeBase, AccessLevel::Manage);
         Gate::authorize('update', $base);
 
-        $result = $this->bases->update($base, $request->validated(), $request->user('tenant'));
+        try {
+            $result = $this->bases->update($base, $request->validated(), $request->user('tenant'));
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['embedding_provider' => $exception->getMessage()]);
+        }
 
         // Changing the embedding model invalidates every vector, so the
         // re-index is kicked off here rather than left for the operator to

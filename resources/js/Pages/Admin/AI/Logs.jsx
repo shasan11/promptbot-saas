@@ -1,6 +1,6 @@
 import DataTable from '@/Components/Superadmin/DataTable';
 import PageHeader from '@/Components/Superadmin/PageHeader';
-import Pagination from '@/Components/Superadmin/Pagination';
+import Pagination from '@/Components/UI/Pagination';
 import StatusBadge from '@/Components/Superadmin/StatusBadge';
 import Button from '@/Components/UI/Button';
 import { Card } from '@/Components/UI/Card';

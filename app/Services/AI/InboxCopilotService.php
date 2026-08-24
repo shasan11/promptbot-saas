@@ -9,28 +9,75 @@ use App\Models\AI\Suggestion;
 use App\Models\Inbox\Conversation;
 use App\Models\User;
 use App\Neuron\Output\ConversationClassificationOutput;
+use App\Services\AI\Response\BotBehaviorProfile;
+use App\Services\AI\Response\CustomerIntentRouter;
+use App\Services\AI\Response\GenerationContext;
+use App\Services\AI\Response\KnowledgeDecisionService;
 use App\Services\Knowledge\QueryRewriteService;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class InboxCopilotService
 {
-    public function __construct(private readonly TenantAgentRuntime $runtime) {}
+    public function __construct(
+        private readonly TenantAgentRuntime $runtime,
+        private readonly CustomerIntentRouter $router,
+        private readonly KnowledgeDecisionService $knowledge,
+    ) {}
 
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $options
+     * @return array<string, mixed>
+     */
     public function perform(Conversation $conversation, string $operation, ?User $actor = null, array $options = [], ?Agent $agent = null): array
     {
         $agent ??= $this->agentFor($conversation); $transcript = $this->transcript($conversation, $agent);
         if ($operation === 'classify') return $this->classify($conversation, $agent, $transcript, $actor);
         $request = match ($operation) {
             'summary' => 'Summarize the customer goal, key facts, actions already taken, unresolved questions, and current state. Do not add facts.',
-            'draft' => 'Draft a concise support reply to the customer. Answer factual questions only from permitted workspace knowledge. Do not claim any action was performed. Include citations for grounded factual claims.',
+            // The instruction no longer describes grounding or citations. Both
+            // are now decided by the knowledge policy and rendered into the
+            // system prompt by ResponseInstructionComposer, so stating them
+            // here as well would let this string contradict the policy.
+            'draft' => "Reply to the customer's most recent message.",
             'rewrite' => 'Rewrite the following draft for clarity and a professional, friendly tone while preserving every fact: '.($options['text'] ?? ''),
             'translate' => 'Translate the following draft into '.($options['language'] ?? 'English').'. Preserve meaning, names, numbers, URLs, and citations: '.($options['text'] ?? ''),
             'suggest' => 'Suggest up to three safe next steps for a human support agent. Separate recommendations from completed actions and explain why.',
             default => throw ValidationException::withMessages(['operation' => 'Unsupported copilot operation.']),
         };
-        $ground = $operation === 'draft';
+
+        // Only `draft` produces customer-facing text, so only `draft` gets the
+        // unified response policy. Summaries, rewrites, translations and
+        // suggestions are read by a human colleague and keep their existing
+        // ungrounded, instruction-only path.
+        //
+        // This is where `$ground = $operation === 'draft'` used to live. That
+        // rule forced retrieval for every reply — including "thanks!" — and,
+        // combined with the runtime's bail-on-empty, is what made autonomous
+        // agents answer pleasantries with a refusal.
+        $context = null;
+        $ground = false;
+        $question = null;
+
+        if ($operation === 'draft') {
+            $question = $conversation->messages()->where('direction', 'inbound')->latest('id')->value('body');
+            $intent = $this->router->classify((string) $question);
+
+            // The orchestrator has usually already resolved the effective
+            // behaviour and passes it down. Resolving it again here would give
+            // the same answer from the same inputs, but only by coincidence —
+            // taking the caller's copy is what guarantees the reply is
+            // generated under exactly the profile the caller reported.
+            $behavior = ($options['behavior'] ?? null) instanceof BotBehaviorProfile
+                ? $options['behavior']
+                : BotBehaviorProfile::resolve($conversation->channel?->effectiveBotProfile(), $agent);
+
+            $context = ($options['context'] ?? null) instanceof GenerationContext
+                ? $options['context']
+                : GenerationContext::forCustomer($behavior, $intent);
+            $ground = $this->knowledge->shouldRetrieve($context->knowledgePolicy, $intent);
+        }
+
         $result = $this->runtime->chat(
             $agent,
             $request."\n\nConversation transcript:\n".$transcript,
@@ -44,6 +91,7 @@ class InboxCopilotService
             // history, and any resulting knowledge gap was filed under the
             // prompt rather than under what the customer actually asked.
             retrievalQuery: $ground ? $this->retrievalQuestion($conversation) : null,
+            context: $context,
         );
         $suggestion = Suggestion::query()->where('public_uuid', $result['suggestion_uuid'])->firstOrFail();
         $suggestion->forceFill(['resource_type' => Conversation::class, 'resource_id' => $conversation->id, 'conversation_id' => $conversation->id, 'message_id' => $conversation->messages()->latest()->value('id'), 'type' => $operation])->save();

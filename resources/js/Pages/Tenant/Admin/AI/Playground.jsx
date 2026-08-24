@@ -2,6 +2,7 @@ import AIShell from '@/Components/AI/AIShell';
 import Alert from '@/Components/UI/Alert';
 import Button from '@/Components/UI/Button';
 import { SectionCard } from '@/Components/UI/Card';
+import Markdown from '@/Components/UI/Markdown';
 import Select from '@/Components/UI/Select';
 import Textarea from '@/Components/UI/Textarea';
 import { FlaskConical, ImagePlus, Square } from 'lucide-react';
@@ -92,7 +93,7 @@ export default function Playground({ agents, result: initialResult, runtimeError
             <SectionCard title="Result" description="Generated output is persisted only after completion and is never sent automatically from the playground.">
                 {error && <Alert tone="danger">{error}</Alert>}
                 {status && <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-400">{status}</p>}
-                {output ? <div><div className="whitespace-pre-wrap text-sm leading-6 text-slate-700">{output}</div>{result?.citations?.length > 0 && <div className="mt-5 border-t border-slate-100 pt-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Sources</p><ol className="mt-2 space-y-2 text-sm text-slate-600">{result.citations.map((citation, index) => <li key={`${citation.url || citation.document_title}-${index}`}>[{index + 1}] {citation.document_title || citation.url || 'Workspace source'}{citation.page ? `, page ${citation.page}` : ''}</li>)}</ol></div>}{result?.run_uuid && <p className="mt-4 text-xs text-slate-400">Run {result.run_uuid} · {result.latency_ms} ms</p>}</div> : !error && <p className="text-sm text-slate-500">Choose an agent and send a test message. Text will arrive as Neuron produces it.</p>}
+                {output ? <div><Markdown text={output} className="text-slate-700" />{result?.citations?.length > 0 && <div className="mt-5 border-t border-slate-100 pt-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Sources</p><ol className="mt-2 space-y-2 text-sm text-slate-600">{result.citations.map((citation, index) => <li key={`${citation.url || citation.document_title}-${index}`}>[{index + 1}] {citation.document_title || citation.url || 'Workspace source'}{citation.page ? `, page ${citation.page}` : ''}</li>)}</ol></div>}{result?.run_uuid && <p className="mt-4 text-xs text-slate-400">Run {result.run_uuid} · {result.latency_ms} ms</p>}</div> : !error && <p className="text-sm text-slate-500">Choose an agent and send a test message. Text will arrive as Neuron produces it.</p>}
             </SectionCard>
         </div>
     </AIShell>;

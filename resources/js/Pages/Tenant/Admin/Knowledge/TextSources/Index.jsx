@@ -5,12 +5,16 @@ import FormField from '@/Components/UI/FormField';
 import Input from '@/Components/UI/Input';
 import Select from '@/Components/UI/Select';
 import Textarea from '@/Components/UI/Textarea';
-import { Link, router, useForm } from '@inertiajs/react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
 import { FileText, Plus, Search } from 'lucide-react';
 
 export default function TextSourcesIndex({ documents, filters, bases, languages, can }) {
+    const page = usePage();
+    const params = new URLSearchParams((page.url || '').split('?')[1] || '');
+    const requestedBase = filters.knowledge_base || params.get('knowledge_base') || '';
+    const initialBase = bases.some((base) => base.uuid === requestedBase) ? requestedBase : (bases[0]?.uuid || '');
     const { data, setData, post, transform, processing, errors, reset } = useForm({
-        knowledge_base: bases[0]?.uuid || '',
+        knowledge_base: initialBase,
         title: '',
         content: '',
         language: 'en',
@@ -72,7 +76,7 @@ export default function TextSourcesIndex({ documents, filters, bases, languages,
                         />
                     ) : (
                         <div className="overflow-hidden rounded-md border border-slate-200 bg-white">
-                            <table className="min-w-full divide-y divide-slate-200 text-sm">
+                            <div className="overflow-x-auto"><table className="min-w-full divide-y divide-slate-200 text-sm">
                                 <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                                     <tr>
                                         <th className="px-4 py-3">Title</th>
@@ -98,7 +102,7 @@ export default function TextSourcesIndex({ documents, filters, bases, languages,
                                         </tr>
                                     ))}
                                 </tbody>
-                            </table>
+                            </table></div>
                         </div>
                     )}
                 </section>
@@ -138,7 +142,7 @@ export default function TextSourcesIndex({ documents, filters, bases, languages,
                             <button
                                 type="submit"
                                 disabled={processing || !bases.length}
-                                className="inline-flex w-full items-center justify-center rounded-md bg-navy-900 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-navy-800 disabled:cursor-not-allowed disabled:opacity-60"
+                                className="inline-flex w-full items-center justify-center rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-soft transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
                             >
                                 {processing ? 'Saving...' : 'Save and index'}
                             </button>

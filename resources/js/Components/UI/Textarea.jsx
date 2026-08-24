@@ -13,4 +13,7 @@ const Textarea = forwardRef(function Textarea({ error = false, className = '', r
     );
 });
 
+// Opts this primitive in to FormField's automatic label / ARIA wiring.
+Textarea.isFormControl = true;
+
 export default Textarea;

@@ -1,6 +1,6 @@
 import KnowledgeShell from '@/Components/Knowledge/KnowledgeShell';
 import KnowledgeStatusBadge from '@/Components/Knowledge/KnowledgeStatusBadge';
-import Pagination from '@/Components/Superadmin/Pagination';
+import Pagination from '@/Components/UI/Pagination';
 import EmptyState from '@/Components/UI/EmptyState';
 import Button from '@/Components/UI/Button';
 import { FilterBar } from '@/Components/UI/FilterBar';
@@ -10,15 +10,19 @@ import Modal from '@/Components/UI/Modal';
 import SearchInput from '@/Components/UI/SearchInput';
 import Select from '@/Components/UI/Select';
 import Textarea from '@/Components/UI/Textarea';
-import { router, useForm } from '@inertiajs/react';
+import { router, useForm, usePage } from '@inertiajs/react';
 import { FileEdit, Plus } from 'lucide-react';
 import { useState } from 'react';
 
 const emptyForm = { knowledge_base: '', title: '', summary: '', body: '', tags: '' };
 
 export default function ArticlesIndex({ articles, filters, bases, statuses, languages, can }) {
+    const page = usePage();
+    const params = new URLSearchParams((page.url || '').split('?')[1] || '');
+    const requestedBase = filters.knowledge_base || params.get('knowledge_base') || '';
+    const initialBase = bases.some((base) => base.uuid === requestedBase) ? requestedBase : (bases[0]?.uuid || '');
     const [search, setSearch] = useState(filters.search || '');
-    const [open, setOpen] = useState(false);
+    const [open, setOpen] = useState(params.get('add') === '1');
     const [editing, setEditing] = useState(null);
     const [versionsFor, setVersionsFor] = useState(null);
     const [versions, setVersions] = useState([]);
@@ -26,7 +30,7 @@ export default function ArticlesIndex({ articles, filters, bases, statuses, lang
     const [reviewNote, setReviewNote] = useState('');
 
     const { data, setData, post, put, transform, processing, errors, reset } = useForm({
-        knowledge_base: bases[0]?.uuid || '',
+        knowledge_base: initialBase,
         title: '',
         summary: '',
         body: '',
@@ -39,7 +43,7 @@ export default function ArticlesIndex({ articles, filters, bases, statuses, lang
 
     const openCreate = () => {
         setEditing(null);
-        setData({ ...emptyForm, knowledge_base: bases[0]?.uuid || '' });
+        setData({ ...emptyForm, knowledge_base: initialBase });
         setOpen(true);
     };
 
@@ -119,7 +123,7 @@ export default function ArticlesIndex({ articles, filters, bases, statuses, lang
                 <>
                     <ul className="space-y-3">
                         {articles.data.map((article) => (
-                            <li key={article.uuid} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+                            <li key={article.uuid} className="rounded-xl border border-slate-200 bg-white p-4 shadow-soft">
                                 <div className="flex flex-wrap items-start justify-between gap-3">
                                     <div className="min-w-0 flex-1">
                                         <p className="font-medium text-slate-900">{article.title}</p>
@@ -141,7 +145,7 @@ export default function ArticlesIndex({ articles, filters, bases, statuses, lang
                                         )}
                                         {article.status === 'in_review' && can?.approve && (
                                             <>
-                                                <button type="button" onClick={() => approve(article)} className="rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">Approve &amp; publish</button>
+                                                <button type="button" onClick={() => approve(article)} className="rounded-md border border-emerald-300 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">Approve &amp; publish</button>
                                                 <button type="button" onClick={() => setRejecting(article)} className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Request changes</button>
                                             </>
                                         )}

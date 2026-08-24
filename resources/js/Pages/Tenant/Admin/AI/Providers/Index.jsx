@@ -8,10 +8,12 @@ import Switch from '@/Components/UI/Switch';
 import { router, useForm } from '@inertiajs/react';
 import { CheckCircle2, KeyRound, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import useConfirm from '@/Lib/useConfirm';
 
 const empty = { name: '', provider: 'openai', enabled: false, api_key: '', base_url: '', organization: '', default_chat_model: '', default_fast_model: '', default_reasoning_model: '', default_embedding_model: '', temperature: 0.2, top_p: 1, max_tokens: 1200, pricing_currency: 'USD', input_cost_per_million: '', output_cost_per_million: '', cached_input_cost_per_million: '', reasoning_cost_per_million: '' };
 
 export default function Providers({ providers, catalogue, canManage }) {
+    const [confirm, confirmDialog] = useConfirm();
     const [editing, setEditing] = useState(null);
     const form = useForm(empty);
     const definition = catalogue.find((item) => item.key === form.data.provider);
@@ -70,13 +72,14 @@ export default function Providers({ providers, catalogue, canManage }) {
                         <div className="flex gap-2">
                             <Button size="sm" variant="secondary" icon={RefreshCw} onClick={() => router.post(route('tenant.admin.ai.providers.test', provider.public_uuid), {}, { preserveScroll: true })}>Test</Button>
                             {canManage && <Button size="sm" variant="ghost" onClick={() => edit(provider)}>Edit</Button>}
-                            {canManage && <Button size="sm" variant="ghost" icon={Trash2} onClick={() => window.confirm(`Delete ${provider.name}?`) && router.delete(route('tenant.admin.ai.providers.destroy', provider.public_uuid), { preserveScroll: true })}>Delete</Button>}
+                            {canManage && <Button size="sm" variant="ghost" icon={Trash2} onClick={() => confirm({ title: `Delete ${provider.name}?`, consequence: 'Agents using this provider stop working until another one is assigned. Stored credentials are destroyed.', confirmation: provider.name, confirmLabel: 'Delete provider' }, () => router.delete(route('tenant.admin.ai.providers.destroy', provider.public_uuid), { preserveScroll: true }))}>Delete</Button>}
                         </div>
                     </div>
                     <div className="mt-4 flex flex-wrap gap-2">{provider.capabilities.map((capability) => <Badge key={capability} tone="neutral">{capability.replaceAll('_', ' ')}</Badge>)}</div>
                 </SectionCard>)}
                 {!providers.length && <div className="rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center"><p className="font-semibold text-slate-800">No providers configured</p><p className="mt-1 text-sm text-slate-500">Add a provider above. No requests are made until you explicitly test or run it.</p></div>}
             </div>
+            {confirmDialog}
         </AIShell>
     );
 }

@@ -2,9 +2,11 @@ import Button from '@/Components/UI/Button';
 import FormField from '@/Components/UI/FormField';
 import Input from '@/Components/UI/Input';
 import GuestLayout from '@/Layouts/GuestLayout';
+import TenantAuthLayout from '@/Layouts/TenantAuthLayout';
 import { Head, useForm } from '@inertiajs/react';
 
-export default function ResetPassword({ token, email, passwordStoreRoute = 'password.store' }) {
+export default function ResetPassword({ token, email, passwordStoreRoute = 'password.store', tenant = false }) {
+    const Layout = tenant ? TenantAuthLayout : GuestLayout;
     const { data, setData, post, processing, errors, reset } = useForm({
         token,
         email,
@@ -21,7 +23,7 @@ export default function ResetPassword({ token, email, passwordStoreRoute = 'pass
     };
 
     return (
-        <GuestLayout>
+        <Layout>
             <Head title="Reset password" />
 
             <h1 className="text-xl font-bold tracking-tight text-slate-900">Choose a new password</h1>
@@ -66,6 +68,6 @@ export default function ResetPassword({ token, email, passwordStoreRoute = 'pass
                     {processing ? 'Saving…' : 'Reset password'}
                 </Button>
             </form>
-        </GuestLayout>
+        </Layout>
     );
 }

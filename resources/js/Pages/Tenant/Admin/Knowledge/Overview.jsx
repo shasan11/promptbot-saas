@@ -1,13 +1,16 @@
 import HealthSummary from '@/Components/Knowledge/HealthSummary';
+import AddKnowledgeDialog from '@/Components/Knowledge/AddKnowledgeDialog';
 import KnowledgeShell from '@/Components/Knowledge/KnowledgeShell';
 import KnowledgeStatusBadge from '@/Components/Knowledge/KnowledgeStatusBadge';
-import StatCard from '@/Components/Superadmin/StatCard';
+import StatCard from '@/Components/UI/StatCard';
 import { SectionCard } from '@/Components/UI/Card';
 import EmptyState from '@/Components/UI/EmptyState';
+import Button from '@/Components/UI/Button';
 import { Link } from '@inertiajs/react';
 import {
-    Boxes, Database, FileText, FlaskConical, HardDrive, Layers, Library, Plus, XCircle,
+    AlertTriangle, ArrowRight, CheckCircle2, Database, FileText, FlaskConical, Library, Plus, Sparkles,
 } from 'lucide-react';
+import { useState } from 'react';
 
 function formatBytes(bytes) {
     if (!bytes) return '0 B';
@@ -30,48 +33,64 @@ function relativeTime(value) {
 }
 
 export default function KnowledgeOverview({ stats, activity, gaps, bases, can }) {
+    const [addOpen, setAddOpen] = useState(false);
+    const attentionCount = (stats.health?.needs_attention || 0) + (stats.health?.failed || 0) + (stats.health?.outdated || 0);
+    const ready = stats.active_sources > 0 && attentionCount === 0;
+
     return (
         <KnowledgeShell
-            title="Knowledge base"
-            description="Manage the information your AI agents use to answer questions and perform actions."
+            title="Knowledge"
+            description="Teach your AI what it needs to know, keep it accurate, and test every answer before customers see it."
             actions={(
                 <>
                     {can?.testRetrieval && (
                         <Link
                             href={route('tenant.admin.knowledge.playground.index')}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-soft transition-colors hover:bg-slate-50"
                         >
                             <FlaskConical className="h-4 w-4" aria-hidden="true" />
-                            Test retrieval
-                        </Link>
-                    )}
-                    {can?.create && (
-                        <Link
-                            href={route('tenant.admin.knowledge.bases.create')}
-                            className="inline-flex items-center gap-1.5 rounded-md bg-navy-900 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-navy-800"
-                        >
-                            <Plus className="h-4 w-4" aria-hidden="true" />
-                            Create knowledge base
+                            Test knowledge
                         </Link>
                     )}
                 </>
             )}
         >
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <StatCard title="Knowledge bases" value={stats.knowledge_bases.toLocaleString()} icon={Library} tone="slate" />
-                <StatCard title="Active sources" value={stats.active_sources.toLocaleString()} icon={Database} tone="blue" />
-                <StatCard title="Indexed documents" value={stats.indexed_documents.toLocaleString()} icon={FileText} tone="emerald" />
-                <StatCard title="Total chunks" value={stats.total_chunks.toLocaleString()} icon={Layers} tone="slate" />
-                <StatCard title="Storage used" value={formatBytes(stats.storage_bytes)} icon={HardDrive} tone="slate" />
-                <StatCard title="Failed sources" value={stats.failed_sources.toLocaleString()} icon={XCircle} tone={stats.failed_sources > 0 ? 'rose' : 'slate'} />
-                <StatCard title="Last synchronisation" value={relativeTime(stats.last_synced_at)} icon={Boxes} tone="slate" />
-                <StatCard
-                    title="Retrieval success rate"
-                    /* Null means no traffic, not perfect performance — say so. */
-                    value={stats.retrieval_success_rate === null ? 'No data yet' : `${stats.retrieval_success_rate}%`}
-                    icon={FlaskConical}
-                    tone={stats.retrieval_success_rate !== null && stats.retrieval_success_rate < 80 ? 'amber' : 'emerald'}
-                />
+            <section className="relative overflow-hidden rounded-2xl border border-brand-200/70 bg-gradient-to-br from-white via-brand-50/70 to-blue-50 p-6 shadow-soft sm:p-8">
+                <div className="absolute -right-16 -top-20 h-52 w-52 rounded-full bg-brand-200/30 blur-3xl" aria-hidden="true" />
+                <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="flex items-start gap-4">
+                        <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl shadow-soft ${ready ? 'bg-emerald-600 text-white' : attentionCount ? 'bg-amber-500 text-white' : 'bg-brand-600 text-white'}`}>
+                            {ready ? <CheckCircle2 className="h-6 w-6" aria-hidden="true" /> : attentionCount ? <AlertTriangle className="h-6 w-6" aria-hidden="true" /> : <Sparkles className="h-6 w-6" aria-hidden="true" />}
+                        </span>
+                        <div>
+                            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-700">AI readiness</p>
+                            <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-950">
+                                {stats.active_sources === 0 ? 'Give your AI its first source' : attentionCount ? `${attentionCount} item${attentionCount === 1 ? '' : 's'} need attention` : 'Your AI knowledge is ready'}
+                            </h2>
+                            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">
+                                {stats.active_sources === 0
+                                    ? 'Add a document, website, answer or article. We will prepare it and tell you when it is ready to use.'
+                                    : `${stats.active_sources.toLocaleString()} sources are available · Last updated ${relativeTime(stats.last_synced_at).toLowerCase()}.`}
+                            </p>
+                        </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2 lg:justify-end">
+                        {stats.active_sources === 0 && can?.create && !bases?.length ? (
+                            <Button href={route('tenant.admin.knowledge.bases.create')} variant="brand" icon={Plus}>Create your first knowledge base</Button>
+                        ) : (
+                            <Button variant="brand" icon={Plus} onClick={() => setAddOpen(true)}>Add knowledge</Button>
+                        )}
+                        {attentionCount > 0 && (
+                            <Button href={route('tenant.admin.knowledge.failed.index')} variant="secondary" icon={ArrowRight}>Review issues</Button>
+                        )}
+                    </div>
+                </div>
+            </section>
+
+            <div className="mt-5 grid gap-4 sm:grid-cols-3">
+                <StatCard title="Ready sources" value={(stats.health?.healthy || 0).toLocaleString()} icon={Database} tone="emerald" />
+                <StatCard title="Knowledge items" value={stats.indexed_documents.toLocaleString()} icon={FileText} tone="blue" />
+                <StatCard title="Answer success" value={stats.retrieval_success_rate === null ? 'Not tested yet' : `${stats.retrieval_success_rate}%`} icon={FlaskConical} tone={stats.retrieval_success_rate !== null && stats.retrieval_success_rate < 80 ? 'amber' : 'emerald'} />
             </div>
 
             <div className="mt-6 grid gap-6 lg:grid-cols-3">
@@ -131,7 +150,7 @@ export default function KnowledgeOverview({ stats, activity, gaps, bases, can })
                             action={can?.create && (
                                 <Link
                                     href={route('tenant.admin.knowledge.bases.create')}
-                                    className="inline-flex items-center gap-1.5 rounded-md bg-navy-900 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-navy-800"
+                                    className="inline-flex items-center gap-1.5 rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-soft transition-colors hover:bg-brand-700"
                                 >
                                     <Plus className="h-4 w-4" aria-hidden="true" />
                                     Create knowledge base
@@ -175,6 +194,22 @@ export default function KnowledgeOverview({ stats, activity, gaps, bases, can })
                     )}
                 </SectionCard>
             </div>
+
+            <details className="mt-6 rounded-xl border border-slate-200 bg-white px-5 py-4 text-sm shadow-soft">
+                <summary className="cursor-pointer font-semibold text-slate-700">Technical details</summary>
+                <dl className="mt-4 grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2 lg:grid-cols-4">
+                    {[
+                        ['Knowledge bases', stats.knowledge_bases.toLocaleString()],
+                        ['Search chunks', stats.total_chunks.toLocaleString()],
+                        ['Storage used', formatBytes(stats.storage_bytes)],
+                        ['Last synchronisation', relativeTime(stats.last_synced_at)],
+                    ].map(([label, value]) => (
+                        <div key={label}><dt className="text-xs text-slate-500">{label}</dt><dd className="mt-1 font-semibold text-slate-900">{value}</dd></div>
+                    ))}
+                </dl>
+            </details>
+
+            <AddKnowledgeDialog open={addOpen} onClose={() => setAddOpen(false)} />
         </KnowledgeShell>
     );
 }

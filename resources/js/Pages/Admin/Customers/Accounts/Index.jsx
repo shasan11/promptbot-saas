@@ -1,7 +1,7 @@
 import Money from '@/Components/Portal/Money';
 import DataTable from '@/Components/Superadmin/DataTable';
 import PageHeader from '@/Components/Superadmin/PageHeader';
-import Pagination from '@/Components/Superadmin/Pagination';
+import Pagination from '@/Components/UI/Pagination';
 import StatusBadge from '@/Components/Superadmin/StatusBadge';
 import { SectionCard } from '@/Components/UI/Card';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';

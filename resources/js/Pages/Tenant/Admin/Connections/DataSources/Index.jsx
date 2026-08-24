@@ -1,6 +1,6 @@
 import Button from '@/Components/UI/Button';
 import EmptyState from '@/Components/UI/EmptyState';
-import Pagination from '@/Components/Superadmin/Pagination';
+import Pagination from '@/Components/UI/Pagination';
 import { StatusBadge, humanize } from '@/Components/Tenant/Connections/ConnectionBadges';
 import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';
 import { Head, Link, router } from '@inertiajs/react';

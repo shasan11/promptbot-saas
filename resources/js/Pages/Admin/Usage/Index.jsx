@@ -1,5 +1,5 @@
 import PageHeader from '@/Components/Superadmin/PageHeader';
-import Pagination from '@/Components/Superadmin/Pagination';
+import Pagination from '@/Components/UI/Pagination';
 import { SectionCard } from '@/Components/UI/Card';
 import UsageMetrics from '@/Components/UsageMetrics';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';

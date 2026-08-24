@@ -1,4 +1,4 @@
-import Pagination from '@/Components/Superadmin/Pagination';
+import Pagination from '@/Components/UI/Pagination';
 import Badge from '@/Components/UI/Badge';
 import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';
 import { Head, Link } from '@inertiajs/react';

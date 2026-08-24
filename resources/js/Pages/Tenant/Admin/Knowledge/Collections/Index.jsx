@@ -76,7 +76,7 @@ export default function CollectionsIndex({ collections, bases, filters, maxDepth
                                         type="button"
                                         onClick={() => setDeleting(collection)}
                                         aria-label={`Delete ${collection.name}`}
-                                        className="shrink-0 rounded p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                        className="shrink-0 rounded p-1.5 text-slate-400 hover:bg-rose-500/10 hover:text-rose-600"
                                     >
                                         <Trash2 className="h-4 w-4" />
                                     </button>

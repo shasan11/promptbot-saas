@@ -1,5 +1,5 @@
 import PageHeader from '@/Components/Superadmin/PageHeader';
-import Pagination from '@/Components/Superadmin/Pagination';
+import Pagination from '@/Components/UI/Pagination';
 import Badge from '@/Components/UI/Badge';
 import Button from '@/Components/UI/Button';
 import DangerConfirmDialog from '@/Components/UI/DangerConfirmDialog';

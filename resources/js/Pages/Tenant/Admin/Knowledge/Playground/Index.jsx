@@ -4,8 +4,8 @@ import EmptyState from '@/Components/UI/EmptyState';
 import FormField from '@/Components/UI/FormField';
 import Select from '@/Components/UI/Select';
 import Switch from '@/Components/UI/Switch';
-import { Link } from '@inertiajs/react';
-import { FlaskConical, Loader2, Search } from 'lucide-react';
+import { Link, usePage } from '@inertiajs/react';
+import { ChevronDown, FileText, FlaskConical, Loader2, Search, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 
 /**
@@ -16,15 +16,18 @@ import { useState } from 'react';
  * is connected to a customer conversation.
  */
 export default function RetrievalPlayground({ bases, collections, modes, defaults, canDebug }) {
+    const page = usePage();
+    const requestedBase = new URLSearchParams((page.url || '').split('?')[1] || '').get('knowledge_base') || '';
     const [query, setQuery] = useState('');
-    const [selectedBase, setSelectedBase] = useState('');
+    const [selectedBase, setSelectedBase] = useState(bases.some((base) => base.uuid === requestedBase) ? requestedBase : '');
     const [collection, setCollection] = useState('');
     const [mode, setMode] = useState(defaults.mode);
     const [topK, setTopK] = useState(defaults.top_k);
     const [threshold, setThreshold] = useState(defaults.similarity_threshold);
     const [rerank, setRerank] = useState(Boolean(defaults.rerank));
-    const [generateAnswer, setGenerateAnswer] = useState(false);
+    const [generateAnswer, setGenerateAnswer] = useState(true);
     const [debug, setDebug] = useState(false);
+    const [showControls, setShowControls] = useState(false);
 
     const [running, setRunning] = useState(false);
     const [result, setResult] = useState(null);
@@ -82,13 +85,13 @@ export default function RetrievalPlayground({ bases, collections, modes, default
 
     if (!bases.length) {
         return (
-            <KnowledgeShell title="Retrieval playground" description="Test what your AI agents would find, before connecting them to customers.">
+            <KnowledgeShell title="Test your AI knowledge" description="See what your AI would answer before connecting it to customers.">
                 <EmptyState
                     icon={FlaskConical}
                     title="No knowledge bases to test against"
                     description="Create a knowledge base and add at least one source, then come back here to see exactly what your agents would retrieve."
                     action={(
-                        <Link href={route('tenant.admin.knowledge.bases.index')} className="rounded-md bg-navy-900 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-navy-800">
+                        <Link href={route('tenant.admin.knowledge.bases.index')} className="rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-soft transition-colors hover:bg-brand-700">
                             Go to knowledge bases
                         </Link>
                     )}
@@ -99,11 +102,11 @@ export default function RetrievalPlayground({ bases, collections, modes, default
 
     return (
         <KnowledgeShell
-            title="Retrieval playground"
+            title="Test your AI knowledge"
             description="Ask a question the way a customer would, and see exactly which knowledge your agents would use to answer it."
         >
-            <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
-                <SectionCard title="Query">
+            <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
+                <SectionCard title="Ask as a customer would" description="We’ll show the answer and exactly what supports it.">
                     <form onSubmit={run} className="space-y-4">
                         <FormField label="Question" required id="pg-query">
                             <textarea
@@ -116,14 +119,14 @@ export default function RetrievalPlayground({ bases, collections, modes, default
                             />
                         </FormField>
 
-                        <FormField label="Knowledge base" id="pg-base" hint="Leave blank to search everything you can access.">
+                        <FormField label="Knowledge base" id="pg-base" hint="Leave blank to test all accessible knowledge.">
                             <Select id="pg-base" value={selectedBase} onChange={(event) => { setSelectedBase(event.target.value); setCollection(''); }}>
                                 <option value="">All knowledge bases</option>
                                 {bases.map((base) => <option key={base.uuid} value={base.uuid}>{base.name}</option>)}
                             </Select>
                         </FormField>
 
-                        {availableCollections.length > 0 && (
+                        {availableCollections.length > 0 && showControls && (
                             <FormField label="Collection" id="pg-collection">
                                 <Select id="pg-collection" value={collection} onChange={(event) => setCollection(event.target.value)}>
                                     <option value="">All collections</option>
@@ -132,43 +135,27 @@ export default function RetrievalPlayground({ bases, collections, modes, default
                             </FormField>
                         )}
 
-                        <FormField label="Search mode" id="pg-mode" hint={modes.find((m) => m.value === mode)?.description}>
-                            <Select id="pg-mode" value={mode} onChange={(event) => setMode(event.target.value)}>
-                                {modes.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-                            </Select>
-                        </FormField>
+                        <button type="button" onClick={() => setShowControls((value) => !value)} className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900">
+                            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showControls ? 'rotate-180' : ''}`} aria-hidden="true" />
+                            {showControls ? 'Hide advanced controls' : 'Advanced controls'}
+                        </button>
 
-                        <div className="grid grid-cols-2 gap-3">
-                            <FormField label="Results" id="pg-topk">
-                                <input
-                                    id="pg-topk"
-                                    type="number"
-                                    min="1"
-                                    max="50"
-                                    value={topK}
-                                    onChange={(event) => setTopK(event.target.value)}
-                                    className="block h-10 w-full rounded-md border border-slate-300 px-3 text-sm shadow-soft focus:border-navy-800 focus:outline-none focus:ring-2 focus:ring-navy-800"
-                                />
+                        {showControls && <div className="space-y-4 rounded-xl bg-slate-50 p-3">
+                            <FormField label="Search mode" id="pg-mode" hint={modes.find((m) => m.value === mode)?.description}>
+                                <Select id="pg-mode" value={mode} onChange={(event) => setMode(event.target.value)}>
+                                    {modes.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                                </Select>
                             </FormField>
-                            <FormField label="Min. score" id="pg-threshold">
-                                <input
-                                    id="pg-threshold"
-                                    type="number"
-                                    step="0.05"
-                                    min="0"
-                                    max="1"
-                                    value={threshold}
-                                    onChange={(event) => setThreshold(event.target.value)}
-                                    className="block h-10 w-full rounded-md border border-slate-300 px-3 text-sm shadow-soft focus:border-navy-800 focus:outline-none focus:ring-2 focus:ring-navy-800"
-                                />
-                            </FormField>
-                        </div>
-
-                        <div className="space-y-2">
-                            <Switch checked={rerank} onChange={setRerank} label="Re-rank results" />
-                            <Switch checked={generateAnswer} onChange={setGenerateAnswer} label="Preview grounded answer" />
-                            {canDebug && <Switch checked={debug} onChange={setDebug} label="Show retrieval debug detail" />}
-                        </div>
+                            <div className="grid grid-cols-2 gap-3">
+                                <FormField label="Results" id="pg-topk"><input id="pg-topk" type="number" min="1" max="50" value={topK} onChange={(event) => setTopK(event.target.value)} className="block h-10 w-full rounded-md border border-slate-300 px-3 text-sm shadow-soft focus:border-navy-800 focus:outline-none focus:ring-2 focus:ring-navy-800" /></FormField>
+                                <FormField label="Min. score" id="pg-threshold"><input id="pg-threshold" type="number" step="0.05" min="0" max="1" value={threshold} onChange={(event) => setThreshold(event.target.value)} className="block h-10 w-full rounded-md border border-slate-300 px-3 text-sm shadow-soft focus:border-navy-800 focus:outline-none focus:ring-2 focus:ring-navy-800" /></FormField>
+                            </div>
+                            <div className="space-y-2">
+                                <Switch checked={rerank} onChange={setRerank} label="Re-rank results" />
+                                <Switch checked={generateAnswer} onChange={setGenerateAnswer} label="Preview grounded answer" />
+                                {canDebug && <Switch checked={debug} onChange={setDebug} label="Show retrieval debug detail" />}
+                            </div>
+                        </div>}
 
                         <button
                             type="submit"
@@ -183,53 +170,37 @@ export default function RetrievalPlayground({ bases, collections, modes, default
 
                 <div className="min-w-0 space-y-4">
                     {error && (
-                        <div className="rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error}</div>
+                        <div className="rounded-md border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-700" role="alert">{error}</div>
                     )}
 
                     {!result && !error && (
-                        <EmptyState
-                            icon={FlaskConical}
-                            title="Nothing tested yet"
-                            description="Ask a question on the left to see which chunks your agents would retrieve, how confident the match is, and which source it came from."
-                        />
+                        <div className="flex min-h-80 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-gradient-to-b from-white to-slate-50 px-6 text-center">
+                            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-100 text-brand-700"><Sparkles className="h-6 w-6" aria-hidden="true" /></span>
+                            <h2 className="mt-4 text-lg font-bold text-slate-900">Ready when you are</h2>
+                            <p className="mt-2 max-w-sm text-sm leading-6 text-slate-500">Ask a real customer question to preview the grounded answer your AI can give.</p>
+                        </div>
                     )}
 
                     {result && (
                         <>
-                            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-lg border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600 shadow-sm">
-                                <span><strong className="text-slate-900">{result.results.length}</strong> result(s)</span>
-                                <span><strong className="text-slate-900">{result.timings?.total_ms ?? 0}ms</strong> total</span>
-                                {result.timings?.embedding_ms != null && <span>{result.timings.embedding_ms}ms embedding</span>}
-                                {result.timings?.semantic_ms != null && <span>{result.timings.semantic_ms}ms semantic</span>}
-                                {result.timings?.keyword_ms != null && <span>{result.timings.keyword_ms}ms keyword</span>}
-                                <span>{result.context_tokens} context tokens</span>
-                            </div>
-
                             {result.zero_results ? (
-                                <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-                                    <p className="font-semibold">No knowledge matched this question.</p>
-                                    <p className="mt-1">
-                                        An agent asked this would have nothing to ground its answer on. This has been recorded as a
-                                        knowledge gap — consider adding an FAQ or a document that covers it.
-                                    </p>
+                                <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+                                    <p className="text-base font-bold">Your AI needs more knowledge for this question.</p>
+                                    <p className="mt-2 leading-6">Nothing reliable was found, so this question has been saved as a knowledge gap. Add a direct answer to close it.</p>
+                                    <Link href={route('tenant.admin.knowledge.faqs.index', { knowledge_base: selectedBase || undefined, add: 1 })} className="mt-4 inline-flex rounded-lg bg-amber-900 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-950">Create an answer</Link>
                                 </div>
                             ) : (
                                 <>
                                     {result.answer_preview && (
-                                        <SectionCard
-                                            title={result.answer_preview.generated_by === 'ai' ? 'AI-generated answer' : 'Extractive answer preview'}
-                                            description={result.answer_preview.note}
-                                        >
-                                            <p className="text-sm leading-6 text-slate-700">{result.answer_preview.answer}</p>
-                                            <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                                                Confidence: {result.answer_preview.confidence}
-                                                {result.answer_preview.generated_by === 'ai' && result.answer_preview.model && ` · Model: ${result.answer_preview.model}`}
-                                            </p>
-                                        </SectionCard>
+                                        <section className="overflow-hidden rounded-2xl border border-brand-200 bg-white shadow-soft">
+                                            <div className="flex items-center gap-2 border-b border-brand-100 bg-brand-50 px-5 py-3 text-xs font-semibold text-brand-800"><Sparkles className="h-4 w-4" aria-hidden="true" /> Answer preview</div>
+                                            <div className="p-5"><p className="whitespace-pre-wrap text-sm leading-7 text-slate-700">{result.answer_preview.answer}</p><p className="mt-4 text-xs font-medium text-slate-500">{result.answer_preview.note} · {result.answer_preview.confidence} confidence</p></div>
+                                        </section>
                                     )}
+                                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500"><FileText className="h-3.5 w-3.5" aria-hidden="true" /> Grounded in {result.results.length} source{result.results.length === 1 ? '' : 's'} · {result.timings?.total_ms ?? 0}ms</div>
                                     <ol className="space-y-3">
                                         {result.results.map((hit) => (
-                                            <li key={hit.chunk_uuid} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+                                            <li key={hit.chunk_uuid} className="rounded-xl border border-slate-200 bg-white p-4 shadow-soft">
                                             <div className="flex items-start justify-between gap-3">
                                                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-navy-900 text-xs font-bold text-white">
                                                     {hit.rank}
@@ -255,7 +226,7 @@ export default function RetrievalPlayground({ bases, collections, modes, default
                                                         )}
                                                     </dl>
                                                 </div>
-                                                <span className="shrink-0 rounded-md bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">
+                                                <span className="shrink-0 rounded-md bg-emerald-500/10 px-2 py-1 text-xs font-bold text-emerald-700">
                                                     {hit.score.toFixed(3)}
                                                 </span>
                                             </div>

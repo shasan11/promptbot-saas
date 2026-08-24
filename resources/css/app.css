@@ -137,3 +137,214 @@
 .auth-theme .auth-primary-action:hover {
     filter: brightness(0.92);
 }
+
+/*
+ * Typography for AI-generated Markdown, rendered by <Markdown /> (see
+ * resources/js/Components/UI/Markdown.jsx).
+ *
+ * Written as plain CSS rather than Tailwind's typography plugin: the same
+ * rules have to exist inside `public/promptbot-widget.js`, which is served
+ * standalone into a shadow root on third-party pages and cannot import a
+ * Tailwind build. Keeping one hand-written rule set means the admin preview
+ * and what the customer actually sees match.
+ */
+.pb-prose {
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: #334155;
+    word-break: break-word;
+}
+
+.pb-prose > * + * {
+    margin-top: 0.65em;
+}
+
+.pb-prose p {
+    margin: 0;
+}
+
+.pb-prose strong {
+    font-weight: 650;
+    color: #0f172a;
+}
+
+.pb-prose em {
+    font-style: italic;
+}
+
+.pb-prose ul,
+.pb-prose ol {
+    margin: 0;
+    padding-left: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25em;
+}
+
+.pb-prose ul {
+    list-style: disc;
+}
+
+.pb-prose ol {
+    list-style: decimal;
+}
+
+.pb-prose a {
+    color: #4f46e5;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.pb-prose a:hover {
+    text-decoration-thickness: 2px;
+}
+
+.pb-prose code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.85em;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    padding: 0.1em 0.32em;
+}
+
+.pb-prose pre {
+    margin: 0;
+    background: #0f172a;
+    color: #e2e8f0;
+    border-radius: 8px;
+    padding: 0.7rem 0.85rem;
+    /* Long lines scroll inside the block rather than widening the bubble. */
+    overflow-x: auto;
+}
+
+.pb-prose pre code {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: inherit;
+    font-size: 0.8em;
+    white-space: pre;
+}
+
+/*
+ * Markdown inside the agent's own outbound bubble, which has a brand-coloured
+ * background. Inheriting the light-theme prose colours would put slate text on
+ * indigo, so the tokens that carry colour are overridden here.
+ */
+.pb-prose-invert,
+.pb-prose-invert strong {
+    color: #fff;
+}
+
+.pb-prose-invert a {
+    color: #fff;
+}
+
+.pb-prose-invert code {
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.28);
+    color: #fff;
+}
+
+/*
+ * ---------------------------------------------------------------------------
+ * Dark theme
+ * ---------------------------------------------------------------------------
+ *
+ * Retrofit, not a rewrite. The application's 106 screens style themselves with
+ * literal Tailwind utilities (`bg-white`, `text-slate-500`, `border-slate-200`)
+ * rather than semantic tokens, so adding `dark:` variants would mean editing
+ * every one of them — a very large, very mechanical change with a high chance
+ * of leaving unreadable patches behind.
+ *
+ * Instead the handful of neutral utilities the app actually uses are remapped
+ * under `.dark`. An audit of the codebase found the palette is concentrated:
+ * fifteen utilities account for the overwhelming majority of surfaces, text and
+ * borders, so this is a bounded set rather than an open-ended one.
+ *
+ * Deliberately NOT remapped:
+ *   - `text-white`, which sits on brand-coloured buttons and would vanish.
+ *   - `bg-navy-*`, already dark by design (the sidebar).
+ *   - `brand-*`, which is tenant-configurable and already a CSS variable.
+ *
+ * Specificity is kept at one class plus `.dark` so page-level utilities that
+ * genuinely need to win (a badge on a coloured ground) still can.
+ */
+.dark {
+    color-scheme: dark;
+
+    --surface: #141c24;
+    --surface-raised: #1b242e;
+    --surface-sunken: #0d1218;
+    --line: #26313b;
+    --line-strong: #33414e;
+}
+
+/*
+ * The canvas the workspace scrolls on.
+ *
+ * Header and sidebar are both plain white; this sits a step below them so the
+ * chrome reads as the top layer and the content as recessed into the page.
+ * A named class rather than an arbitrary value because the dark theme has to
+ * swap it for the sunken surface, and arbitrary values are not remapped.
+ */
+.app-ground { background-color: #f7f9fc; }
+
+.dark .app-ground { background-color: var(--surface-sunken); }
+
+.dark body {
+    background-color: var(--surface-sunken);
+}
+
+/* --- Surfaces --- */
+.dark .bg-white { background-color: var(--surface); }
+.dark .bg-slate-50 { background-color: var(--surface-raised); }
+.dark .bg-slate-100 { background-color: var(--surface-raised); }
+.dark .bg-slate-200 { background-color: var(--line-strong); }
+
+/* Translucent variants used for sticky headers and overlays. */
+.dark .bg-white\/95 { background-color: rgb(20 28 36 / 0.95); }
+.dark .bg-white\/85 { background-color: rgb(20 28 36 / 0.85); }
+.dark .bg-slate-50\/80 { background-color: rgb(27 36 46 / 0.8); }
+.dark .bg-slate-50\/70 { background-color: rgb(27 36 46 / 0.7); }
+.dark .bg-slate-50\/40 { background-color: rgb(27 36 46 / 0.4); }
+.dark .bg-slate-50\/30 { background-color: rgb(27 36 46 / 0.3); }
+
+/* --- Text --- */
+.dark .text-slate-950,
+.dark .text-slate-900 { color: #e8edf0; }
+.dark .text-slate-800 { color: #dbe2e8; }
+.dark .text-slate-700 { color: #c9d2da; }
+.dark .text-slate-600 { color: #b0bcc6; }
+.dark .text-slate-500 { color: #97a3ad; }
+.dark .text-slate-400 { color: #7d8992; }
+.dark .text-navy-900 { color: #e8edf0; }
+
+/* --- Lines --- */
+.dark .border-slate-100 { border-color: var(--line); }
+.dark .border-slate-200 { border-color: var(--line); }
+.dark .border-slate-300 { border-color: var(--line-strong); }
+.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: var(--line); }
+.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: var(--line); }
+
+/* --- Form controls ---
+   The forms plugin sets an explicit white background on inputs, which would
+   otherwise stay bright against a dark card. */
+.dark input:not([type='checkbox']):not([type='radio']):not([type='color']),
+.dark select,
+.dark textarea {
+    background-color: var(--surface-sunken);
+    border-color: var(--line-strong);
+    color: #e8edf0;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+    color: #6e7a85;
+}
+
+/* --- Rendered Markdown --- */
+.dark .pb-prose { color: #c9d2da; }
+.dark .pb-prose strong { color: #e8edf0; }
+.dark .pb-prose code { background: #0d1218; border-color: var(--line-strong); color: #dbe2e8; }

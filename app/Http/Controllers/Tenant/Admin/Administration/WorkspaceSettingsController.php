@@ -169,8 +169,9 @@ class WorkspaceSettingsController extends Controller
                 'description' => 'Logo, colors, and sender identity shown across the workspace and emails.',
                 'permission' => 'workspace.manage_branding',
                 'fields' => [
-                    'logo' => ['label' => 'Logo', 'type' => 'image', 'rules' => []],
-                    'favicon' => ['label' => 'Favicon', 'type' => 'image', 'rules' => []],
+                    'logo' => ['label' => 'Logo (for light backgrounds)', 'type' => 'image', 'help' => 'Shown in the header and sidebar. Use a version with dark text or marks.', 'rules' => []],
+                    'logo_dark' => ['label' => 'Logo (for dark backgrounds)', 'type' => 'image', 'help' => 'Used wherever the workspace is shown on a dark surface, such as dark mode. Falls back to the light logo when empty.', 'rules' => []],
+                    'favicon' => ['label' => 'Favicon', 'type' => 'image', 'help' => 'The small icon in the browser tab. A square PNG of at least 64x64 works best.', 'rules' => []],
                     'primary_color' => ['label' => 'Primary color', 'type' => 'color', 'rules' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/']],
                     'secondary_color' => ['label' => 'Secondary color', 'type' => 'color', 'rules' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/']],
                     'sender_name' => ['label' => 'Mail sender name', 'help' => 'Appears as the "From" name on emails sent from this workspace.', 'rules' => ['nullable', 'string', 'max:255']],

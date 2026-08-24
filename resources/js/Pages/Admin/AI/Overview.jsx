@@ -1,4 +1,4 @@
-import StatCard from '@/Components/Superadmin/StatCard';
+import StatCard from '@/Components/UI/StatCard';
 import PageHeader from '@/Components/Superadmin/PageHeader';
 import StatusBadge from '@/Components/Superadmin/StatusBadge';
 import Alert from '@/Components/UI/Alert';

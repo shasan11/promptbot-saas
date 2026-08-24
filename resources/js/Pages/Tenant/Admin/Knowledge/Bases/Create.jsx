@@ -6,7 +6,7 @@ import Select from '@/Components/UI/Select';
 import Textarea from '@/Components/UI/Textarea';
 import { Link, useForm } from '@inertiajs/react';
 import { AlertTriangle, Check, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 const STEPS = [
     { key: 'basics', label: 'Basic information' },
@@ -48,7 +48,22 @@ export default function CreateKnowledgeBase({
     });
 
     const selectedProvider = embeddingProviders.find((provider) => provider.key === data.embedding_provider);
-    const canAdvance = step > 0 || data.name.trim().length > 0;
+    const canAdvance = step === 0
+        ? data.name.trim().length > 0
+        : step === 1
+            ? Boolean(selectedProvider?.configured)
+                && Number(data.chunk_size) > Number(data.chunk_overlap)
+                && Number(data.top_k) > 0
+                && Number(data.max_context_tokens) > 0
+            : true;
+
+    useEffect(() => {
+        const fields = Object.keys(errors);
+        if (!fields.length) return;
+
+        const basicFields = ['name', 'description', 'default_language', 'visibility'];
+        setStep(fields.some((field) => basicFields.includes(field)) ? 0 : 1);
+    }, [errors]);
 
     const submit = (event) => {
         event.preventDefault();
@@ -150,7 +165,7 @@ export default function CreateKnowledgeBase({
                             </FormField>
 
                             {selectedProvider?.key === 'local' && (
-                                <div className="flex gap-2.5 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                                <div className="flex gap-2.5 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-800">
                                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                                     <p>
                                         The built-in engine works without any setup, but it matches on wording rather than meaning —
@@ -253,7 +268,7 @@ export default function CreateKnowledgeBase({
                             <button
                                 type="button"
                                 onClick={() => setStep(step - 1)}
-                                className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+                                className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-soft transition-colors hover:bg-slate-50"
                             >
                                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                                 Back

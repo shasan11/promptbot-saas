@@ -1,5 +1,5 @@
 import KnowledgeShell from '@/Components/Knowledge/KnowledgeShell';
-import Pagination from '@/Components/Superadmin/Pagination';
+import Pagination from '@/Components/UI/Pagination';
 import EmptyState from '@/Components/UI/EmptyState';
 import FormField from '@/Components/UI/FormField';
 import Modal from '@/Components/UI/Modal';
@@ -35,7 +35,7 @@ export default function ReviewQueue({ articles, can }) {
                 />
             ) : (
                 <>
-                    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+                    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-soft">
                         <table className="min-w-full divide-y divide-slate-200 text-sm">
                             <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                                 <tr>
@@ -58,7 +58,7 @@ export default function ReviewQueue({ articles, can }) {
                                                 <button type="button" onClick={() => setPreviewing(article)} className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Preview</button>
                                                 {can?.approve && (
                                                     <>
-                                                        <button type="button" onClick={() => approve(article)} className="rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">Approve &amp; publish</button>
+                                                        <button type="button" onClick={() => approve(article)} className="rounded-md border border-emerald-300 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">Approve &amp; publish</button>
                                                         <button type="button" onClick={() => setRejecting(article)} className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Request changes</button>
                                                     </>
                                                 )}

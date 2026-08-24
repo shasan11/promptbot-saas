@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Inbox\Conversation;
 use App\Models\PortalNotification;
 use App\Models\WebsiteSetting;
 use App\Services\Platform\PlatformSettingsService;
@@ -37,7 +38,10 @@ class HandleInertiaRequests extends Middleware
                 'user' => $user,
                 'permissions' => $permissions,
                 'avatarUrl' => $guard === 'tenant' && $user?->avatar_path
-                    ? '/storage/'.ltrim($user->avatar_path, '/')
+                    // Tenant files live outside the central public disk. A
+                    // plain /storage URL therefore resolves to the wrong
+                    // filesystem root and leaves the avatar broken.
+                    ? tenant_asset($user->avatar_path)
                     : null,
             ],
             'portal' => fn () => $guard === 'portal' ? [
@@ -107,6 +111,7 @@ class HandleInertiaRequests extends Middleware
                 'id' => tenant('id'),
                 'companyName' => $settings->get('general.workspace_name', tenant('company_name')),
                 'logoUrl' => $settings->get('branding.logo'),
+                'logoDarkUrl' => $settings->get('branding.logo_dark'),
                 'faviconUrl' => $settings->get('branding.favicon'),
                 'primaryColor' => $settings->get('branding.primary_color', '#059669'),
                 'secondaryColor' => $settings->get('branding.secondary_color', '#0F172A'),
@@ -123,6 +128,13 @@ class HandleInertiaRequests extends Middleware
                         ->limit(6)
                         ->get(['id', 'type', 'data', 'read_at', 'created_at']),
                 ] : ['unreadCount' => 0, 'recent' => []],
+                // Conversations still carrying unread customer messages, for
+                // the sidebar badge. Shared props only refresh on navigation,
+                // so this is the value on arrival; the notification poller
+                // keeps it live from there.
+                'inboxUnread' => $user && $user->can('inbox.view')
+                    ? Conversation::query()->where('unread_count', '>', 0)->count()
+                    : 0,
                 ];
             },
             'flash' => [

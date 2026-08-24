@@ -124,8 +124,21 @@ class WebChatController extends Controller
         // ->integer()), which is exactly what let a malformed `after` value
         // silently turn every poll into "return the entire history."
         $after=max(0,$request->integer('after'));
-        $messages=$conversation?->messages()->where('direction','!=','internal')->where('id','>',$after)->orderBy('id')->limit(100)->get(['id','public_uuid','body','direction','status','sent_at'])??collect();
-        return $this->cors($request,response()->json(['messages'=>$messages]));
+        $messages=$conversation?->messages()->where('direction','!=','internal')->where('id','>',$after)->orderBy('id')->limit(100)->get(['id','public_uuid','body','direction','status','sent_at','metadata'])??collect();
+
+        return $this->cors($request,response()->json(['messages'=>$messages->map(fn ($message) => [
+            'id' => $message->id, 'uuid' => $message->public_uuid, 'body' => $message->body,
+            'direction' => $message->direction, 'status' => $message->status, 'sent_at' => $message->sent_at,
+            // Only the display-safe source list is exposed. `metadata` also
+            // holds run uuids, retrieval log ids, provider/model names and the
+            // resolved behaviour profile — internal detail that must not reach
+            // a third-party page, so the column is deliberately not serialised
+            // wholesale even though it is now selected.
+            'metadata' => ['sources_used' => array_values(array_filter(
+                (array) ($message->metadata['sources_used'] ?? []),
+                fn ($source) => is_array($source) && filled($source['label'] ?? null),
+            ))],
+        ])->values()]));
     }
 
     private function widget(Request $request,string $key): WebChatWidget

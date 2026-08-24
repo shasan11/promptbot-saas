@@ -1,10 +1,10 @@
 import { Link } from '@inertiajs/react';
 
 const BUCKETS = [
-    { key: 'healthy', label: 'Healthy', bar: 'bg-emerald-500', text: 'text-emerald-700', filter: 'ready' },
-    { key: 'processing', label: 'Processing', bar: 'bg-blue-500', text: 'text-blue-700', filter: 'processing' },
-    { key: 'needs_attention', label: 'Needs attention', bar: 'bg-amber-500', text: 'text-amber-700', filter: 'attention_required' },
-    { key: 'failed', label: 'Failed', bar: 'bg-rose-500', text: 'text-rose-700', filter: 'failed' },
+    { key: 'healthy', label: 'Healthy', bar: 'bg-emerald-500', text: 'text-emerald-700 dark:text-emerald-400', filter: 'ready' },
+    { key: 'processing', label: 'Processing', bar: 'bg-blue-500', text: 'text-blue-700 dark:text-blue-400', filter: 'processing' },
+    { key: 'needs_attention', label: 'Needs attention', bar: 'bg-amber-500', text: 'text-amber-700 dark:text-amber-400', filter: 'attention_required' },
+    { key: 'failed', label: 'Failed', bar: 'bg-rose-500', text: 'text-rose-700 dark:text-rose-400', filter: 'failed' },
     { key: 'outdated', label: 'Outdated', bar: 'bg-slate-400', text: 'text-slate-600', filter: 'outdated' },
 ];
 

@@ -1,14 +1,464 @@
-import Badge from '@/Components/UI/Badge'; import Button from '@/Components/UI/Button'; import {Card,SectionCard} from '@/Components/UI/Card'; import Select from '@/Components/UI/Select'; import Textarea from '@/Components/UI/Textarea'; import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout'; import {Head,Link,router,useForm,usePage} from '@inertiajs/react'; import {Merge,Pencil,Plus,Sparkles,Trash2} from 'lucide-react';
+import Badge from '@/Components/UI/Badge';
+import Button from '@/Components/UI/Button';
+import Select from '@/Components/UI/Select';
+import Textarea from '@/Components/UI/Textarea';
+import Avatar from '@/Components/UI/Avatar';
+import Markdown from '@/Components/UI/Markdown';
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import {
+    ArrowLeft, Building2, Check, ListChecks, Mail, Merge, MessageSquare,
+    Pencil, Plus, Sparkles, StickyNote, Trash2, Wand2,
+} from 'lucide-react';
+import useConfirm from '@/Lib/useConfirm';
 
-function TicketCopilotCard({ticket,ai}){
-    const run=(operation)=>router.post(route('tenant.admin.tickets.ai.run',ticket.public_uuid),{operation},{preserveScroll:true});
-    const latest=ai?.suggestions?.[0];
-    return <Card>
-        <div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-brand-600" /><h2 className="text-xs font-bold uppercase text-brand-800">AI copilot</h2></div>
-        <p className="mt-1 text-xs leading-5 text-slate-500">Suggestions only. Nothing is changed automatically.</p>
-        <div className="mt-3 grid grid-cols-3 gap-2"><Button size="sm" variant="secondary" onClick={()=>run('summary')}>Summarize</Button><Button size="sm" variant="secondary" onClick={()=>run('action_items')}>Action items</Button><Button size="sm" onClick={()=>run('draft')}>Draft</Button></div>
-        {latest && <div className="mt-3 rounded-md border border-brand-100 bg-brand-50/40 p-3"><p className="whitespace-pre-wrap text-sm leading-5 text-slate-700">{latest.text}</p>{latest.citations?.length>0 && <ol className="mt-2 space-y-1 text-[11px] text-slate-500">{latest.citations.map((c,i)=><li key={i}>[{i+1}] {c.document_title||c.url||'Workspace source'}</li>)}</ol>}</div>}
-    </Card>;
+const priorityTones = { urgent: 'danger', high: 'warning', normal: 'info', low: 'neutral' };
+
+function humanize(value) {
+    const text = String(value ?? '').replaceAll('_', ' ').trim();
+
+    return text ? text[0].toUpperCase() + text.slice(1) : '';
 }
 
-export default function Show({ticket,users,teams,statuses,mergeCandidates,ai}){const perms=usePage().props.auth?.permissions||[],comment=useForm({body:'',internal:true}),merge=useForm({destination_id:'',reason:''});const add=e=>{e.preventDefault();comment.post(route('tenant.admin.tickets.comments.store',ticket.public_uuid),{preserveScroll:true,onSuccess:()=>comment.reset('body')});};const update=(key,value)=>router.put(route('tenant.admin.tickets.update',ticket.public_uuid),{...ticket,[key]:value,tag_ids:ticket.tags.map(x=>x.id),custom_fields:Object.fromEntries(ticket.custom_field_values.map(x=>[x.field.key,x.value]))},{preserveScroll:true});return <AuthenticatedLayout title="Tickets" header={<div className="flex justify-between gap-3"><div><div className="flex items-center gap-2"><h1 className="text-xl font-bold">{ticket.ticket_number}</h1><Badge tone="info">{ticket.status.name}</Badge></div><p className="mt-1 text-sm text-slate-600">{ticket.subject}</p></div><div className="flex gap-2">{perms.includes('tickets.update')&&<Button href={route('tenant.admin.tickets.edit',ticket.public_uuid)} variant="secondary" icon={Pencil}>Edit</Button>}{perms.includes('tasks.create')&&<Button href={route('tenant.admin.tasks.create',{related_type:'ticket',related_id:ticket.id})} variant="secondary" icon={Plus}>Task</Button>}{perms.includes('tickets.delete')&&<Button variant="danger" icon={Trash2} onClick={()=>window.confirm('Archive this ticket?')&&router.delete(route('tenant.admin.tickets.destroy',ticket.public_uuid))}>Archive</Button>}</div></div>}><Head title={ticket.ticket_number}/><div className="grid gap-5 xl:grid-cols-[1fr,320px]"><main className="space-y-5"><SectionCard title="Description"><p className="whitespace-pre-wrap text-sm text-slate-700">{ticket.description||'No description.'}</p></SectionCard><SectionCard title="Comments"><div className="space-y-3">{ticket.comments.map(c=><article key={c.public_uuid} className={`rounded-lg p-3 ${c.internal?'border border-amber-200 bg-amber-50':'bg-slate-50'}`}><p className="whitespace-pre-wrap text-sm">{c.body}</p><p className="mt-2 text-xs text-slate-500">{c.user?.name||c.author_name||'System'} · {new Date(c.created_at).toLocaleString()} · {c.internal?'Internal':'Public'}</p></article>)}</div>{perms.includes('tickets.update')&&<form onSubmit={add} className="mt-4"><Textarea value={comment.data.body} onChange={e=>comment.setData('body',e.target.value)} placeholder="Add a ticket comment…"/><label className="mt-2 flex items-center gap-2 text-xs"><input type="checkbox" checked={comment.data.internal} onChange={e=>comment.setData('internal',e.target.checked)}/>Internal comment</label><Button type="submit" variant="brand" size="sm" className="mt-2" loading={comment.processing}>Add comment</Button></form>}</SectionCard><SectionCard title="Activity"><ol className="space-y-4">{ticket.activities.map(a=><li key={a.public_uuid} className="border-l-2 border-slate-200 pl-4"><p className="text-sm font-medium">{a.description}</p><p className="text-xs text-slate-500">{a.actor?.name||a.actor_name||'System'} · {new Date(a.occurred_at).toLocaleString()}</p></li>)}</ol></SectionCard></main><aside className="space-y-5">{ai && <TicketCopilotCard ticket={ticket} ai={ai} />}<Card><h2 className="text-xs font-bold uppercase text-slate-400">Details</h2><div className="mt-3 space-y-3"><label className="block text-xs">Status<Select className="mt-1" value={ticket.status_id} onChange={e=>update('status_id',e.target.value)}>{statuses.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</Select></label><label className="block text-xs">Priority<Select className="mt-1" value={ticket.priority} onChange={e=>update('priority',e.target.value)}>{['low','normal','high','urgent'].map(x=><option key={x}>{x}</option>)}</Select></label><label className="block text-xs">Team<Select className="mt-1" value={ticket.team_id||''} onChange={e=>update('team_id',e.target.value||null)}><option value="">None</option>{teams.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</Select></label><label className="block text-xs">Assignee<Select className="mt-1" value={ticket.assignee_id||''} onChange={e=>update('assignee_id',e.target.value||null)}><option value="">Unassigned</option>{users.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</Select></label></div></Card><Card><h2 className="text-xs font-bold uppercase text-slate-400">Customer</h2><Link href={route('tenant.admin.customers.contacts.show',ticket.contact.public_uuid)} className="mt-2 block font-semibold text-brand-700">{ticket.contact.display_name}</Link><p className="text-sm text-slate-500">{ticket.contact.email}</p>{ticket.conversation&&<Link href={route('tenant.admin.inbox.show',ticket.conversation.public_uuid)} className="mt-3 block text-sm text-brand-700">Open linked conversation</Link>}</Card>{perms.includes('tickets.merge')&&<Card><h2 className="flex items-center gap-2 text-xs font-bold uppercase text-slate-400"><Merge className="h-4 w-4"/>Merge duplicate</h2><form onSubmit={e=>{e.preventDefault();merge.post(route('tenant.admin.tickets.merge',ticket.public_uuid));}} className="mt-3 space-y-2"><Select value={merge.data.destination_id} onChange={e=>merge.setData('destination_id',e.target.value)}><option value="">Destination ticket</option>{mergeCandidates.map(x=><option key={x.id} value={x.id}>{x.ticket_number} — {x.subject}</option>)}</Select><Textarea rows={2} value={merge.data.reason} onChange={e=>merge.setData('reason',e.target.value)} placeholder="Reason"/><Button type="submit" variant="danger" size="sm" disabled={!merge.data.destination_id}>Merge ticket</Button></form></Card>}</aside></div></AuthenticatedLayout>}
+function timeAgo(value) {
+    if (!value) return '';
+
+    const minutes = Math.round((Date.now() - new Date(value).getTime()) / 60000);
+
+    if (minutes < 1) return 'just now';
+    if (minutes < 60) return `${minutes}m ago`;
+    if (minutes < 60 * 24) return `${Math.round(minutes / 60)}h ago`;
+    if (minutes < 60 * 48) return 'yesterday';
+
+    return new Date(value).toLocaleDateString([], { day: 'numeric', month: 'short' });
+}
+
+function Panel({ title, description, actions, children, className = '' }) {
+    return (
+        <section className={`overflow-hidden rounded-xl border border-slate-200 bg-white shadow-soft ${className}`}>
+            {(title || actions) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
+                    <div className="min-w-0">
+                        <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
+                        {description && <p className="mt-0.5 text-xs text-slate-500">{description}</p>}
+                    </div>
+                    {actions}
+                </div>
+            )}
+
+            <div className="p-5">{children}</div>
+        </section>
+    );
+}
+
+function RailCard({ title, icon: Icon, children }) {
+    return (
+        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-soft">
+            <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-400">
+                {Icon && <Icon className="h-3.5 w-3.5" aria-hidden="true" />}
+                {title}
+            </h2>
+            <div className="mt-3">{children}</div>
+        </section>
+    );
+}
+
+function Labelled({ label, children }) {
+    return (
+        <label className="block">
+            <span className="mb-1 block text-xs font-medium text-slate-600">{label}</span>
+            {children}
+        </label>
+    );
+}
+
+function TicketCopilotCard({ ticket, ai }) {
+    const run = (operation) => router.post(
+        route('tenant.admin.tickets.ai.run', ticket.public_uuid),
+        { operation },
+        { preserveScroll: true },
+    );
+
+    const latest = ai?.suggestions?.[0];
+
+    return (
+        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-soft">
+            <div className="flex items-start gap-2.5 border-b border-slate-100 p-4">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-500/10 text-brand-600 dark:text-brand-400">
+                    <Sparkles className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                </span>
+
+                <div className="min-w-0">
+                    <h2 className="text-sm font-semibold text-slate-900">AI copilot</h2>
+                    <p className="mt-0.5 text-xs leading-5 text-slate-500">
+                        It reads the ticket and writes things for you. Nothing changes until you act on it.
+                    </p>
+                </div>
+            </div>
+
+            <div className="space-y-3 p-4">
+                <div className="grid gap-2">
+                    <Button size="sm" variant="secondary" onClick={() => run('summary')}>Catch me up</Button>
+                    <Button size="sm" variant="secondary" icon={ListChecks} onClick={() => run('action_items')}>What needs doing</Button>
+                    <Button size="sm" icon={Wand2} onClick={() => run('draft')}>Write a reply</Button>
+                </div>
+
+                {latest ? (
+                    <div className="rounded-lg border border-brand-500/25 bg-brand-500/5 p-3">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-brand-700 dark:text-brand-400">
+                            Here is what it came back with
+                        </p>
+
+                        <div className="mt-2 text-xs leading-6 text-slate-700">
+                            <Markdown text={latest.text} />
+                        </div>
+
+                        {latest.citations?.length > 0 && (
+                            <ol className="mt-2.5 space-y-1 border-t border-brand-500/20 pt-2.5 text-[11px] text-slate-500">
+                                {latest.citations.map((citation, index) => (
+                                    <li key={index}>[{index + 1}] {citation.document_title || citation.url || 'Workspace source'}</li>
+                                ))}
+                            </ol>
+                        )}
+                    </div>
+                ) : (
+                    <p className="rounded-lg border border-dashed border-slate-200 px-3 py-2.5 text-xs leading-5 text-slate-500">
+                        Nothing read yet. Ask for a catch-up and it will tell you where this ticket stands.
+                    </p>
+                )}
+            </div>
+        </section>
+    );
+}
+
+export default function Show({ ticket, users, teams, statuses, mergeCandidates, ai }) {
+    const perms = usePage().props.auth?.permissions || [];
+    const comment = useForm({ body: '', internal: true });
+    const merge = useForm({ destination_id: '', reason: '' });
+    const [confirm, confirmDialog] = useConfirm();
+
+    const add = (event) => {
+        event.preventDefault();
+        comment.post(route('tenant.admin.tickets.comments.store', ticket.public_uuid), {
+            preserveScroll: true,
+            onSuccess: () => comment.reset('body'),
+        });
+    };
+
+    const update = (key, value) => router.put(
+        route('tenant.admin.tickets.update', ticket.public_uuid),
+        {
+            ...ticket,
+            [key]: value,
+            tag_ids: ticket.tags.map((tag) => tag.id),
+            custom_fields: Object.fromEntries(ticket.custom_field_values.map((field) => [field.field.key, field.value])),
+        },
+        { preserveScroll: true },
+    );
+
+    const archive = () => confirm(
+        {
+            title: 'Archive this ticket?',
+            consequence: 'The ticket leaves active queues and stops counting toward SLA. Its history and comments are kept.',
+            reversible: true,
+            confirmLabel: 'Archive ticket',
+        },
+        () => router.delete(route('tenant.admin.tickets.destroy', ticket.public_uuid)),
+    );
+
+    return (
+        <AuthenticatedLayout title="Tickets">
+            <Head title={ticket.ticket_number} />
+
+            {/* Header sits inside the page rather than in the layout slot, so it
+                can share the card language of everything below it. */}
+            <header className="mb-4 overflow-hidden rounded-xl border border-slate-200 bg-white p-4 shadow-soft sm:p-5">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                    <div className="flex min-w-0 gap-3">
+                        <Link
+                            href={route('tenant.admin.tickets.index')}
+                            aria-label="Back to tickets"
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900"
+                        >
+                            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                        </Link>
+
+                        <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-mono text-xs font-semibold text-slate-500">{ticket.ticket_number}</span>
+                                <Badge tone="info">{ticket.status.name}</Badge>
+                                <Badge tone={priorityTones[ticket.priority] || 'neutral'}>{humanize(ticket.priority)}</Badge>
+                            </div>
+
+                            <h1 className="mt-1.5 text-lg font-bold tracking-tight text-slate-900">{ticket.subject}</h1>
+
+                            <p className="mt-1 text-xs text-slate-500">
+                                Opened by {ticket.contact.display_name}
+                                {ticket.created_at && <> {timeAgo(ticket.created_at)}</>}
+                                <span className="text-slate-300"> · </span>
+                                {ticket.assignee_id
+                                    ? `Owned by ${users.find((user) => user.id === ticket.assignee_id)?.name || 'a teammate'}`
+                                    : 'Nobody owns it yet'}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="flex shrink-0 flex-wrap gap-2">
+                        {perms.includes('tickets.update') && (
+                            <Button href={route('tenant.admin.tickets.edit', ticket.public_uuid)} variant="secondary" size="sm" icon={Pencil}>Edit</Button>
+                        )}
+                        {perms.includes('tasks.create') && (
+                            <Button
+                                href={route('tenant.admin.tasks.create', { related_type: 'ticket', related_id: ticket.id })}
+                                variant="secondary"
+                                size="sm"
+                                icon={Plus}
+                            >
+                                Add task
+                            </Button>
+                        )}
+                        {perms.includes('tickets.delete') && (
+                            <Button variant="danger" size="sm" icon={Trash2} onClick={archive}>Archive</Button>
+                        )}
+                    </div>
+                </div>
+            </header>
+
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_21rem]">
+                <main className="min-w-0 space-y-4">
+                    <Panel title="What they asked for">
+                        <p className="whitespace-pre-wrap text-sm leading-6 text-slate-700">
+                            {ticket.description || 'This ticket was opened without a description.'}
+                        </p>
+
+                        {ticket.tags.length > 0 && (
+                            <div className="mt-4 flex flex-wrap gap-1.5 border-t border-slate-100 pt-4">
+                                {ticket.tags.map((tag) => <Badge key={tag.public_uuid || tag.id}>{tag.name}</Badge>)}
+                            </div>
+                        )}
+                    </Panel>
+
+                    <Panel
+                        title="Conversation"
+                        description={ticket.comments.length
+                            ? `${ticket.comments.length === 1 ? '1 comment' : `${ticket.comments.length} comments`} on this ticket.`
+                            : 'Nothing has been said on this ticket yet.'}
+                    >
+                        {ticket.comments.length > 0 && (
+                            <div className="space-y-3">
+                                {ticket.comments.map((entry) => (
+                                    <article
+                                        key={entry.public_uuid}
+                                        className={`rounded-xl border p-3.5 ${
+                                            entry.internal
+                                                ? 'border-amber-500/30 bg-amber-500/10'
+                                                : 'border-slate-200 bg-slate-50'
+                                        }`}
+                                    >
+                                        <div className="flex items-center gap-2">
+                                            <Avatar name={entry.user?.name || entry.author_name || 'System'} size="sm" />
+
+                                            <div className="min-w-0 flex-1">
+                                                <p className="truncate text-xs font-semibold text-slate-800">
+                                                    {entry.user?.name || entry.author_name || 'System'}
+                                                </p>
+                                                <p className="text-[11px] text-slate-500" title={new Date(entry.created_at).toLocaleString()}>
+                                                    {timeAgo(entry.created_at)}
+                                                </p>
+                                            </div>
+
+                                            <span
+                                                className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                                    entry.internal
+                                                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                                        : 'bg-slate-200 text-slate-600'
+                                                }`}
+                                            >
+                                                {entry.internal ? 'Team only' : 'Customer sees this'}
+                                            </span>
+                                        </div>
+
+                                        <p className="mt-2.5 whitespace-pre-wrap text-sm leading-6 text-slate-700">{entry.body}</p>
+                                    </article>
+                                ))}
+                            </div>
+                        )}
+
+                        {perms.includes('tickets.update') && (
+                            <form onSubmit={add} className={ticket.comments.length ? 'mt-4 border-t border-slate-100 pt-4' : ''}>
+                                <div className="mb-2.5 inline-flex gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => comment.setData('internal', true)}
+                                        className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition ${
+                                            comment.data.internal ? 'bg-white text-amber-700 shadow-soft dark:text-amber-300' : 'text-slate-500 hover:text-slate-800'
+                                        }`}
+                                    >
+                                        <StickyNote className="h-3.5 w-3.5" aria-hidden="true" />
+                                        Note for the team
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => comment.setData('internal', false)}
+                                        className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition ${
+                                            !comment.data.internal ? 'bg-white text-slate-900 shadow-soft' : 'text-slate-500 hover:text-slate-800'
+                                        }`}
+                                    >
+                                        <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                                        Reply to customer
+                                    </button>
+                                </div>
+
+                                <Textarea
+                                    rows={3}
+                                    value={comment.data.body}
+                                    onChange={(event) => comment.setData('body', event.target.value)}
+                                    placeholder={comment.data.internal
+                                        ? 'Leave context for whoever picks this up next.'
+                                        : `Write back to ${ticket.contact.display_name.split(' ')[0]}…`}
+                                    error={!!comment.errors.body}
+                                />
+
+                                {comment.errors.body && <p className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{comment.errors.body}</p>}
+
+                                <div className="mt-2.5 flex justify-end">
+                                    <Button type="submit" variant={comment.data.internal ? 'secondary' : 'brand'} size="sm" loading={comment.processing}>
+                                        {comment.data.internal ? 'Save note' : 'Post reply'}
+                                    </Button>
+                                </div>
+                            </form>
+                        )}
+                    </Panel>
+
+                    <Panel title="History" description="Everything that has happened to this ticket.">
+                        {ticket.activities.length ? (
+                            <ol className="space-y-4">
+                                {ticket.activities.map((activity) => (
+                                    <li key={activity.public_uuid} className="relative border-l border-slate-200 pl-4">
+                                        <span className="absolute -left-[3px] top-1.5 h-1.5 w-1.5 rounded-full bg-slate-300" aria-hidden="true" />
+                                        <p className="text-sm leading-5 text-slate-700">{activity.description}</p>
+                                        <p className="mt-0.5 text-xs text-slate-500" title={new Date(activity.occurred_at).toLocaleString()}>
+                                            {activity.actor?.name || activity.actor_name || 'System'} · {timeAgo(activity.occurred_at)}
+                                        </p>
+                                    </li>
+                                ))}
+                            </ol>
+                        ) : (
+                            <p className="text-sm text-slate-500">Nothing has happened here yet.</p>
+                        )}
+                    </Panel>
+                </main>
+
+                <aside className="min-w-0 space-y-4">
+                    {ai && <TicketCopilotCard ticket={ticket} ai={ai} />}
+
+                    <RailCard title="This ticket">
+                        <div className="space-y-3">
+                            <Labelled label="Status">
+                                <Select value={ticket.status_id} onChange={(event) => update('status_id', event.target.value)}>
+                                    {statuses.map((status) => <option key={status.id} value={status.id}>{status.name}</option>)}
+                                </Select>
+                            </Labelled>
+
+                            <Labelled label="Priority">
+                                <Select value={ticket.priority} onChange={(event) => update('priority', event.target.value)}>
+                                    {['low', 'normal', 'high', 'urgent'].map((value) => (
+                                        <option key={value} value={value}>{humanize(value)}</option>
+                                    ))}
+                                </Select>
+                            </Labelled>
+
+                            <Labelled label="Team">
+                                <Select value={ticket.team_id || ''} onChange={(event) => update('team_id', event.target.value || null)}>
+                                    <option value="">No team</option>
+                                    {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+                                </Select>
+                            </Labelled>
+
+                            <Labelled label="Owner">
+                                <Select value={ticket.assignee_id || ''} onChange={(event) => update('assignee_id', event.target.value || null)}>
+                                    <option value="">Nobody yet</option>
+                                    {users.map((user) => <option key={user.id} value={user.id}>{user.name}</option>)}
+                                </Select>
+                            </Labelled>
+                        </div>
+                    </RailCard>
+
+                    <RailCard title="Customer">
+                        <Link
+                            href={route('tenant.admin.customers.contacts.show', ticket.contact.public_uuid)}
+                            className="flex items-center gap-2.5 rounded-lg p-1 transition-colors hover:bg-slate-50"
+                        >
+                            <Avatar name={ticket.contact.display_name} size="sm" />
+                            <span className="min-w-0">
+                                <span className="block truncate text-sm font-semibold text-brand-700">{ticket.contact.display_name}</span>
+                                <span className="block truncate text-xs text-slate-500">View full profile</span>
+                            </span>
+                        </Link>
+
+                        <div className="mt-3 space-y-2 border-t border-slate-100 pt-3 text-xs">
+                            <p className="flex items-center gap-2 text-slate-600">
+                                <Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+                                <span className="truncate">{ticket.contact.email || 'No email on file'}</span>
+                            </p>
+
+                            {ticket.contact.company?.name && (
+                                <p className="flex items-center gap-2 text-slate-600">
+                                    <Building2 className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+                                    <span className="truncate">{ticket.contact.company.name}</span>
+                                </p>
+                            )}
+                        </div>
+
+                        {ticket.conversation && (
+                            <Link
+                                href={route('tenant.admin.inbox.show', ticket.conversation.public_uuid)}
+                                className="mt-3 flex items-center gap-1.5 border-t border-slate-100 pt-3 text-xs font-semibold text-brand-700 transition-colors hover:text-brand-800"
+                            >
+                                <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                                Open the linked conversation
+                            </Link>
+                        )}
+                    </RailCard>
+
+                    {perms.includes('tickets.merge') && mergeCandidates.length > 0 && (
+                        <RailCard title="Merge a duplicate" icon={Merge}>
+                            <p className="mb-3 text-xs leading-5 text-slate-500">
+                                Found the same issue twice? Fold this ticket into the one you want to keep.
+                            </p>
+
+                            <form
+                                onSubmit={(event) => {
+                                    event.preventDefault();
+                                    merge.post(route('tenant.admin.tickets.merge', ticket.public_uuid));
+                                }}
+                                className="space-y-2"
+                            >
+                                <Select value={merge.data.destination_id} onChange={(event) => merge.setData('destination_id', event.target.value)}>
+                                    <option value="">Keep which ticket?</option>
+                                    {mergeCandidates.map((candidate) => (
+                                        <option key={candidate.id} value={candidate.id}>{candidate.ticket_number}: {candidate.subject}</option>
+                                    ))}
+                                </Select>
+
+                                <Textarea
+                                    rows={2}
+                                    value={merge.data.reason}
+                                    onChange={(event) => merge.setData('reason', event.target.value)}
+                                    placeholder="Why are you merging these?"
+                                />
+
+                                <Button type="submit" variant="danger" size="sm" icon={Check} disabled={!merge.data.destination_id}>
+                                    Merge ticket
+                                </Button>
+                            </form>
+                        </RailCard>
+                    )}
+                </aside>
+            </div>
+
+            {confirmDialog}
+        </AuthenticatedLayout>
+    );
+}

@@ -1,4 +1,4 @@
-import Pagination from '@/Components/Superadmin/Pagination';
+import Pagination from '@/Components/UI/Pagination';
 import Avatar from '@/Components/UI/Avatar';
 import Badge from '@/Components/UI/Badge';
 import Button from '@/Components/UI/Button';
@@ -29,6 +29,12 @@ const views = [
     { key: 'overdue', label: 'Overdue', icon: Clock3 },
     { key: 'completed', label: 'Completed', icon: CheckCircle2 },
 ];
+
+function humanize(value) {
+    const text = String(value ?? '').replaceAll('_', ' ').trim();
+
+    return text ? text[0].toUpperCase() + text.slice(1) : '';
+}
 
 const statusTone = {
     todo: 'neutral',
@@ -89,16 +95,16 @@ export default function Index({ tasks, filters = {}, users = [] }) {
             <Head title="Tasks" />
 
             <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-                <div className="grid min-h-[calc(100vh-8rem)] lg:grid-cols-[190px_minmax(0,1fr)]">
+                <div className="grid min-h-[calc(100dvh-9rem)] lg:grid-cols-[190px_minmax(0,1fr)]">
                     <aside className="border-b border-slate-200 bg-slate-50/70 lg:border-b-0 lg:border-r">
                         <div className="hidden px-4 pb-2 pt-5 lg:block">
                             <div className="flex items-center gap-2">
-                                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+                                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-500/10 text-brand-600 dark:text-brand-400">
                                     <CheckSquare className="h-4 w-4" />
                                 </div>
                                 <div>
                                     <h1 className="text-sm font-bold text-navy-900">Tasks</h1>
-                                    <p className="text-[11px] text-slate-400">Team workload</p>
+                                    <p className="text-[11px] text-slate-400">What the team is working on</p>
                                 </div>
                             </div>
                         </div>
@@ -193,7 +199,7 @@ export default function Index({ tasks, filters = {}, users = [] }) {
                             <p className="text-xs font-semibold text-slate-600">{views.find((view) => view.key === activeView)?.label}</p>
                             <div className="flex items-center gap-1.5 text-xs text-slate-400">
                                 <SlidersHorizontal className="h-3.5 w-3.5" />
-                                <span>{tasks.total ?? tasks.data.length} tasks</span>
+                                <span>{(tasks.total ?? tasks.data.length) === 1 ? '1 task' : `${tasks.total ?? tasks.data.length} tasks`}</span>
                             </div>
                         </div>
 
@@ -211,14 +217,14 @@ export default function Index({ tasks, filters = {}, users = [] }) {
                                                 href={route('tenant.admin.tasks.show', task.public_uuid)}
                                                 className="group flex min-w-0 items-center gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50/80"
                                             >
-                                                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${completed ? 'bg-brand-50 text-brand-600' : due.overdue ? 'bg-rose-50 text-rose-600' : 'bg-slate-100 text-slate-500'}`}>
+                                                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${completed ? 'bg-brand-500/10 text-brand-600 dark:text-brand-400' : due.overdue ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400' : 'bg-slate-100 text-slate-500'}`}>
                                                     {completed ? <CheckCircle2 className="h-4 w-4" /> : <CheckSquare className="h-4 w-4" />}
                                                 </span>
 
                                                 <div className="min-w-0 flex-1">
                                                     <div className="flex min-w-0 items-center gap-2">
                                                         <p className={`truncate text-sm font-semibold transition-colors group-hover:text-brand-700 ${completed ? 'text-slate-500 line-through' : 'text-slate-900'}`}>{task.title}</p>
-                                                        <Badge tone={priorityTone[task.priority] || 'neutral'} className="hidden shrink-0 sm:inline-flex">{task.priority}</Badge>
+                                                        <Badge tone={priorityTone[task.priority] || 'neutral'} className="hidden shrink-0 sm:inline-flex">{humanize(task.priority)}</Badge>
                                                     </div>
                                                     <div className="mt-1 flex min-w-0 items-center gap-2 text-xs text-slate-500">
                                                         <span className="flex min-w-0 items-center gap-1.5 truncate">
@@ -226,13 +232,13 @@ export default function Index({ tasks, filters = {}, users = [] }) {
                                                             <span className="truncate">{task.assignee?.name || 'Unassigned'}</span>
                                                         </span>
                                                         <span className="text-slate-300">•</span>
-                                                        <span className="shrink-0">{completedSubtasks}/{task.subtasks.length} subtasks</span>
+                                                        <span className="shrink-0">{task.subtasks.length ? `${completedSubtasks} of ${task.subtasks.length} subtasks done` : 'No subtasks'}</span>
                                                     </div>
                                                 </div>
 
                                                 <div className="hidden shrink-0 text-right md:block">
-                                                    <Badge tone={statusTone[task.status] || 'neutral'}>{task.status.replaceAll('_', ' ')}</Badge>
-                                                    <p className={`mt-1.5 text-[11px] font-medium ${due.overdue ? 'text-rose-600' : 'text-slate-500'}`}>{due.overdue ? 'Overdue · ' : ''}{due.label}</p>
+                                                    <Badge tone={statusTone[task.status] || 'neutral'}>{humanize(task.status)}</Badge>
+                                                    <p className={`mt-1.5 text-[11px] font-medium ${due.overdue ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500'}`}>{due.overdue ? 'Overdue · ' : ''}{due.label}</p>
                                                 </div>
                                                 <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-brand-500" />
                                             </Link>
@@ -241,7 +247,7 @@ export default function Index({ tasks, filters = {}, users = [] }) {
                                 </div>
                             ) : (
                                 <div className="flex min-h-[430px] items-center justify-center p-6">
-                                    <EmptyState icon={CheckSquare} title="No tasks found" description="Create a task or adjust the selected view and filters." className="max-w-md" />
+                                    <EmptyState icon={CheckSquare} title="Nothing here" description="No tasks match this view. Try another one, clear the filters, or start something new." className="max-w-md" />
                                 </div>
                             )}
                         </div>

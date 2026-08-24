@@ -62,6 +62,6 @@ class AutoReplyConversationJob implements ShouldQueue, ShouldBeUnique
             return;
         }
 
-        $orchestrator->handleInbound($conversation, (string) $latest->body);
+        $orchestrator->handleInbound($conversation, (string) $latest->body, $latest->id);
     }
 }

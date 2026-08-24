@@ -109,7 +109,7 @@ export default function EditKnowledgeBase({
                     </FormField>
 
                     {providerChanged && (
-                        <div className="mt-4 flex gap-2.5 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                        <div className="mt-4 flex gap-2.5 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-800">
                             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                             <p>
                                 Changing the embedding provider makes every existing vector unusable. Saving will start a full
@@ -185,7 +185,7 @@ export default function EditKnowledgeBase({
                 </div>
             </form>
 
-            <SectionCard title="Danger zone" className="mt-8 border-rose-200">
+            <SectionCard title="Danger zone" className="mt-8 border-rose-500/30">
                 <p className="text-sm text-slate-600">
                     Deleting this knowledge base removes {base.document_count} document(s) and {base.chunk_count.toLocaleString()} chunk(s)
                     from every agent that uses it. This takes effect immediately.

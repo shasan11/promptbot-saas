@@ -2,7 +2,7 @@ import KnowledgeShell from '@/Components/Knowledge/KnowledgeShell';
 import KnowledgeStatusBadge from '@/Components/Knowledge/KnowledgeStatusBadge';
 import ProcessingProgress from '@/Components/Knowledge/ProcessingProgress';
 import UploadZone from '@/Components/Knowledge/UploadZone';
-import Pagination from '@/Components/Superadmin/Pagination';
+import Pagination from '@/Components/UI/Pagination';
 import { SectionCard } from '@/Components/UI/Card';
 import Button from '@/Components/UI/Button';
 import EmptyState from '@/Components/UI/EmptyState';
@@ -11,8 +11,8 @@ import FormField from '@/Components/UI/FormField';
 import Modal from '@/Components/UI/Modal';
 import SearchInput from '@/Components/UI/SearchInput';
 import Select from '@/Components/UI/Select';
-import { Link, router, useForm } from '@inertiajs/react';
-import { FileText, Upload } from 'lucide-react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
+import { CheckCircle2, FileText, Upload } from 'lucide-react';
 import { useState } from 'react';
 
 function formatBytes(bytes) {
@@ -24,11 +24,15 @@ function formatBytes(bytes) {
 }
 
 export default function DocumentsIndex({ documents, filters, bases, statuses, languages, can }) {
+    const page = usePage();
+    const params = new URLSearchParams((page.url || '').split('?')[1] || '');
+    const requestedBase = filters.knowledge_base || params.get('knowledge_base') || '';
     const [search, setSearch] = useState(filters.search || '');
-    const [uploadOpen, setUploadOpen] = useState(false);
+    const [uploadOpen, setUploadOpen] = useState(params.get('add') === '1');
+    const [uploaded, setUploaded] = useState(false);
 
     const { data, setData, post, processing, progress, errors, reset } = useForm({
-        knowledge_base: bases[0]?.uuid || '',
+        knowledge_base: bases.some((base) => base.uuid === requestedBase) ? requestedBase : (bases[0]?.uuid || ''),
         files: [],
         on_duplicate: 'skip',
     });
@@ -44,7 +48,7 @@ export default function DocumentsIndex({ documents, filters, bases, statuses, la
 
         post(route('tenant.admin.knowledge.documents.store'), {
             forceFormData: true,
-            onSuccess: () => { setUploadOpen(false); reset(); },
+            onSuccess: () => { setUploadOpen(false); setUploaded(true); reset(); },
         });
     };
 
@@ -58,6 +62,12 @@ export default function DocumentsIndex({ documents, filters, bases, statuses, la
                 </Button>
             )}
         >
+            {uploaded && (
+                <div className="mb-4 flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span><strong>Upload received.</strong> We are reading and preparing your files now. They will become available automatically.</span></div>
+                    <Link href={route('tenant.admin.knowledge.processing.index')} className="shrink-0 text-xs font-semibold text-emerald-800 hover:underline">View activity</Link>
+                </div>
+            )}
             <FilterBar className="mb-4">
                 <form onSubmit={(event) => { event.preventDefault(); applyFilter({ search }); }} className="min-w-[16rem] flex-1">
                     <SearchInput
@@ -96,7 +106,7 @@ export default function DocumentsIndex({ documents, filters, bases, statuses, la
                         <button
                             type="button"
                             onClick={() => setUploadOpen(true)}
-                            className="inline-flex items-center gap-1.5 rounded-md bg-navy-900 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-navy-800"
+                            className="inline-flex items-center gap-1.5 rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-soft transition-colors hover:bg-brand-700"
                         >
                             <Upload className="h-4 w-4" aria-hidden="true" />
                             Upload documents
@@ -105,12 +115,12 @@ export default function DocumentsIndex({ documents, filters, bases, statuses, la
                 />
             ) : (
                 <>
-                    <div className="hidden overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm lg:block">
-                        <table className="min-w-full divide-y divide-slate-200 text-sm">
+                    <div className="hidden overflow-hidden rounded-xl border border-slate-200 bg-white shadow-soft lg:block">
+                        <div className="overflow-x-auto"><table className="min-w-full divide-y divide-slate-200 text-sm">
                             <thead className="bg-slate-50">
                                 <tr>
                                     {['Document', 'Knowledge base', 'Type', 'Size', 'Chunks', 'Status', 'Progress'].map((heading) => (
-                                        <th key={heading} scope="col" className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500">{heading}</th>
+                                        <th key={heading} scope="col" className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">{heading}</th>
                                     ))}
                                 </tr>
                             </thead>
@@ -139,12 +149,12 @@ export default function DocumentsIndex({ documents, filters, bases, statuses, la
                                     </tr>
                                 ))}
                             </tbody>
-                        </table>
+                        </table></div>
                     </div>
 
                     <ul className="space-y-3 lg:hidden">
                         {documents.data.map((document) => (
-                            <li key={document.uuid} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+                            <li key={document.uuid} className="rounded-xl border border-slate-200 bg-white p-4 shadow-soft">
                                 <div className="flex items-start justify-between gap-3">
                                     <Link href={route('tenant.admin.knowledge.documents.show', document.uuid)} className="min-w-0 flex-1 truncate font-medium text-slate-900">
                                         {document.title}
@@ -180,7 +190,7 @@ export default function DocumentsIndex({ documents, filters, bases, statuses, la
                         <UploadZone files={data.files} onChange={(files) => setData('files', files)} uploading={processing} progress={progress?.percentage || 0} />
 
                         {Object.entries(errors).some(([key]) => key === 'files' || key.startsWith('files.')) && (
-                            <ul className="space-y-1 rounded-md border border-rose-200 bg-rose-50 p-3" role="alert">
+                            <ul className="space-y-1 rounded-md border border-rose-500/30 bg-rose-500/10 p-3" role="alert">
                                 {Object.entries(errors)
                                     .filter(([key]) => key === 'files' || key.startsWith('files.'))
                                     .map(([key, message]) => (

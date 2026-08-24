@@ -3,10 +3,14 @@ import Button from '@/Components/UI/Button';
 import FormField from '@/Components/UI/FormField';
 import Input from '@/Components/UI/Input';
 import GuestLayout from '@/Layouts/GuestLayout';
+import TenantAuthLayout from '@/Layouts/TenantAuthLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 
-export default function ForgotPassword({ status, emailRoute = 'password.email', loginRoute = 'login' }) {
+export default function ForgotPassword({ status, emailRoute = 'password.email', loginRoute = 'login', tenant = false }) {
+    // Shared by the central, portal and tenant guards. Only the shell differs,
+    // so a locked-out agent lands on their own workspace branding.
+    const Layout = tenant ? TenantAuthLayout : GuestLayout;
     const { data, setData, post, processing, errors } = useForm({
         email: '',
     });
@@ -18,7 +22,7 @@ export default function ForgotPassword({ status, emailRoute = 'password.email', 
     };
 
     return (
-        <GuestLayout>
+        <Layout>
             <Head title="Forgot password" />
 
             <h1 className="text-xl font-bold tracking-tight text-slate-900">Forgot your password?</h1>
@@ -49,6 +53,6 @@ export default function ForgotPassword({ status, emailRoute = 'password.email', 
             <Link href={route(loginRoute)} className="mt-6 flex items-center gap-1.5 text-sm font-semibold text-navy-800 hover:text-brand-700">
                 <ArrowLeft className="h-4 w-4" /> Back to login
             </Link>
-        </GuestLayout>
+        </Layout>
     );
 }

@@ -1,11 +1,11 @@
 import KnowledgeShell from '@/Components/Knowledge/KnowledgeShell';
 import KnowledgeStatusBadge from '@/Components/Knowledge/KnowledgeStatusBadge';
 import ProcessingProgress from '@/Components/Knowledge/ProcessingProgress';
-import Pagination from '@/Components/Superadmin/Pagination';
-import StatCard from '@/Components/Superadmin/StatCard';
+import Pagination from '@/Components/UI/Pagination';
+import StatCard from '@/Components/UI/StatCard';
 import EmptyState from '@/Components/UI/EmptyState';
 import { Link, router } from '@inertiajs/react';
-import { CheckCircle2, Clock, Loader2, RotateCw, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock, Loader2, RotateCw, Wifi, XCircle } from 'lucide-react';
 import { useEffect } from 'react';
 
 function duration(job) {
@@ -37,17 +37,18 @@ export default function ProcessingQueue({ jobs, filters, summary, can }) {
 
     return (
         <KnowledgeShell
-            title="Processing"
-            description="Work currently running against your knowledge — extraction, chunking, embedding and crawling."
+            title="Knowledge activity"
+            description="We prepare each item in the background and make it available as soon as it is ready."
             actions={(
                 <Link
                     href={route('tenant.admin.knowledge.processing.index', { status: filters.status === 'all' ? '' : 'all' })}
-                    className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+                    className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-soft transition-colors hover:bg-slate-50"
                 >
                     {filters.status === 'all' ? 'Show active only' : 'Show all jobs'}
                 </Link>
             )}
         >
+            {hasActiveWork && <div className="mb-5 flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800"><Wifi className="h-4 w-4" aria-hidden="true" /><span><strong>Live updates are on.</strong> This view refreshes while your knowledge is being prepared.</span></div>}
             <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <StatCard title="Queued" value={summary.queued} icon={Clock} tone="slate" />
                 <StatCard title="Running" value={summary.running} icon={Loader2} tone="blue" />
@@ -59,17 +60,17 @@ export default function ProcessingQueue({ jobs, filters, summary, can }) {
                 <EmptyState
                     icon={CheckCircle2}
                     title="Nothing is processing"
-                    description="All your knowledge is up to date. Jobs appear here while documents are being extracted, chunked and embedded."
+                    description="Everything is ready to use. New uploads and website updates appear here while they are being prepared."
                 />
             ) : (
                 <>
-                    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+                    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-soft">
                         <div className="overflow-x-auto">
                             <table className="min-w-full divide-y divide-slate-200 text-sm">
                                 <thead className="bg-slate-50">
                                     <tr>
                                         {['Item', 'Knowledge base', 'Type', 'Stage', 'Started', 'Duration', 'Status', ''].map((heading, index) => (
-                                            <th key={index} scope="col" className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500">{heading}</th>
+                                            <th key={index} scope="col" className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">{heading}</th>
                                         ))}
                                     </tr>
                                 </thead>

@@ -12,13 +12,13 @@ function ErrorSummary({ errors }) {
     if (!messages.length) return null;
 
     return (
-        <div id="channel-form-errors" role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4">
+        <div id="channel-form-errors" role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-4">
             <div className="flex gap-3">
-                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" />
                 <div>
-                    <h2 className="text-sm font-bold text-rose-900">Channel could not be saved</h2>
-                    <p className="mt-1 text-xs text-rose-700">Review the highlighted configuration and try again.</p>
-                    <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-rose-700">
+                    <h2 className="text-sm font-bold text-rose-700 dark:text-rose-300">Channel could not be saved</h2>
+                    <p className="mt-1 text-xs text-rose-600 dark:text-rose-300">Review the highlighted configuration and try again.</p>
+                    <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-rose-600 dark:text-rose-300">
                         {messages.map(([key, message]) => <li key={key}>{message}</li>)}
                     </ul>
                 </div>
@@ -130,7 +130,7 @@ export default function Form({ channel, selectedType, catalog, teams, users, bus
 
                     <FormField label="Channel type" required error={form.errors.type}>
                         <Select value={form.data.type} disabled={editing} onChange={(event) => form.setData('type', event.target.value)}>
-                            {catalog.map((item) => <option key={item.type} value={item.type}>{item.label}{item.available ? '' : ' — provider unavailable'}</option>)}
+                            {catalog.map((item) => <option key={item.type} value={item.type}>{item.label}{item.available ? '' : ' (unavailable)'}</option>)}
                         </Select>
                         {selected && !selected.available && <p className="mt-2 text-xs font-medium text-amber-700">This provider adapter is not installed, so this channel type cannot be created yet.</p>}
                     </FormField>
@@ -158,7 +158,7 @@ export default function Form({ channel, selectedType, catalog, teams, users, bus
                             <option value="">Always available</option>{businessHours.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                         </Select>
                     </FormField>
-                    <FormField label="Bot profile" hint="How the bot behaves on this channel — tone, answer length and when it hands over." error={form.errors.bot_profile_id}>
+                    <FormField label="Bot profile" hint="How the bot behaves on this channel: tone, answer length and when it hands over." error={form.errors.bot_profile_id}>
                         <Select value={form.data.bot_profile_id} onChange={(event) => form.setData('bot_profile_id', event.target.value)}>
                             <option value="">{botProfiles.some((item) => item.is_default) ? 'Use the workspace default profile' : 'Built-in default behaviour'}</option>
                             {botProfiles.map((item) => <option key={item.id} value={item.id}>{item.name}{item.is_default ? ' (default)' : ''}</option>)}
@@ -239,7 +239,7 @@ export default function Form({ channel, selectedType, catalog, teams, users, bus
                                 Create a Meta App with the WhatsApp product in{' '}
                                 <a href="https://developers.facebook.com/apps" target="_blank" rel="noreferrer" className="underline">Meta for Developers</a>,
                                 then copy the phone number ID, WhatsApp Business Account ID, and a permanent access token from its API Setup page.
-                                The app secret is under App Settings → Basic. The verify token is one you choose yourself — reuse the same value when you subscribe the webhook below.
+                                The app secret is under App Settings → Basic. The verify token is one you choose yourself. Reuse the same value when you subscribe the webhook below.
                             </p>
                         </div>
                         <FormField label="Phone number ID" required error={form.errors['whatsapp.phone_number_id']}><Input value={form.data.whatsapp.phone_number_id} onChange={(event) => setNested('whatsapp', 'phone_number_id', event.target.value)} /></FormField>
@@ -249,7 +249,7 @@ export default function Form({ channel, selectedType, catalog, teams, users, bus
                         <p className="md:col-span-2 text-xs text-slate-500">{hasCredentials ? 'Leave these blank to keep the current encrypted credentials.' : 'All three fields are required for a new WhatsApp channel.'}</p>
                         <FormField label="Access token" required={!hasCredentials} error={form.errors['credentials.access_token']}><Input autoComplete="off" value={form.data.credentials.access_token} onChange={(event) => setNested('credentials', 'access_token', event.target.value)} /></FormField>
                         <FormField label="App secret" required={!hasCredentials} error={form.errors['credentials.app_secret']}><Input type="password" autoComplete="new-password" value={form.data.credentials.app_secret} onChange={(event) => setNested('credentials', 'app_secret', event.target.value)} /></FormField>
-                        <FormField label="Verify token" required={!hasCredentials} error={form.errors['credentials.verify_token']} hint="Any value you choose — enter it again in Meta when you subscribe the webhook."><Input value={form.data.credentials.verify_token} onChange={(event) => setNested('credentials', 'verify_token', event.target.value)} /></FormField>
+                        <FormField label="Verify token" required={!hasCredentials} error={form.errors['credentials.verify_token']} hint="Any value you choose. Enter it again in Meta when you subscribe the webhook."><Input value={form.data.credentials.verify_token} onChange={(event) => setNested('credentials', 'verify_token', event.target.value)} /></FormField>
                     </section>
                 )}
 
@@ -268,7 +268,7 @@ export default function Form({ channel, selectedType, catalog, teams, users, bus
                         <p className="md:col-span-2 text-xs text-slate-500">{hasCredentials ? 'Leave these blank to keep the current encrypted credentials.' : 'All three fields are required for a new Messenger channel.'}</p>
                         <FormField label="Page access token" required={!hasCredentials} error={form.errors['credentials.page_access_token']}><Input autoComplete="off" value={form.data.credentials.page_access_token} onChange={(event) => setNested('credentials', 'page_access_token', event.target.value)} /></FormField>
                         <FormField label="App secret" required={!hasCredentials} error={form.errors['credentials.app_secret']}><Input type="password" autoComplete="new-password" value={form.data.credentials.app_secret} onChange={(event) => setNested('credentials', 'app_secret', event.target.value)} /></FormField>
-                        <FormField label="Verify token" required={!hasCredentials} error={form.errors['credentials.verify_token']} hint="Any value you choose — enter it again in Meta when you subscribe the webhook."><Input value={form.data.credentials.verify_token} onChange={(event) => setNested('credentials', 'verify_token', event.target.value)} /></FormField>
+                        <FormField label="Verify token" required={!hasCredentials} error={form.errors['credentials.verify_token']} hint="Any value you choose. Enter it again in Meta when you subscribe the webhook."><Input value={form.data.credentials.verify_token} onChange={(event) => setNested('credentials', 'verify_token', event.target.value)} /></FormField>
                     </section>
                 )}
 
@@ -288,7 +288,7 @@ export default function Form({ channel, selectedType, catalog, teams, users, bus
                         <p className="md:col-span-2 text-xs text-slate-500">{hasCredentials ? 'Leave these blank to keep the current encrypted credentials.' : 'All three fields are required for a new Instagram channel.'}</p>
                         <FormField label="Page access token" required={!hasCredentials} error={form.errors['credentials.page_access_token']}><Input autoComplete="off" value={form.data.credentials.page_access_token} onChange={(event) => setNested('credentials', 'page_access_token', event.target.value)} /></FormField>
                         <FormField label="App secret" required={!hasCredentials} error={form.errors['credentials.app_secret']}><Input type="password" autoComplete="new-password" value={form.data.credentials.app_secret} onChange={(event) => setNested('credentials', 'app_secret', event.target.value)} /></FormField>
-                        <FormField label="Verify token" required={!hasCredentials} error={form.errors['credentials.verify_token']} hint="Any value you choose — enter it again in Meta when you subscribe the webhook."><Input value={form.data.credentials.verify_token} onChange={(event) => setNested('credentials', 'verify_token', event.target.value)} /></FormField>
+                        <FormField label="Verify token" required={!hasCredentials} error={form.errors['credentials.verify_token']} hint="Any value you choose. Enter it again in Meta when you subscribe the webhook."><Input value={form.data.credentials.verify_token} onChange={(event) => setNested('credentials', 'verify_token', event.target.value)} /></FormField>
                     </section>
                 )}
 
@@ -298,7 +298,7 @@ export default function Form({ channel, selectedType, catalog, teams, users, bus
                             <h2 className="text-sm font-bold text-slate-900">Telegram configuration</h2>
                             <p className="mt-1 text-xs text-slate-500">
                                 Create a bot by messaging <span className="font-semibold">@BotFather</span> on Telegram and copy the token it gives you.
-                                The webhook secret is any value you choose. PromptBot registers the webhook with Telegram automatically when you save — there is nothing to paste into Telegram's own settings.
+                                The webhook secret is any value you choose. PromptBot registers the webhook with Telegram automatically when you save, so there is nothing to paste into Telegram's own settings.
                             </p>
                         </div>
                         <p className="md:col-span-2 text-xs text-slate-500">{hasCredentials ? 'Leave these blank to keep the current encrypted credentials.' : 'Both fields are required for a new Telegram channel.'}</p>

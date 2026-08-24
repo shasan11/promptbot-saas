@@ -70,6 +70,265 @@
         return node;
     }
 
+    // ---- Markdown ---------------------------------------------------------
+    //
+    // A mirror of resources/js/Lib/markdown.js. That file is the reference
+    // implementation and carries the full rationale; this copy exists because
+    // this widget is served standalone to third-party pages and is not part of
+    // the Vite build, so it cannot import it. Keep the two in step — the admin
+    // preview is only honest if it renders identically to this.
+    //
+    // Safety: nothing here ever produces an HTML string. Every text node is
+    // written with textContent and every element comes from createElement with
+    // a fixed tag name, so `<script>` or `<img onerror=...>` in model output is
+    // inert text. The only model-influenced attribute is a link href, which is
+    // scheme-checked below.
+
+    var MD_SAFE_SCHEMES = ['http:', 'https:', 'mailto:', 'tel:'];
+
+    function mdSafeHref(raw) {
+        if (typeof raw !== 'string') return null;
+        var trimmed = raw.trim();
+        if (!trimmed) return null;
+
+        try {
+            var url = new URL(trimmed);
+            return MD_SAFE_SCHEMES.indexOf(url.protocol) !== -1 ? url.href : null;
+        } catch (error) {
+            // Relative and unparseable URLs are rejected: on a third-party
+            // page a relative link points at the customer's own site, which is
+            // never what a support answer means.
+            return null;
+        }
+    }
+
+    function mdBlocks(source) {
+        var lines = String(source).replace(/\r\n?/g, '\n').split('\n');
+        var blocks = [];
+        var i = 0;
+
+        while (i < lines.length) {
+            var fence = /^\s*(```|~~~)(.*)$/.exec(lines[i]);
+
+            if (fence) {
+                var marker = fence[1];
+                var code = [];
+                i++;
+
+                while (i < lines.length && !new RegExp('^\\s*' + marker + '\\s*$').test(lines[i])) {
+                    code.push(lines[i]);
+                    i++;
+                }
+
+                i++;
+                blocks.push({ type: 'code', text: code.join('\n') });
+                continue;
+            }
+
+            if (!lines[i].trim()) { i++; continue; }
+
+            var bullet = /^\s*[-*+]\s+(.*)$/.exec(lines[i]);
+            var numbered = /^\s*\d{1,3}[.)]\s+(.*)$/.exec(lines[i]);
+
+            if (bullet || numbered) {
+                var ordered = Boolean(numbered);
+                var items = [];
+
+                while (i < lines.length) {
+                    var m = ordered
+                        ? /^\s*\d{1,3}[.)]\s+(.*)$/.exec(lines[i])
+                        : /^\s*[-*+]\s+(.*)$/.exec(lines[i]);
+                    if (!m) break;
+                    items.push(m[1]);
+                    i++;
+                }
+
+                blocks.push({ type: 'list', ordered: ordered, items: items });
+                continue;
+            }
+
+            var paragraph = [];
+
+            while (i < lines.length) {
+                if (!lines[i].trim()) break;
+                if (/^\s*(```|~~~)/.test(lines[i])) break;
+                if (/^\s*[-*+]\s+/.test(lines[i])) break;
+                if (/^\s*\d{1,3}[.)]\s+/.test(lines[i])) break;
+                paragraph.push(lines[i]);
+                i++;
+            }
+
+            blocks.push({ type: 'paragraph', text: paragraph.join('\n') });
+        }
+
+        return blocks;
+    }
+
+    function mdInlineTokens(line) {
+        // Inline code and links are matched before emphasis so that `**` inside
+        // backticks, and underscores inside a link label, stay literal.
+        var pattern = /(`[^`\n]+`)|(\[([^\]\n]+)\]\(([^)\s]+)\))|(\*\*[^*\n]+\*\*)|(__[^_\n]+__)|(\*[^*\n]+\*)|(_[^_\n]+_)|(<?(https?:\/\/[^\s<>()]+)>?)/g;
+        var tokens = [];
+        var cursor = 0;
+        var match;
+
+        while ((match = pattern.exec(line)) !== null) {
+            if (match.index > cursor) tokens.push({ type: 'text', value: line.slice(cursor, match.index) });
+
+            if (match[1]) tokens.push({ type: 'code', value: match[1].slice(1, -1) });
+            else if (match[2]) tokens.push({ type: 'link', value: match[3], href: match[4] });
+            else if (match[5]) tokens.push({ type: 'strong', value: match[5].slice(2, -2) });
+            else if (match[6]) tokens.push({ type: 'strong', value: match[6].slice(2, -2) });
+            else if (match[7]) tokens.push({ type: 'em', value: match[7].slice(1, -1) });
+            else if (match[8]) tokens.push({ type: 'em', value: match[8].slice(1, -1) });
+            else if (match[9]) tokens.push({ type: 'link', value: match[9], href: match[9] });
+
+            cursor = pattern.lastIndex;
+        }
+
+        if (cursor < line.length) tokens.push({ type: 'text', value: line.slice(cursor) });
+
+        return tokens;
+    }
+
+    function mdAppendInline(parent, source) {
+        String(source).split('\n').forEach(function (line, index) {
+            if (index > 0) parent.appendChild(document.createElement('br'));
+
+            mdInlineTokens(line).forEach(function (token) {
+                if (token.type === 'text') {
+                    parent.appendChild(document.createTextNode(token.value));
+                    return;
+                }
+
+                if (token.type === 'link') {
+                    var href = mdSafeHref(token.href);
+
+                    if (!href) {
+                        // Degrade to plain text rather than dropping it, so the
+                        // customer still sees what was written.
+                        parent.appendChild(document.createTextNode(token.value));
+                        return;
+                    }
+
+                    var anchor = document.createElement('a');
+                    anchor.setAttribute('href', href);
+                    anchor.setAttribute('target', '_blank');
+                    anchor.setAttribute('rel', 'noopener noreferrer nofollow');
+                    anchor.textContent = token.value;
+                    parent.appendChild(anchor);
+                    return;
+                }
+
+                var tag = token.type === 'strong' ? 'strong' : token.type === 'em' ? 'em' : 'code';
+                var node = document.createElement(tag);
+                node.textContent = token.value;
+                parent.appendChild(node);
+            });
+        });
+    }
+
+    /**
+     * Adds a collapsed "Sources" list beneath a bot answer.
+     *
+     * Only rendered when the server chose to send one: the backend's citation
+     * policy decides whether a workspace shows sources at all, and it strips
+     * inline [1] markers before the text ever reaches here. The widget does not
+     * second-guess that — an absent `sources_used` simply means nothing to show.
+     *
+     * Every href is scheme-checked through the same `mdSafeHref` the renderer
+     * uses, because source URLs come from tenant-uploaded documents and crawled
+     * pages, which are untrusted by the same rule as retrieved text.
+     */
+    function appendSources(box, message) {
+        var sources = (message.metadata && message.metadata.sources_used) || [];
+        if (!Array.isArray(sources) || !sources.length) return;
+
+        var details = document.createElement('details');
+        details.className = 'pb-sources';
+
+        var summary = document.createElement('summary');
+        summary.textContent = sources.length === 1 ? '1 source' : sources.length + ' sources';
+        details.appendChild(summary);
+
+        var list = document.createElement('ul');
+
+        sources.slice(0, 5).forEach(function (source) {
+            if (!source || typeof source !== 'object') return;
+
+            var label = String(source.label || source.document_title || source.url || '').trim();
+            if (!label) return;
+
+            var li = document.createElement('li');
+            var href = mdSafeHref(source.url);
+
+            if (href) {
+                var anchor = document.createElement('a');
+                anchor.setAttribute('href', href);
+                anchor.setAttribute('target', '_blank');
+                anchor.setAttribute('rel', 'noopener noreferrer nofollow');
+                anchor.textContent = label;
+                li.appendChild(anchor);
+            } else {
+                li.textContent = label;
+            }
+
+            list.appendChild(li);
+        });
+
+        if (!list.childNodes.length) return;
+
+        details.appendChild(list);
+        box.appendChild(details);
+    }
+
+    /** Replaces an element's contents with rendered Markdown. */
+    function renderMarkdownInto(element, source) {
+        if (!element) return element;
+
+        while (element.firstChild) element.removeChild(element.firstChild);
+
+        mdBlocks(source == null ? '' : source).forEach(function (block) {
+            if (block.type === 'code') {
+                var pre = document.createElement('pre');
+                var code = document.createElement('code');
+                code.textContent = block.text;
+                pre.appendChild(code);
+                element.appendChild(pre);
+                return;
+            }
+
+            if (block.type === 'list') {
+                var list = document.createElement(block.ordered ? 'ol' : 'ul');
+                block.items.forEach(function (item) {
+                    var li = document.createElement('li');
+                    mdAppendInline(li, item);
+                    list.appendChild(li);
+                });
+                element.appendChild(list);
+                return;
+            }
+
+            // A heading becomes an emphasised paragraph: a chat bubble is not a
+            // document, and "### Pricing" should read as emphasis rather than
+            // blowing up the type scale.
+            var heading = /^\s*#{1,6}\s+(.*)$/.exec(block.text);
+            var paragraph = document.createElement('p');
+
+            if (heading && block.text.indexOf('\n') === -1) {
+                var strong = document.createElement('strong');
+                mdAppendInline(strong, heading[1]);
+                paragraph.appendChild(strong);
+            } else {
+                mdAppendInline(paragraph, block.text);
+            }
+
+            element.appendChild(paragraph);
+        });
+
+        return element;
+    }
+
     /**
      * Triggers a one-off "pop/rise in" transition without ever depending on
      * an animation frame actually firing. `@keyframes` + `animation-fill-mode`
@@ -181,7 +440,8 @@
             + '}'
             + '.pb-head{padding:20px;color:#fff;background:linear-gradient(135deg,' + primary + ',' + accent + ');flex-shrink:0}'
             + '.pb-head-row{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}'
-            + '.pb-head-name{font-size:16px;font-weight:700;letter-spacing:-.01em}'
+            + '.pb-head-name{font-family:"Avenir Next","Segoe UI Variable Display","SF Pro Display",Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;'
+            + 'font-size:18px;font-weight:750;line-height:1.2;letter-spacing:-.025em;text-wrap:balance;text-shadow:0 1px 2px rgba(15,23,42,.18)}'
             + '.pb-head-sub{font-size:12.5px;opacity:.85;margin-top:3px;display:flex;align-items:center;gap:5px}'
             + '.pb-status-dot{width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 2px rgba(255,255,255,.35)}'
             + '.pb-icon-btn{border:0;background:rgba(255,255,255,.16);color:#fff;width:30px;height:30px;border-radius:9px;'
@@ -217,6 +477,29 @@
             + 'box-shadow:0 1px 3px rgba(15,23,42,.06)}'
             + '.pb-row.pending .pb-bubble{opacity:.6}'
             + '.pb-row.failed .pb-bubble{background:#fef2f2;color:#991b1b;border:1px solid #fecaca}'
+            // Rendered-Markdown bubbles. `pre-wrap` is right for a plain-text
+            // bubble and wrong for one containing real block elements — it
+            // would add the source newlines *on top of* the paragraph margins,
+            // so every answer would come out double-spaced.
+            + '.pb-bubble.pb-prose{white-space:normal}'
+            + '.pb-prose>*+*{margin-top:.6em}'
+            + '.pb-prose p{margin:0}'
+            + '.pb-prose strong{font-weight:650}'
+            + '.pb-prose em{font-style:italic}'
+            + '.pb-prose ul,.pb-prose ol{margin:0;padding-left:1.15em;display:flex;flex-direction:column;gap:.22em}'
+            + '.pb-prose ul{list-style:disc}.pb-prose ol{list-style:decimal}'
+            + '.pb-prose li{margin:0}'
+            + '.pb-prose a{color:' + primary + ';text-decoration:underline;text-underline-offset:2px}'
+            + '.pb-prose code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.85em;'
+            + 'background:#f1f5f9;border:1px solid #e2e8f0;border-radius:4px;padding:.08em .3em}'
+            + '.pb-prose pre{margin:0;background:#0f172a;color:#e2e8f0;border-radius:8px;padding:.6rem .75rem;overflow-x:auto;max-width:100%}'
+            + '.pb-prose pre code{background:none;border:0;padding:0;color:inherit;font-size:.8em;white-space:pre}'
+            + '.pb-sources{margin-top:.6em;border-top:1px solid #eef1f5;padding-top:.5em}'
+            + '.pb-sources summary{font-size:11.5px;color:#64748b;cursor:pointer;list-style:none;font-weight:600}'
+            + '.pb-sources summary::-webkit-details-marker{display:none}'
+            + '.pb-sources summary:before{content:"\\2039 ";display:inline-block;transform:rotate(-90deg);margin-right:4px}'
+            + '.pb-sources[open] summary:before{transform:rotate(-270deg)}'
+            + '.pb-sources ul{margin:.4em 0 0;padding-left:1.1em;list-style:disc;font-size:11.5px;color:#64748b}'
             + '.pb-retry{display:flex;align-items:center;gap:4px;font-size:11px;color:#dc2626;font-weight:600;cursor:pointer;'
             + 'margin-top:4px;justify-content:flex-end}'
             + '.pb-typing{display:flex;align-items:center;gap:8px;margin:4px 0 8px}'
@@ -421,7 +704,20 @@
             if (!isOutbound) row.appendChild(el('div', { class: 'pb-avatar', html: ICONS.bot }));
 
             var box = el('div', { class: 'pb-bubble' });
-            box.textContent = message.body;
+
+            // The visitor's own message is their literal text and must stay
+            // literal — rendering it as Markdown would let a customer typing
+            // "**test**" see something other than what they sent. Only bot and
+            // agent messages are Markdown, which is what stops "**Pro plan**"
+            // reaching the customer as raw asterisks.
+            if (isOutbound) {
+                box.textContent = message.body;
+            } else {
+                box.classList.add('pb-prose');
+                renderMarkdownInto(box, message.body);
+                appendSources(box, message);
+            }
+
             row.appendChild(box);
 
             if (typingRow.style.display !== 'none') body.insertBefore(row, typingRow);
