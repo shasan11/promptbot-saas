@@ -2,10 +2,12 @@ import Button from '@/Components/UI/Button';
 import { SectionCard } from '@/Components/UI/Card';
 import EmptyState from '@/Components/UI/EmptyState';
 import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';
+import useConnectionPermissions from '@/Hooks/useConnectionPermissions';
 import { Head, router } from '@inertiajs/react';
 import { Globe2, RotateCcw } from 'lucide-react';
 
 export default function Index({ endpoints, events }) {
+    const { can } = useConnectionPermissions();
     const replayable = ['failed', 'processing_failed', 'replay_failed'];
 
     return (
@@ -34,7 +36,7 @@ export default function Index({ endpoints, events }) {
                                         <p className="text-xs text-slate-500">{event.endpoint?.name} - {event.status} - {event.payload_size || 0} bytes - {event.attempts?.length || 0} attempts</p>
                                         {event.replayed_at && <p className="mt-1 text-xs text-slate-500">Replay queued {new Date(event.replayed_at).toLocaleString()}</p>}
                                     </div>
-                                    {replayable.includes(event.status) && (
+                                    {can('connections.webhooks.manage') && replayable.includes(event.status) && (
                                         <Button
                                             size="sm"
                                             variant="secondary"

@@ -4,6 +4,7 @@ import Badge from '@/Components/UI/Badge';
 import Button from '@/Components/UI/Button';
 import { Card, SectionCard } from '@/Components/UI/Card';
 import ConfirmDialog from '@/Components/UI/ConfirmDialog';
+import Markdown from '@/Components/UI/Markdown';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Archive, Building2, CalendarDays, Clock3, Globe2, Languages, Mail, MapPin, Pencil, Phone, Sparkles, Tag, UserRound } from 'lucide-react';
 import { useState } from 'react';
@@ -68,7 +69,7 @@ export default function Show({ contact, ai }) {
                     {ai && (
                         <SectionCard title="AI brief" description="Summarized from verified workspace facts only.">
                             <Button size="sm" variant="secondary" icon={Sparkles} onClick={generateBrief}>Generate AI brief</Button>
-                            {ai.brief && <p className="mt-3 whitespace-pre-wrap rounded-md border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-700">{ai.brief.text}</p>}
+                            {ai.brief && <Markdown text={ai.brief.text} className="mt-3 rounded-md border border-slate-200 bg-slate-50 p-3 text-xs" />}
                         </SectionCard>
                     )}
                 </aside>

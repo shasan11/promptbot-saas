@@ -2,7 +2,7 @@ import Select from '@/Components/UI/Select';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Link, router, usePage } from '@inertiajs/react';
 import {
-    Activity, AlertTriangle, AppWindow, Braces, Cable, ClipboardList, Database,
+    Activity, AlertTriangle, AppWindow, Braces, ClipboardList, Code2, Database,
     Globe2, KeyRound, PlugZap, RotateCcw, Settings, ServerCog, ShieldCheck,
 } from 'lucide-react';
 
@@ -10,10 +10,10 @@ const SECTIONS = [
     {
         label: 'Connections',
         items: [
-            { label: 'Overview', route: 'tenant.admin.connections.overview', pattern: 'tenant.admin.connections.overview', icon: Cable, permission: 'connections.view' },
-            { label: 'All connections', route: 'tenant.admin.connections.index', pattern: 'tenant.admin.connections.index', icon: PlugZap, permission: 'connections.view' },
+            { label: 'All connections', route: 'tenant.admin.connections.index', pattern: ['tenant.admin.connections.index', 'tenant.admin.connections.show', 'tenant.admin.connections.create', 'tenant.admin.connections.edit'], icon: PlugZap, permission: 'connections.view' },
             { label: 'App catalog', route: 'tenant.admin.connections.apps.index', pattern: 'tenant.admin.connections.apps.*', icon: AppWindow, permission: 'connections.catalog.view' },
             { label: 'Data sources', route: 'tenant.admin.connections.data-sources.index', pattern: 'tenant.admin.connections.data-sources.*', icon: ClipboardList, permission: 'connections.data_sources.view' },
+            { label: 'Developer', route: 'tenant.admin.governance.index', pattern: 'tenant.admin.governance.*', icon: Code2, permission: 'governance.view' },
         ],
     },
     {
@@ -46,12 +46,14 @@ export default function ConnectionsShell({ title, description, actions, children
         .filter((section) => section.items.length);
     const flatItems = sections.flatMap((section) => section.items);
     const itemHref = (item) => (item ? route(item.route) : '');
-    const activeItem = flatItems.find((item) => route().current(item.pattern)) || flatItems[0];
+    const isRouteActive = (pattern) => (Array.isArray(pattern) ? pattern : [pattern]).some((value) => route().current(value));
+    const activeItem = flatItems.find((item) => isRouteActive(item.pattern)) || flatItems[0];
 
     return (
         <AuthenticatedLayout title="Connections">
-            <div className="grid gap-6 xl:grid-cols-[236px_1fr]">
-                <div className="xl:hidden">
+            <div className="grid gap-5 xl:grid-cols-[232px_minmax(0,1fr)] xl:gap-6">
+                <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-soft xl:hidden">
+                    <p className="mb-2 px-1 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Platform navigation</p>
                     <label htmlFor="connections-nav" className="sr-only">Connections navigation</label>
                     <Select
                         id="connections-nav"
@@ -67,41 +69,58 @@ export default function ConnectionsShell({ title, description, actions, children
                     </Select>
                 </div>
 
-                <nav className="hidden space-y-5 xl:block" aria-label="Connections navigation">
-                    {sections.map((section) => (
-                        <div key={section.label}>
-                            <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">{section.label}</p>
-                            <div className="space-y-0.5">
+                <aside className="hidden xl:block">
+                    <nav className="sticky top-6 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-soft" aria-label="Connections navigation">
+                        <div className="border-b border-slate-100 px-4 py-4">
+                            <div className="flex items-center gap-3">
+                                <span className="flex h-9 w-9 items-center justify-center rounded-md bg-brand-50 text-brand-700">
+                                    <PlugZap className="h-4 w-4" strokeWidth={1.8} />
+                                </span>
+                                <div>
+                                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-brand-700">Platform</p>
+                                    <p className="mt-0.5 text-sm font-semibold text-slate-900">App connections</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="space-y-5 p-3">
+                        {sections.map((section) => (
+                            <div key={section.label}>
+                            <p className="mb-1.5 px-2 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">{section.label}</p>
+                            <div className="space-y-1">
                                 {section.items.map((item) => {
                                     const Icon = item.icon;
-                                    const isActive = route().current(item.pattern);
+                                    const isActive = isRouteActive(item.pattern);
 
                                     return (
                                         <Link
                                             key={item.route}
                                             href={itemHref(item)}
                                             aria-current={isActive ? 'page' : undefined}
-                                            className={`flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium transition-colors ${
-                                                isActive ? 'bg-brand-50 text-brand-800' : 'text-slate-600 hover:bg-slate-100 hover:text-navy-900'
+                                            className={`group relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-all ${
+                                                isActive ? 'bg-brand-50 font-semibold text-brand-800' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                                             }`}
                                         >
                                             <Icon className={`h-4 w-4 ${isActive ? 'text-brand-600' : 'text-slate-400'}`} strokeWidth={1.8} aria-hidden="true" />
-                                            {item.label}
+                                            <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                                            {isActive && <span className="h-1.5 w-1.5 rounded-full bg-brand-600" />}
                                         </Link>
                                     );
                                 })}
                             </div>
+                            </div>
+                        ))}
                         </div>
-                    ))}
-                </nav>
+                    </nav>
+                </aside>
 
                 <div className="min-w-0">
-                    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                        <div>
-                            <h1 className="text-xl font-bold tracking-tight text-slate-900">{title}</h1>
-                            {description && <p className="mt-1 max-w-3xl text-sm text-slate-500">{description}</p>}
-                        </div>
-                        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+                    <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                            <div className="min-w-0">
+                                <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-brand-700">Platform</p>
+                                <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{title}</h1>
+                                {description && <p className="mt-1 max-w-3xl text-sm leading-5 text-slate-500">{description}</p>}
+                            </div>
+                            {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
                     </div>
                     {children}
                 </div>

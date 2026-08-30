@@ -36,7 +36,6 @@ use App\Http\Controllers\Tenant\Admin\Connections\IntegrationCatalogController;
 use App\Http\Controllers\Tenant\Admin\Connections\McpToolController;
 use App\Http\Controllers\Tenant\Admin\Connections\OAuthAuthorizationController;
 use App\Http\Controllers\Tenant\Admin\Connections\OperationsController;
-use App\Http\Controllers\Tenant\Admin\Connections\OverviewController as ConnectionsOverviewController;
 use App\Http\Controllers\Tenant\Admin\Connections\PermissionController;
 use App\Http\Controllers\Tenant\Admin\Connections\SyncRunController;
 use App\Http\Controllers\Tenant\Admin\Connections\WebhookEventController;
@@ -335,7 +334,9 @@ Route::middleware([
         });
 
         Route::prefix('connections')->name('connections.')->group(function (): void {
-            Route::get('', ConnectionsOverviewController::class)->name('overview');
+            // GET only — Route::redirect() matches every HTTP method, which would
+            // shadow the POST '/' store route registered below.
+            Route::get('', fn () => redirect()->route('tenant.admin.connections.index'));
             Route::get('all', [ConnectionController::class, 'index'])->name('index');
             Route::get('create', [ConnectionController::class, 'create'])->name('create');
             Route::post('/', [ConnectionController::class, 'store'])->name('store');

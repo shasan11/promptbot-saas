@@ -3,6 +3,7 @@ import EmptyState from '@/Components/UI/EmptyState';
 import Pagination from '@/Components/UI/Pagination';
 import { HealthBadge, StatusBadge } from '@/Components/Tenant/Connections/ConnectionBadges';
 import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';
+import useConnectionPermissions from '@/Hooks/useConnectionPermissions';
 import { Head, Link, router } from '@inertiajs/react';
 import { AlertTriangle, FileText, Pencil, PlugZap, RotateCcw, SearchCheck, Slash } from 'lucide-react';
 
@@ -23,6 +24,7 @@ function suggestedFix(connection) {
 }
 
 export default function Index({ connections }) {
+    const { can } = useConnectionPermissions();
     const post = (name, id) => router.post(route(name, id), {}, { preserveScroll: true });
 
     return (
@@ -75,9 +77,9 @@ export default function Index({ connections }) {
                                                 <td className="px-4 py-3 text-slate-700">{suggestedFix(connection)}</td>
                                                 <td className="px-4 py-3">
                                                     <div className="flex min-w-[330px] flex-wrap gap-2">
-                                                        <Button size="sm" variant="secondary" icon={PlugZap} onClick={() => post('tenant.admin.connections.reconnect', connection.id)}>Reconnect</Button>
-                                                        <Button size="sm" variant="secondary" icon={SearchCheck} onClick={() => post('tenant.admin.connections.test', connection.id)}>Test</Button>
-                                                        <Button
+                                                        {can('connections.reconnect') && <Button size="sm" variant="secondary" icon={PlugZap} onClick={() => post('tenant.admin.connections.reconnect', connection.id)}>Reconnect</Button>}
+                                                        {can('connections.test') && <Button size="sm" variant="secondary" icon={SearchCheck} onClick={() => post('tenant.admin.connections.test', connection.id)}>Test</Button>}
+                                                        {can('connections.sync.run') && <Button
                                                             size="sm"
                                                             variant="secondary"
                                                             icon={RotateCcw}
@@ -85,10 +87,10 @@ export default function Index({ connections }) {
                                                             onClick={() => failedRun && post('tenant.admin.connections.retry-failed-sync', connection.id)}
                                                         >
                                                             Retry
-                                                        </Button>
-                                                        <Button size="sm" variant="secondary" icon={FileText} href={route('tenant.admin.connections.logs.index', { connection: connection.id })}>Logs</Button>
-                                                        <Button size="sm" variant="secondary" icon={Pencil} href={route('tenant.admin.connections.edit', connection.id)}>Edit</Button>
-                                                        <Button size="sm" variant="danger" icon={Slash} onClick={() => post('tenant.admin.connections.disable', connection.id)}>Disable</Button>
+                                                        </Button>}
+                                                        {can('connections.logs.view') && <Button size="sm" variant="secondary" icon={FileText} href={route('tenant.admin.connections.logs.index', { connection: connection.id })}>Logs</Button>}
+                                                        {can('connections.update') && <Button size="sm" variant="secondary" icon={Pencil} href={route('tenant.admin.connections.edit', connection.id)}>Edit</Button>}
+                                                        {can('connections.disable') && <Button size="sm" variant="danger" icon={Slash} onClick={() => post('tenant.admin.connections.disable', connection.id)}>Disable</Button>}
                                                     </div>
                                                 </td>
                                             </tr>

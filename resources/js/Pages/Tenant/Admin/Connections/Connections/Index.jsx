@@ -5,6 +5,8 @@ import SearchInput from '@/Components/UI/SearchInput';
 import Select from '@/Components/UI/Select';
 import { HealthBadge, StatusBadge, humanize } from '@/Components/Tenant/Connections/ConnectionBadges';
 import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';
+import IntegrationIcon from '@/Components/Tenant/Connections/IntegrationIcon';
+import useConnectionPermissions from '@/Hooks/useConnectionPermissions';
 import { Head, Link, router } from '@inertiajs/react';
 import {
     Activity, Cable, CheckCircle2, ChevronRight, Clock3, Database,
@@ -48,7 +50,6 @@ function MetaItem({ icon: Icon, children }) {
 
 function ConnectionRow({ connection }) {
     const providerName = connection.integration?.name || 'Custom connection';
-    const providerInitial = providerName.charAt(0).toUpperCase();
 
     return (
         <Link
@@ -56,9 +57,7 @@ function ConnectionRow({ connection }) {
             className="group block border-b border-slate-100 p-4 transition-colors last:border-b-0 hover:bg-slate-50/80 sm:p-5"
         >
             <div className="flex items-start gap-3 sm:gap-4">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-gradient-to-br from-white to-slate-100 text-sm font-bold text-slate-700 shadow-sm">
-                    {providerInitial}
-                </span>
+                <IntegrationIcon integrationKey={connection.integration?.key} name={providerName} size="lg" />
 
                 <div className="min-w-0 flex-1">
                     <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
@@ -110,6 +109,7 @@ function ConnectionRow({ connection }) {
 }
 
 export default function Index({ connections, summary, filters, statusOptions, healthOptions, typeOptions }) {
+    const { can } = useConnectionPermissions();
     const [search, setSearch] = useState(filters.search || '');
     const [status, setStatus] = useState(filters.status || '');
     const [health, setHealth] = useState(filters.health_status || '');
@@ -136,7 +136,7 @@ export default function Index({ connections, summary, filters, statusOptions, he
         <ConnectionsShell
             title="All connections"
             description="A clear view of every integration, its health, ownership, and connected data."
-            actions={<Button href={route('tenant.admin.connections.create')} variant="brand" icon={Plus}>Add connection</Button>}
+            actions={can('connections.create') && <Button href={route('tenant.admin.connections.create')} variant="brand" icon={Plus}>Add connection</Button>}
         >
             <Head title="All connections" />
 
@@ -213,7 +213,7 @@ export default function Index({ connections, summary, filters, statusOptions, he
                             description={hasFilters ? 'Try a broader search or reset the filters to see every connection.' : 'Connect an app to discover resources and create data sources.'}
                             action={hasFilters
                                 ? <Button variant="secondary" onClick={resetFilters}>Reset filters</Button>
-                                : <Button href={route('tenant.admin.connections.create')} variant="brand" icon={Plus}>Connect an app</Button>}
+                                : can('connections.create') && <Button href={route('tenant.admin.connections.create')} variant="brand" icon={Plus}>Connect an app</Button>}
                         />
                     </div>
                 )}

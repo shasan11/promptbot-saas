@@ -18,16 +18,16 @@ use App\Jobs\Connections\TestConnectionJob;
 use App\Models\Connections\Connection;
 use App\Models\Connections\ConnectionAction;
 use App\Models\Connections\ConnectionIntegration;
-use App\Services\Connections\ConnectionAuditService;
 use App\Services\Connections\ConnectionActionExecutionService;
+use App\Services\Connections\ConnectionAuditService;
 use App\Services\Connections\ConnectionLifecycleService;
 use App\Services\Connections\CredentialVault;
 use App\Services\Connections\SyncRecoveryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use InvalidArgumentException;
 use Inertia\Inertia;
 use Inertia\Response;
+use InvalidArgumentException;
 
 class ConnectionController extends Controller
 {
@@ -167,15 +167,19 @@ class ConnectionController extends Controller
     {
         abort_unless($action->connection_id === $connection->id, 404);
 
-        $execution = $service->execute(
-            $connection,
-            $action,
-            $request->validated('input') ?? [],
-            $request->user('tenant'),
-            $request->validated('agent_key'),
-            $request->validated('workflow_key'),
-            $request->validated('idempotency_key') ?? (string) str()->uuid(),
-        );
+        try {
+            $execution = $service->execute(
+                $connection,
+                $action,
+                $request->validated('input') ?? [],
+                $request->user('tenant'),
+                $request->validated('agent_key'),
+                $request->validated('workflow_key'),
+                $request->validated('idempotency_key') ?? (string) str()->uuid(),
+            );
+        } catch (InvalidArgumentException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
 
         return back()->with($execution->status === 'failed' ? 'error' : 'status', $execution->approval_required ? 'Action is waiting for approval.' : 'Action executed.');
     }

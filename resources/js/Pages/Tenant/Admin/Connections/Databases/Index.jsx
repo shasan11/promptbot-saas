@@ -6,6 +6,7 @@ import Pagination from '@/Components/UI/Pagination';
 import Textarea from '@/Components/UI/Textarea';
 import { HealthBadge, StatusBadge } from '@/Components/Tenant/Connections/ConnectionBadges';
 import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';
+import useConnectionPermissions from '@/Hooks/useConnectionPermissions';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { Database } from 'lucide-react';
 import { useState } from 'react';
@@ -82,7 +83,7 @@ function DatabaseConfigForm({ source }) {
     );
 }
 
-function SourceConfig({ source }) {
+function SourceConfig({ source, canManage }) {
     const config = source.database_config;
 
     return (
@@ -105,14 +106,15 @@ function SourceConfig({ source }) {
                     <div><dt className="font-semibold text-slate-500">Row limit</dt><dd>{config.row_limit || 'Not set'}</dd></div>
                 </dl>
             )}
-            <div className="mt-4">
+            {canManage && <div className="mt-4">
                 <DatabaseConfigForm source={source} />
-            </div>
+            </div>}
         </div>
     );
 }
 
 export default function Index({ connections }) {
+    const { can } = useConnectionPermissions();
     return (
         <ConnectionsShell title="Databases" description="Read-only database connections, schema discovery, table sources, and controlled query access.">
             <Head title="Databases" />
@@ -129,7 +131,7 @@ export default function Index({ connections }) {
                                     <div className="flex flex-wrap gap-2"><StatusBadge value={connection.status} /><HealthBadge value={connection.health_status} /></div>
                                 </div>
                                 <div className="mt-4 grid gap-4 xl:grid-cols-2">
-                                    {connection.data_sources?.length ? connection.data_sources.map((source) => <SourceConfig key={source.id} source={source} />) : (
+                                    {connection.data_sources?.length ? connection.data_sources.map((source) => <SourceConfig key={source.id} source={source} canManage={can('connections.databases.manage')} />) : (
                                         <div className="rounded-md border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">No database tables or views selected.</div>
                                     )}
                                 </div>

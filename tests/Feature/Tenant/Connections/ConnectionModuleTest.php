@@ -14,8 +14,8 @@ use App\Jobs\Connections\RunConnectionSyncJob;
 use App\Jobs\Connections\TestConnectionJob;
 use App\Models\Connections\ApiOperation;
 use App\Models\Connections\Connection;
-use App\Models\Connections\ConnectionAgentAccess;
 use App\Models\Connections\ConnectionAction;
+use App\Models\Connections\ConnectionAgentAccess;
 use App\Models\Connections\ConnectionCredential;
 use App\Models\Connections\ConnectionIdempotencyKey;
 use App\Models\Connections\ConnectionIntegration;
@@ -26,13 +26,14 @@ use App\Models\Connections\DataSource;
 use App\Models\Connections\OAuthAuthorizationState;
 use App\Models\Connections\SyncRun;
 use App\Models\Connections\WebhookDeliveryAttempt;
-use App\Models\Connections\WebhookEvent;
 use App\Models\Connections\WebhookEndpoint;
+use App\Models\Connections\WebhookEvent;
 use App\Services\Connections\ConnectionActionExecutionService;
 use App\Services\Connections\ConnectionResourcePermissionService;
 use App\Services\Connections\ConnectionUsageService;
 use App\Services\Connections\CredentialVault;
 use App\Services\Connections\ProviderRateLimitService;
+use App\Services\Connections\SecretRedactor;
 use App\Services\Connections\SyncService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -57,8 +58,13 @@ class ConnectionModuleTest extends TestCase
         [$tenant, $domain] = $this->createTenantWithDomain();
         $admin = $this->createTenantUser($tenant, ['name' => 'Connections Admin'], 'Tenant Administrator');
 
+        // The bare prefix has no page of its own — Overview was removed from
+        // the Platform section — it just redirects to the connection list.
+        $this->actingAs($admin, 'tenant')
+            ->get("http://{$domain}/connections")
+            ->assertRedirect("http://{$domain}/connections/all");
+
         foreach ([
-            '/connections',
             '/connections/all',
             '/connections/apps',
             '/connections/data-sources',
@@ -84,7 +90,7 @@ class ConnectionModuleTest extends TestCase
         $user = $this->createTenantUser($tenant, ['name' => 'No Connections'], null);
 
         $this->actingAs($user, 'tenant')
-            ->get("http://{$domain}/connections")
+            ->get("http://{$domain}/connections/all")
             ->assertForbidden();
     }
 
@@ -105,6 +111,55 @@ class ConnectionModuleTest extends TestCase
         }
     }
 
+    public function test_tenant_administrator_can_create_a_connection_from_the_catalog(): void
+    {
+        [$tenant, $domain] = $this->createTenantWithDomain();
+        $admin = $this->createTenantUser($tenant, ['name' => 'Connection Creator'], 'Tenant Administrator');
+
+        tenancy()->initialize($tenant);
+
+        try {
+            $integrationId = ConnectionIntegration::query()->where('key', 'custom-rest')->firstOrFail()->id;
+        } finally {
+            tenancy()->end();
+        }
+
+        $response = $this->actingAs($admin, 'tenant')->post("http://{$domain}/connections", [
+            'connection_integration_id' => $integrationId,
+            'name' => 'Support API',
+            'description' => 'Read-only support data.',
+            'connection_type' => ConnectionType::Api->value,
+            'auth_type' => AuthenticationType::None->value,
+            'environment' => Environment::Sandbox->value,
+            'provider_account_name' => 'Support workspace',
+            'usage' => ['knowledge_base'],
+            'configuration' => [
+                'base_url' => 'https://93.184.216.34',
+                'read_only' => true,
+            ],
+            'credential' => [],
+        ]);
+
+        $response->assertRedirect();
+        $response->assertSessionHas('status', 'Connection created.');
+
+        tenancy()->initialize($tenant);
+
+        try {
+            $connection = Connection::query()->where('name', 'Support API')->firstOrFail();
+
+            $this->assertSame(ConnectionStatus::Active, $connection->status);
+            $this->assertSame(ConnectionType::Api, $connection->connection_type);
+            $this->assertSame($admin->id, $connection->owner_user_id);
+            $this->assertTrue(ConnectionLog::query()
+                ->where('connection_id', $connection->id)
+                ->where('event', 'connection.created')
+                ->exists());
+        } finally {
+            tenancy()->end();
+        }
+    }
+
     public function test_credentials_are_masked_and_not_serialized(): void
     {
         [$tenant] = $this->createTenantWithDomain();
@@ -120,7 +175,7 @@ class ConnectionModuleTest extends TestCase
 
             $this->assertSame('sk_liv••••••••8P3X', $credential->masked_secret);
             $this->assertArrayNotHasKey('encrypted_payload', $credential->toArray());
-            $this->assertSame('[redacted]', app(\App\Services\Connections\SecretRedactor::class)->redact(['api_key' => 'secret'])['api_key']);
+            $this->assertSame('[redacted]', app(SecretRedactor::class)->redact(['api_key' => 'secret'])['api_key']);
         } finally {
             tenancy()->end();
         }
@@ -230,7 +285,7 @@ class ConnectionModuleTest extends TestCase
             $this->assertDatabaseHas('credential_rotations', ['status' => 'completed', 'connection_credential_id' => $newCredential->id]);
 
             $log = ConnectionLog::query()->where('event', 'credential.rotated')->latest()->firstOrFail();
-            $this->assertSame('[redacted]', app(\App\Services\Connections\SecretRedactor::class)->redact(['api_key' => 'sk_live_replacement_secret_9876'])['api_key']);
+            $this->assertSame('[redacted]', app(SecretRedactor::class)->redact(['api_key' => 'sk_live_replacement_secret_9876'])['api_key']);
             $this->assertStringNotContainsString('replacement_secret', json_encode($log->context));
         } finally {
             tenancy()->end();

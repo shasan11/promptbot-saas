@@ -62,6 +62,12 @@ class ContactController extends Controller
         return Inertia::render('Tenant/Admin/Customers/Contacts/Index', [
             'contacts' => $contacts,
             'filters' => $filters,
+            'summary' => [
+                'total' => Contact::query()->count(),
+                'active' => Contact::query()->where('status', 'active')->count(),
+                'vip' => Contact::query()->where('status', 'vip')->count(),
+                'unassigned' => Contact::query()->whereNull('owner_id')->count(),
+            ],
             'companies' => Company::query()->orderBy('name')->get(['id', 'name']),
             'owners' => User::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']),
             'tags' => Tag::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']),

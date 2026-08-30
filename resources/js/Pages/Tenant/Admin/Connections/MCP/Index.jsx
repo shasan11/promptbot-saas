@@ -2,6 +2,7 @@ import EmptyState from '@/Components/UI/EmptyState';
 import Pagination from '@/Components/UI/Pagination';
 import { HealthBadge, StatusBadge } from '@/Components/Tenant/Connections/ConnectionBadges';
 import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';
+import useConnectionPermissions from '@/Hooks/useConnectionPermissions';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { CheckCircle2, Save, ServerCog, ShieldAlert, Wrench } from 'lucide-react';
 import { useState } from 'react';
@@ -13,7 +14,7 @@ const riskClass = {
     critical: 'bg-rose-50 text-rose-700 ring-rose-200',
 };
 
-function ToolPolicyForm({ connection, tool }) {
+function ToolPolicyForm({ connection, tool, canManage }) {
     const { data, setData, put, processing, errors } = useForm({
         enabled_for_ai: Boolean(tool.enabled_for_ai),
         enabled_for_workflows: Boolean(tool.enabled_for_workflows),
@@ -46,26 +47,26 @@ function ToolPolicyForm({ connection, tool }) {
                     <p className="mt-1 text-sm text-slate-500">{tool.key}</p>
                     {tool.description ? <p className="mt-2 text-sm text-slate-600">{tool.description}</p> : null}
                 </div>
-                <button type="submit" disabled={processing} className="inline-flex h-9 items-center gap-2 rounded-md bg-slate-900 px-3 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-60">
+                {canManage && <button type="submit" disabled={processing} className="inline-flex h-9 items-center gap-2 rounded-md bg-brand-600 px-3 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60">
                     <Save className="h-4 w-4" /> Save
-                </button>
+                </button>}
             </div>
 
             <div className="mt-4 grid gap-3 text-sm sm:grid-cols-4">
                 <label className="flex items-center gap-2 rounded-md border border-slate-200 px-3 py-2">
-                    <input type="checkbox" checked={data.enabled_for_ai} onChange={(event) => setData('enabled_for_ai', event.target.checked)} />
+                    <input type="checkbox" disabled={!canManage} checked={data.enabled_for_ai} onChange={(event) => setData('enabled_for_ai', event.target.checked)} />
                     <span>AI</span>
                 </label>
                 <label className="flex items-center gap-2 rounded-md border border-slate-200 px-3 py-2">
-                    <input type="checkbox" checked={data.enabled_for_workflows} onChange={(event) => setData('enabled_for_workflows', event.target.checked)} />
+                    <input type="checkbox" disabled={!canManage} checked={data.enabled_for_workflows} onChange={(event) => setData('enabled_for_workflows', event.target.checked)} />
                     <span>Workflows</span>
                 </label>
                 <label className="flex items-center gap-2 rounded-md border border-slate-200 px-3 py-2">
-                    <input type="checkbox" checked={data.requires_approval} onChange={(event) => setData('requires_approval', event.target.checked)} />
+                    <input type="checkbox" disabled={!canManage} checked={data.requires_approval} onChange={(event) => setData('requires_approval', event.target.checked)} />
                     <span>Approval</span>
                 </label>
                 <label className="flex items-center gap-2 rounded-md border border-slate-200 px-3 py-2">
-                    <input type="checkbox" checked={data.status === 'active'} onChange={(event) => setData('status', event.target.checked ? 'active' : 'disabled')} />
+                    <input type="checkbox" disabled={!canManage} checked={data.status === 'active'} onChange={(event) => setData('status', event.target.checked ? 'active' : 'disabled')} />
                     <span>Active</span>
                 </label>
             </div>
@@ -131,6 +132,8 @@ function DiscoverToolForm({ connection, riskLevels }) {
 }
 
 export default function Index({ connections, riskLevels = ['low', 'medium', 'high', 'critical'] }) {
+    const { can } = useConnectionPermissions();
+    const canManage = can('connections.mcp.manage');
     return (
         <ConnectionsShell title="MCP servers" description="Register MCP servers, discover tools and resources, and expose approved capabilities to AI agents.">
             <Head title="MCP servers" />
@@ -169,12 +172,12 @@ export default function Index({ connections, riskLevels = ['low', 'medium', 'hig
                                 <div className="mt-5 grid gap-4 xl:grid-cols-[1fr_22rem]">
                                     <div className="space-y-3">
                                         {connection.mcp_tools?.length ? (
-                                            connection.mcp_tools.map((tool) => <ToolPolicyForm key={tool.id} connection={connection} tool={tool} />)
+                                            connection.mcp_tools.map((tool) => <ToolPolicyForm key={tool.id} connection={connection} tool={tool} canManage={canManage} />)
                                         ) : (
                                             <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">No tools discovered.</div>
                                         )}
                                     </div>
-                                    <DiscoverToolForm connection={connection} riskLevels={riskLevels} />
+                                    {canManage && <DiscoverToolForm connection={connection} riskLevels={riskLevels} />}
                                 </div>
                             </section>
                         ))}

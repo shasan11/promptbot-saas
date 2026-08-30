@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Tenant\Admin;
 
+use App\Enums\Connections\ConnectionStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Channel\Channel;
+use App\Models\Connections\Connection;
 use App\Models\Customer\Contact;
 use App\Models\Inbox\Conversation;
 use App\Models\Setting;
@@ -50,6 +52,17 @@ class DashboardController extends Controller
                 'overdueTasks' => Task::query()->whereNotIn('status', ['completed', 'cancelled'])->where('due_at', '<', now())->count(),
                 'contacts' => Contact::query()->count(),
                 'activeChannels' => Channel::query()->where('status', 'active')->count(),
+                // Overview.jsx was removed from the Platform section; this is what
+                // replaced it as the at-a-glance connections signal, gated the same
+                // way that page was — behind 'connections.view'.
+                'activeConnections' => Connection::query()->where('status', ConnectionStatus::Active)->count(),
+                'connectionsNeedingAttention' => Connection::query()->whereIn('status', [
+                    ConnectionStatus::NeedsAttention,
+                    ConnectionStatus::AuthenticationRequired,
+                    ConnectionStatus::Degraded,
+                    ConnectionStatus::RateLimited,
+                    ConnectionStatus::Error,
+                ])->count(),
             ],
             'activity' => collect(range(0, 6))->map(function (int $offset) use ($startDate, $conversationVolume, $ticketVolume): array {
                 $date = $startDate->copy()->addDays($offset);

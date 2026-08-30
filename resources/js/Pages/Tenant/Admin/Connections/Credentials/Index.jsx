@@ -3,8 +3,9 @@ import Badge from '@/Components/UI/Badge';
 import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';
 import { Head, Link, useForm } from '@inertiajs/react';
 import useConfirm from '@/Lib/useConfirm';
+import useConnectionPermissions from '@/Hooks/useConnectionPermissions';
 
-function CredentialRow({ credential }) {
+function CredentialRow({ credential, canManage }) {
     const rotateForm = useForm({
         credential: { api_key: '' },
         reason: '',
@@ -49,7 +50,7 @@ function CredentialRow({ credential }) {
                 <td className="px-4 py-3 text-slate-500">{credential.last_used_at ? new Date(credential.last_used_at).toLocaleString() : 'Never used'}</td>
                 <td className="px-4 py-3 text-slate-500">{credential.rotated_at ? new Date(credential.rotated_at).toLocaleString() : 'Not rotated'}</td>
             </tr>
-            <tr className="bg-slate-50/70">
+            {canManage && <tr className="bg-slate-50/70">
                 <td colSpan="6" className="px-4 py-3">
                     <div className="grid gap-3 lg:grid-cols-[1fr_1fr_auto_auto]">
                         <input
@@ -85,12 +86,13 @@ function CredentialRow({ credential }) {
                         dialog itself portals out to the document body. */}
                     {confirmDialog}
                 </td>
-            </tr>
+            </tr>}
         </>
     );
 }
 
 export default function Index({ credentials }) {
+    const { can } = useConnectionPermissions();
     return (
         <ConnectionsShell title="Credentials" description="Masked credential inventory with status, last use, and rotation metadata. Raw secrets are never returned to the UI.">
             <Head title="Credentials" />
@@ -108,7 +110,7 @@ export default function Index({ credentials }) {
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                         {credentials.data.map((credential) => (
-                            <CredentialRow key={credential.id} credential={credential} />
+                            <CredentialRow key={credential.id} credential={credential} canManage={can('connections.credentials.manage')} />
                         ))}
                     </tbody>
                 </table></div>

@@ -86,7 +86,7 @@ const statusTone = {
     snoozed: 'neutral',
 };
 
-const humanize = (value) => String(value || '').replaceAll('_', ' ');
+const humanize = (value) => String(value || '').replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 
 
 const formatDate = (date) => {
@@ -680,7 +680,7 @@ export default function Index({
                                                                             }
                                                                         >
                                                                             {
-                                                                                conversation.priority
+                                                                                humanize(conversation.priority)
                                                                             }
                                                                         </Badge>
                                                                     )}

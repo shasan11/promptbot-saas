@@ -7,6 +7,7 @@ import Select from '@/Components/UI/Select';
 import Textarea from '@/Components/UI/Textarea';
 import { HealthBadge, StatusBadge } from '@/Components/Tenant/Connections/ConnectionBadges';
 import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';
+import useConnectionPermissions from '@/Hooks/useConnectionPermissions';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { Braces, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -85,7 +86,7 @@ function OperationForm({ connection, methods, riskLevels }) {
     );
 }
 
-function OperationList({ operations }) {
+function OperationList({ operations, canManage }) {
     return (
         <ul className="divide-y divide-slate-100 rounded-md border border-slate-200 text-sm">
             {operations.length ? operations.map((operation) => (
@@ -99,7 +100,7 @@ function OperationList({ operations }) {
                         <p className="mt-1 font-mono text-xs text-slate-500">{operation.path}</p>
                         <p className="mt-1 text-xs text-slate-500">{operation.risk_level} risk{operation.enabled_for_ai ? ' | AI' : ''}{operation.enabled_for_workflows ? ' | workflows' : ''}</p>
                     </div>
-                    {operation.status === 'active' && (
+                    {canManage && operation.status === 'active' && (
                         <Button size="sm" variant="ghost" icon={Trash2} onClick={() => router.delete(route('tenant.admin.connections.api-operations.destroy', operation.id), { preserveScroll: true })}>Disable</Button>
                     )}
                 </li>
@@ -109,6 +110,8 @@ function OperationList({ operations }) {
 }
 
 export default function Index({ connections, methods, riskLevels }) {
+    const { can } = useConnectionPermissions();
+    const canManage = can('connections.api.manage');
     return (
         <ConnectionsShell title="API connections" description="Custom REST APIs with safe base URLs, scoped operations, and controlled AI/workflow exposure.">
             <Head title="API connections" />
@@ -124,9 +127,9 @@ export default function Index({ connections, methods, riskLevels }) {
                                     </div>
                                     <div className="flex flex-wrap gap-2"><StatusBadge value={connection.status} /><HealthBadge value={connection.health_status} /></div>
                                 </div>
-                                <div className="mt-5 grid gap-4 xl:grid-cols-[1fr_360px]">
-                                    <OperationList operations={connection.api_operations || []} />
-                                    <OperationForm connection={connection} methods={methods} riskLevels={riskLevels} />
+                                <div className={`mt-5 grid gap-4 ${canManage ? 'xl:grid-cols-[1fr_360px]' : ''}`}>
+                                    <OperationList operations={connection.api_operations || []} canManage={canManage} />
+                                    {canManage && <OperationForm connection={connection} methods={methods} riskLevels={riskLevels} />}
                                 </div>
                             </article>
                         ))}

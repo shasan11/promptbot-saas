@@ -26,8 +26,10 @@ export default function SearchInput({ value, onChange, onClear, placeholder = 'S
                 aria-label={placeholder}
                 aria-describedby={hasValue ? 'search-hint' : undefined}
                 // Right padding leaves room for the hint and the clear button
-                // so long queries never run underneath them.
-                className={`block h-10 w-full rounded-md border border-slate-300 pl-9 text-sm shadow-soft placeholder:text-slate-400 focus:border-navy-800 focus:outline-none focus:ring-2 focus:ring-navy-800 ${hasValue ? 'pr-[5.5rem]' : 'pr-9'}`}
+                // so long queries never run underneath them. The native
+                // [type=search] cancel icon is suppressed — it would otherwise
+                // sit right next to this component's own clear button.
+                className={`block h-10 w-full rounded-md border border-slate-300 pl-9 text-sm shadow-soft placeholder:text-slate-400 focus:border-navy-800 focus:outline-none focus:ring-2 focus:ring-navy-800 [&::-webkit-search-cancel-button]:appearance-none ${hasValue ? 'pr-[5.5rem]' : 'pr-9'}`}
             />
 
             {hasValue && (

@@ -3,10 +3,12 @@ import EmptyState from '@/Components/UI/EmptyState';
 import Pagination from '@/Components/UI/Pagination';
 import { StatusBadge, humanize } from '@/Components/Tenant/Connections/ConnectionBadges';
 import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';
+import useConnectionPermissions from '@/Hooks/useConnectionPermissions';
 import { Head, Link, router } from '@inertiajs/react';
 import { ClipboardList, RotateCcw } from 'lucide-react';
 
 export default function Index({ dataSources }) {
+    const { can } = useConnectionPermissions();
     return (
         <ConnectionsShell title="Data sources" description="External resources selected for knowledge, agents, workflows, search, analytics, or synchronization.">
             <Head title="Data sources" />
@@ -35,7 +37,7 @@ export default function Index({ dataSources }) {
                                             <td className="px-4 py-3 text-slate-600">{humanize(source.sync_mode)} · {source.sync_schedule || 'manual'}</td>
                                             <td className="px-4 py-3 text-slate-500">{source.last_synced_at ? new Date(source.last_synced_at).toLocaleString() : 'Never'}</td>
                                             <td className="px-4 py-3 text-slate-600">{source.records_synced}</td>
-                                            <td className="px-4 py-3 text-right"><Button size="sm" variant="secondary" icon={RotateCcw} onClick={() => router.post(route('tenant.admin.connections.data-sources.sync', source.id), {}, { preserveScroll: true })}>Sync</Button></td>
+                                            <td className="px-4 py-3 text-right">{can('connections.data_sources.sync') && <Button size="sm" variant="secondary" icon={RotateCcw} onClick={() => router.post(route('tenant.admin.connections.data-sources.sync', source.id), {}, { preserveScroll: true })}>Sync</Button>}</td>
                                         </tr>
                                     ))}
                                 </tbody>

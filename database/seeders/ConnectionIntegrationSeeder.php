@@ -64,7 +64,7 @@ class ConnectionIntegrationSeeder extends Seeder
         $samples = [
             [
                 'integration' => 'google-drive',
-                'name' => 'Google Drive — Acme Workspace',
+                'name' => 'Google Drive · Acme Workspace',
                 'type' => ConnectionType::FileStorage,
                 'auth' => AuthenticationType::OAuth2,
                 'account' => 'docs@acme.test',
@@ -75,7 +75,7 @@ class ConnectionIntegrationSeeder extends Seeder
             ],
             [
                 'integration' => 'hubspot',
-                'name' => 'HubSpot — Sales CRM',
+                'name' => 'HubSpot · Sales CRM',
                 'type' => ConnectionType::Application,
                 'auth' => AuthenticationType::OAuth2,
                 'account' => 'Acme Sales',
@@ -87,7 +87,7 @@ class ConnectionIntegrationSeeder extends Seeder
             ],
             [
                 'integration' => 'postgresql',
-                'name' => 'PostgreSQL — Reporting Replica',
+                'name' => 'PostgreSQL · Reporting Replica',
                 'type' => ConnectionType::Database,
                 'auth' => AuthenticationType::DatabaseCredentials,
                 'account' => 'reporting-replica.acme.test',
@@ -99,7 +99,7 @@ class ConnectionIntegrationSeeder extends Seeder
             ],
             [
                 'integration' => 'slack',
-                'name' => 'Slack — Customer Support',
+                'name' => 'Slack · Customer Support',
                 'type' => ConnectionType::Application,
                 'auth' => AuthenticationType::OAuth2,
                 'account' => 'Acme Support',
@@ -110,7 +110,7 @@ class ConnectionIntegrationSeeder extends Seeder
             ],
             [
                 'integration' => 'github',
-                'name' => 'GitHub — Engineering',
+                'name' => 'GitHub · Engineering',
                 'type' => ConnectionType::Application,
                 'auth' => AuthenticationType::OAuth2,
                 'account' => 'acme-engineering',
@@ -122,7 +122,7 @@ class ConnectionIntegrationSeeder extends Seeder
             ],
             [
                 'integration' => 'custom-rest',
-                'name' => 'Custom REST — Shipping API',
+                'name' => 'Custom REST · Shipping API',
                 'type' => ConnectionType::Api,
                 'auth' => AuthenticationType::ApiKey,
                 'account' => 'shipping-api.acme.test',

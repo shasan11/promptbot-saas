@@ -20,7 +20,7 @@ class WorkspaceEntryController extends Controller
 
     public function platform(Request $request): RedirectResponse
     {
-        return $this->firstAllowed($request, ['connections.view' => 'tenant.admin.connections.overview', 'governance.view' => 'tenant.admin.governance.index']);
+        return $this->firstAllowed($request, ['connections.view' => 'tenant.admin.connections.index', 'governance.view' => 'tenant.admin.governance.index']);
     }
 
     private function firstAllowed(Request $request, array $destinations): RedirectResponse

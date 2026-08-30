@@ -237,6 +237,47 @@ function appendInline(doc, parent, text) {
  * Takes the target element rather than returning a string precisely so that
  * no caller can be tempted to assign the result to `innerHTML`.
  */
+/** Renders one line of inline tokens back to plain text — markers dropped, content kept. */
+function inlineToPlainText(text) {
+    return inlineTokens(text).map(function (token) {
+        // Every token type — text, link, strong, em, code — carries its
+        // visible content in `.value`; only the wrapping syntax (`**`, `[]()`,
+        // backticks) is discarded, which is exactly what "plain text" means
+        // here. A link's URL is dropped too: a textarea can't make it
+        // clickable, so keeping it would just be clutter next to the label.
+        return token.value;
+    }).join('');
+}
+
+/**
+ * Reduces Markdown source to clean plain text, for the one context that
+ * can't render Markdown at all: a plain `<textarea>`. A model's draft reply
+ * still uses `**emphasis**` and bullet lists when it lands in the compose
+ * box, and nothing there can turn `**` into bold — it would just be sent to
+ * the customer as literal asterisks. This reuses the exact block and inline
+ * tokenisers `renderMarkdownInto` uses, so plain-text extraction can never
+ * disagree with what the rendered preview actually showed.
+ */
+export function toPlainText(source) {
+    return toBlocks(source == null ? '' : source).map(function (block) {
+        if (block.type === 'code') return block.text;
+
+        if (block.type === 'list') {
+            return block.items.map(function (item, index) {
+                const prefix = block.ordered ? (index + 1) + '. ' : '- ';
+                return prefix + inlineToPlainText(item);
+            }).join('\n');
+        }
+
+        const heading = /^\s*#{1,6}\s+(.*)$/.exec(block.text);
+        if (heading && block.text.indexOf('\n') === -1) {
+            return inlineToPlainText(heading[1]);
+        }
+
+        return block.text.split('\n').map(inlineToPlainText).join('\n');
+    }).join('\n\n');
+}
+
 export function renderMarkdownInto(element, source) {
     if (!element) return element;
 

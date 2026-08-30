@@ -8,6 +8,7 @@ import { Menu as HeadlessMenu, Transition } from '@headlessui/react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     BarChart3,
+    AppWindow,
     Bell,
     Bot,
     Cable,
@@ -166,13 +167,14 @@ const primaryNavigation = [
     },
     {
         label: 'Platform',
-        destinations: [
-            { permission: 'connections.view', routeName: 'tenant.admin.connections.overview' },
-            { permission: 'governance.view', routeName: 'tenant.admin.governance.index' },
-        ],
         active: ['tenant.admin.connections.*', 'tenant.admin.governance.*'],
         icon: Cable,
         permissions: ['connections.view', 'governance.view'],
+        children: [
+            { label: 'Connections', routeName: 'tenant.admin.connections.index', active: ['tenant.admin.connections.index', 'tenant.admin.connections.show', 'tenant.admin.connections.create', 'tenant.admin.connections.edit'], icon: Cable, permission: 'connections.view' },
+            { label: 'App catalog', routeName: 'tenant.admin.connections.apps.index', active: 'tenant.admin.connections.apps.*', icon: AppWindow, permission: 'connections.catalog.view' },
+            { label: 'Developer', routeName: 'tenant.admin.governance.index', active: 'tenant.admin.governance.*', icon: Code2, permission: 'governance.view' },
+        ],
     },
 ];
 
@@ -327,65 +329,6 @@ function NavItem({ item, onNavigate, badge = 0 }) {
                 </span>
             )}
         </Link>
-    );
-}
-
-
-const workspaceNavigation = [
-    {
-        patterns: ['tenant.admin.connections.*', 'tenant.admin.governance.*'],
-        label: 'Platform workspace',
-        items: [
-            { label: 'Connections', routeName: 'tenant.admin.connections.overview', active: 'tenant.admin.connections.*', permission: 'connections.view', icon: Cable },
-            { label: 'Developer', routeName: 'tenant.admin.governance.index', active: 'tenant.admin.governance.*', permission: 'governance.view', icon: Code2 },
-        ],
-    },
-];
-
-function WorkspaceNavigation({ permissions = [] }) {
-    const workspace = workspaceNavigation.find((group) =>
-        group.patterns.some((pattern) => route().current(pattern)),
-    );
-
-    if (!workspace) return null;
-
-    const items = workspace.items.filter((item) =>
-        permissions.includes(item.permission),
-    );
-
-    return (
-        <div className="mb-6 min-w-0 rounded-xl border border-slate-200/80 bg-white px-2 shadow-sm">
-            <nav
-                className="flex gap-1 overflow-x-auto p-1"
-                aria-label={workspace.label}
-            >
-                {items.map((item) => {
-                    const Icon = item.icon;
-                    const active = route().current(item.active);
-
-                    return (
-                        <Link
-                            key={item.routeName}
-                            href={route(item.routeName)}
-                            className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                                active
-                                    ? 'bg-brand-50 text-brand-800'
-                                    : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
-                            }`}
-                        >
-                            <Icon
-                                className={`h-4 w-4 ${
-                                    active ? 'text-brand-600' : 'text-slate-400'
-                                }`}
-                                strokeWidth={1.8}
-                                aria-hidden="true"
-                            />
-                            {item.label}
-                        </Link>
-                    );
-                })}
-            </nav>
-        </div>
     );
 }
 
@@ -1112,8 +1055,6 @@ export default function AuthenticatedLayout({
                                     {header}
                                 </div>
                             )}
-
-                            <WorkspaceNavigation permissions={auth.permissions || []} />
 
                             <div className="min-w-0">
                                 {children}

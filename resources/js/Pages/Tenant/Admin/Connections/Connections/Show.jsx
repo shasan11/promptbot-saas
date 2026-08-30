@@ -2,10 +2,12 @@ import Button from '@/Components/UI/Button';
 import { SectionCard } from '@/Components/UI/Card';
 import { CapabilityList, HealthBadge, StatusBadge } from '@/Components/Tenant/Connections/ConnectionBadges';
 import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';
+import useConnectionPermissions from '@/Hooks/useConnectionPermissions';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { Activity, KeyRound, Play, PlugZap, RotateCcw, SearchCheck, Trash2 } from 'lucide-react';
 
 export default function Show({ connection, deleteImpact }) {
+    const { can } = useConnectionPermissions();
     const deleteForm = useForm({
         confirmation: '',
         reason: '',
@@ -36,9 +38,10 @@ export default function Show({ connection, deleteImpact }) {
             description={`${connection.integration?.name || 'Custom'} · ${connection.provider_account_name || 'No provider account recorded'}`}
             actions={(
                 <>
-                    <Button variant="secondary" icon={SearchCheck} onClick={() => router.post(route('tenant.admin.connections.test', connection.id), {}, { preserveScroll: true })}>Test</Button>
-                    <Button variant="secondary" icon={PlugZap} onClick={() => router.post(route('tenant.admin.connections.discover', connection.id), {}, { preserveScroll: true })}>Discover</Button>
-                    <Button variant="brand" icon={RotateCcw} onClick={() => router.post(route('tenant.admin.connections.sync', connection.id), {}, { preserveScroll: true })}>Sync now</Button>
+                    {can('connections.update') && <Button href={route('tenant.admin.connections.edit', connection.id)} variant="secondary">Edit</Button>}
+                    {can('connections.test') && <Button variant="secondary" icon={SearchCheck} onClick={() => router.post(route('tenant.admin.connections.test', connection.id), {}, { preserveScroll: true })}>Test</Button>}
+                    {can('connections.resources.discover') && <Button variant="secondary" icon={PlugZap} onClick={() => router.post(route('tenant.admin.connections.discover', connection.id), {}, { preserveScroll: true })}>Discover</Button>}
+                    {can('connections.sync.run') && <Button variant="brand" icon={RotateCcw} onClick={() => router.post(route('tenant.admin.connections.sync', connection.id), {}, { preserveScroll: true })}>Sync now</Button>}
                 </>
             )}
         >
@@ -87,7 +90,7 @@ export default function Show({ connection, deleteImpact }) {
                 </SectionCard>
             </div>
 
-            <div className="mt-6">
+            {can('connections.delete') && <div className="mt-6">
                 <SectionCard title="Delete impact">
                     <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
                         <div>
@@ -123,7 +126,7 @@ export default function Show({ connection, deleteImpact }) {
                         </form>
                     </div>
                 </SectionCard>
-            </div>
+            </div>}
 
             <div className="mt-6 grid gap-6 xl:grid-cols-2">
                 <SectionCard title="Health checks">
@@ -145,7 +148,7 @@ export default function Show({ connection, deleteImpact }) {
                             <li key={limit.id} className="py-3">
                                 <div className="flex items-center justify-between gap-3">
                                     <span className="font-medium text-slate-800">{limit.provider} · {limit.bucket}</span>
-                                    <span className="text-slate-600">{limit.remaining ?? '—'} / {limit.limit ?? '—'}</span>
+                                    <span className="text-slate-600">{limit.remaining ?? '?'} / {limit.limit ?? '?'}</span>
                                 </div>
                                 <p className="mt-1 text-xs text-slate-500">Reset {limit.resets_at ? new Date(limit.resets_at).toLocaleString() : 'unknown'}{limit.backoff_until ? ` · Backoff until ${new Date(limit.backoff_until).toLocaleString()}` : ''}</p>
                             </li>
@@ -163,14 +166,14 @@ export default function Show({ connection, deleteImpact }) {
                                     <p className="font-medium text-slate-800">{action.name}</p>
                                     <p className="text-xs text-slate-500">{action.key} · {action.risk_level} risk{action.requires_approval ? ' · approval required' : ''}</p>
                                 </div>
-                                <Button
+                                {can('connections.actions.execute') && <Button
                                     size="sm"
                                     variant={action.requires_approval ? 'secondary' : 'brand'}
                                     icon={Play}
                                     onClick={() => router.post(route('tenant.admin.connections.actions.execute', [connection.id, action.id]), { input: {}, idempotency_key: `${action.key}-${Date.now()}` }, { preserveScroll: true })}
                                 >
                                     {action.requires_approval ? 'Request' : 'Run'}
-                                </Button>
+                                </Button>}
                             </li>
                         ))}
                     </ul>

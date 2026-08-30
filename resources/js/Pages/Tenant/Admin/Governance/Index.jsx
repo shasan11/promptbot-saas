@@ -1,9 +1,429 @@
-import Badge from '@/Components/UI/Badge';import Button from '@/Components/UI/Button';import FormField from '@/Components/UI/FormField';import Input from '@/Components/UI/Input';import Select from '@/Components/UI/Select';import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';import {Head,router,useForm,usePage} from '@inertiajs/react';import {useState} from 'react';
-export default function Index({apiKeys,apiLogs,webhooks,deliveries,retention,privacy,usage,audit}){const [tab,setTab]=useState('api keys'),flash=usePage().props.flash,key=useForm({name:'Production integration',scopes:['contacts.read']}),hook=useForm({name:'Support events',url:'',events:['ticket.created']}),policy=useForm({resource_type:'api_logs',retain_days:365,action:'delete',active:true}),privacyForm=useForm({contact_id:'',type:'export',notes:''}),tabs=['api keys','webhooks','usage','retention','privacy','audit'];return <AuthenticatedLayout title="Developer & security" heading="Developer & security" description="Scoped API access, signed webhooks, usage, retention, privacy, and immutable audit history."><Head title="Developer & security"/>{(flash?.api_key||flash?.webhook_secret)&&<div className="mb-5 rounded-lg border border-amber-300 bg-amber-50 p-4"><p className="font-semibold text-amber-900">Copy this secret now. It cannot be shown again.</p><code className="mt-2 block break-all rounded bg-white p-3 text-sm">{flash.api_key||flash.webhook_secret}</code></div>}<nav className="mb-5 flex gap-1 overflow-x-auto border-b">{tabs.map(x=><button key={x} onClick={()=>setTab(x)} className={`whitespace-nowrap border-b-2 px-3 py-2 text-sm capitalize ${tab===x?'border-brand-600 font-semibold text-brand-700':'border-transparent text-slate-500'}`}>{x}</button>)}</nav>
-{tab==='api keys'&&<Split form={<form className="space-y-3 rounded-lg border bg-white p-5" onSubmit={e=>{e.preventDefault();key.post(route('tenant.admin.governance.api-keys.store'))}}><h2 className="font-semibold">Create API key</h2><FormField label="Name"><Input value={key.data.name} onChange={e=>key.setData('name',e.target.value)}/></FormField>{['contacts.read','conversations.read','tickets.read','reports.read'].map(scope=><label className="flex gap-2 text-sm" key={scope}><input type="checkbox" checked={key.data.scopes.includes(scope)} onChange={e=>key.setData('scopes',e.target.checked?[...key.data.scopes,scope]:key.data.scopes.filter(x=>x!==scope))}/>{scope}</label>)}<Button type="submit" variant="brand">Generate once</Button><p className="text-xs text-slate-500">Use Bearer authentication at /tenant-api/v1. Keys are stored as SHA-256 hashes.</p></form>} content={<Cards rows={apiKeys} render={x=><article key={x.public_uuid} className="rounded-lg border bg-white p-4"><div className="flex justify-between"><h3 className="font-semibold">{x.name}</h3><Badge tone={x.revoked_at?'danger':'brand'}>{x.revoked_at?'Revoked':'Active'}</Badge></div><code className="mt-2 block text-xs">{x.token_prefix}…</code><p className="mt-2 text-xs text-slate-500">Scopes: {x.scopes} · last used {x.last_used_at||'never'}</p>{!x.revoked_at&&<Button size="sm" variant="danger" className="mt-3" onClick={()=>router.put(route('tenant.admin.governance.api-keys.revoke',x.public_uuid))}>Revoke</Button>}</article>}/>} />}
-{tab==='webhooks'&&<Split form={<form className="space-y-3 rounded-lg border bg-white p-5" onSubmit={e=>{e.preventDefault();hook.post(route('tenant.admin.governance.webhooks.store'))}}><h2 className="font-semibold">Create outbound webhook</h2><FormField label="Name"><Input value={hook.data.name} onChange={e=>hook.setData('name',e.target.value)}/></FormField><FormField label="HTTPS endpoint"><Input value={hook.data.url} onChange={e=>hook.setData('url',e.target.value)}/></FormField>{['conversation.created','message.received','message.sent','ticket.created','ticket.updated','csat.received'].map(event=><label className="flex gap-2 text-sm" key={event}><input type="checkbox" checked={hook.data.events.includes(event)} onChange={e=>hook.setData('events',e.target.checked?[...hook.data.events,event]:hook.data.events.filter(x=>x!==event))}/>{event}</label>)}<Button type="submit" variant="brand">Create webhook</Button></form>} content={<Cards rows={webhooks} render={x=><article key={x.public_uuid} className="rounded-lg border bg-white p-4"><div className="flex justify-between"><h3 className="font-semibold">{x.name}</h3><Badge tone={x.active?'brand':'neutral'}>{x.active?'Active':'Disabled'}</Badge></div><p className="mt-2 break-all text-sm text-slate-500">{x.url}</p><p className="mt-2 text-xs">Events: {x.events}</p></article>}/>} />}
-{tab==='usage'&&<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{Object.entries(usage).map(([k,v])=><article key={k} className="rounded-lg border bg-white p-4"><p className="text-xs uppercase text-slate-400">{k.replaceAll('_',' ')}</p><p className="mt-1 text-2xl font-bold">{k==='storage_bytes'?`${(v/1048576).toFixed(1)} MB`:v}</p></article>)}</div>}
-{tab==='retention'&&<Split form={<form className="space-y-3 rounded-lg border bg-white p-5" onSubmit={e=>{e.preventDefault();policy.post(route('tenant.admin.governance.retention.store'))}}><h2 className="font-semibold">Retention policy</h2><FormField label="Resource"><Select value={policy.data.resource_type} onChange={e=>policy.setData('resource_type',e.target.value)}>{['messages','attachments','api_logs','webhook_logs','audit_logs'].map(x=><option key={x}>{x}</option>)}</Select></FormField><FormField label="Retain days"><Input type="number" value={policy.data.retain_days} onChange={e=>policy.setData('retain_days',Number(e.target.value))}/></FormField><FormField label="Action"><Select value={policy.data.action} onChange={e=>policy.setData('action',e.target.value)}><option>delete</option><option>anonymize</option></Select></FormField><label className="flex gap-2 text-sm"><input type="checkbox" checked={policy.data.active} onChange={e=>policy.setData('active',e.target.checked)}/>Enable policy</label><Button type="submit" variant="brand">Save policy</Button></form>} content={<Table rows={retention} columns={['resource_type','retain_days','action','active']}/>} />}
-{tab==='privacy'&&<Split form={<form className="space-y-3 rounded-lg border bg-white p-5" onSubmit={e=>{e.preventDefault();privacyForm.post(route('tenant.admin.governance.privacy.store'))}}><h2 className="font-semibold">Privacy request</h2><FormField label="Contact database ID"><Input type="number" value={privacyForm.data.contact_id} onChange={e=>privacyForm.setData('contact_id',e.target.value)}/></FormField><FormField label="Request"><Select value={privacyForm.data.type} onChange={e=>privacyForm.setData('type',e.target.value)}><option>export</option><option>anonymize</option><option>delete</option></Select></FormField><Button type="submit" variant="brand">Queue for review</Button><p className="text-xs text-slate-500">Destructive requests are deliberately reviewed, never executed at creation.</p></form>} content={<Table rows={privacy} columns={['display_name','type','status','requested_at']}/>} />}
-{tab==='audit'&&<Table rows={audit} columns={['actor_name','event','subject_label','description','created_at']}/>}</AuthenticatedLayout>}
-function Split({form,content}){return <div className="grid gap-5 lg:grid-cols-[380px,1fr]">{form}{content}</div>}function Cards({rows,render}){return <div className="space-y-3">{rows.map(render)}</div>}function Table({rows,columns}){return <div className="overflow-x-auto rounded-lg border bg-white"><table className="min-w-full divide-y text-sm"><thead><tr>{columns.map(x=><th className="px-4 py-3 text-left capitalize" key={x}>{x.replaceAll('_',' ')}</th>)}</tr></thead><tbody className="divide-y">{rows.map((r,i)=><tr key={r.public_uuid||r.id||i}>{columns.map(c=><td className="px-4 py-3" key={c}>{String(r[c]??'')}</td>)}</tr>)}</tbody></table></div>}
+import Badge from '@/Components/UI/Badge';
+import Button from '@/Components/UI/Button';
+import CheckboxField from '@/Components/UI/CheckboxField';
+import CopyButton from '@/Components/UI/CopyButton';
+import EmptyState from '@/Components/UI/EmptyState';
+import FormField from '@/Components/UI/FormField';
+import Input from '@/Components/UI/Input';
+import Select from '@/Components/UI/Select';
+import Switch from '@/Components/UI/Switch';
+import Tabs from '@/Components/UI/Tabs';
+import { SectionCard } from '@/Components/UI/Card';
+import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';
+import useConnectionPermissions from '@/Hooks/useConnectionPermissions';
+import useConfirm from '@/Lib/useConfirm';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
+import {
+    Gauge, Globe2, KeyRound, MessagesSquare, ScrollText, ShieldCheck, Users, Webhook,
+} from 'lucide-react';
+import { useState } from 'react';
+
+const API_SCOPES = ['contacts.read', 'conversations.read', 'tickets.read', 'reports.read'];
+const WEBHOOK_EVENTS = ['conversation.created', 'message.received', 'message.sent', 'ticket.created', 'ticket.updated', 'csat.received'];
+const RETENTION_RESOURCES = ['messages', 'attachments', 'api_logs', 'webhook_logs', 'audit_logs'];
+
+const TABS = [
+    { value: 'api-keys', label: 'API keys' },
+    { value: 'webhooks', label: 'Webhooks' },
+    { value: 'usage', label: 'Usage' },
+    { value: 'retention', label: 'Retention' },
+    { value: 'privacy', label: 'Privacy' },
+    { value: 'audit', label: 'Audit log' },
+];
+
+function formatDate(value) {
+    return value ? new Date(value).toLocaleString() : 'None';
+}
+
+function statusCodeTone(code) {
+    if (code >= 500) return 'danger';
+    if (code >= 400) return 'warning';
+    return 'brand';
+}
+
+function NoPermission({ action }) {
+    return <EmptyState icon={ShieldCheck} title="Restricted" description={`You don't have permission to ${action}.`} />;
+}
+
+function DataTable({ columns, rows, rowKey = (row, index) => row.public_uuid || row.id || index, emptyIcon, emptyTitle, emptyDescription }) {
+    if (!rows.length) {
+        return <EmptyState icon={emptyIcon} title={emptyTitle} description={emptyDescription} />;
+    }
+
+    return (
+        <div className="overflow-hidden rounded-lg border border-slate-200">
+            <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-slate-200 text-sm">
+                    <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+                        <tr>{columns.map((column) => <th key={column.key} className="px-4 py-3">{column.label}</th>)}</tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                        {rows.map((row, index) => (
+                            <tr key={rowKey(row, index)}>
+                                {columns.map((column) => (
+                                    <td key={column.key} className="px-4 py-3 text-slate-700">
+                                        {column.render ? column.render(row) : (row[column.key] ?? 'None')}
+                                    </td>
+                                ))}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    );
+}
+
+function StatTile({ icon: Icon, label, value, helper }) {
+    return (
+        <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-soft">
+            <div className="flex items-start justify-between gap-3">
+                <div>
+                    <p className="text-xs font-semibold text-slate-500">{label}</p>
+                    <p className="mt-1 text-2xl font-bold tracking-tight text-slate-900">{value}</p>
+                    {helper && <p className="mt-1 text-xs text-slate-400">{helper}</p>}
+                </div>
+                <span className="flex h-9 w-9 items-center justify-center rounded-md bg-brand-50 text-brand-700"><Icon className="h-4 w-4" /></span>
+            </div>
+        </div>
+    );
+}
+
+function ApiKeysTab({ apiKeys, apiLogs, canManage }) {
+    const form = useForm({ name: '', scopes: ['contacts.read'] });
+    const [confirm, confirmDialog] = useConfirm();
+
+    const submit = (event) => {
+        event.preventDefault();
+        form.post(route('tenant.admin.governance.api-keys.store'), { preserveScroll: true, onSuccess: () => form.reset() });
+    };
+
+    const revoke = (key) => confirm(
+        { title: 'Revoke this API key?', consequence: 'Any integration using this key loses access immediately.', confirmLabel: 'Revoke key' },
+        () => router.put(route('tenant.admin.governance.api-keys.revoke', key), {}, { preserveScroll: true }),
+    );
+
+    return (
+        <div className="grid gap-5 lg:grid-cols-[380px,1fr]">
+            <SectionCard title="Create API key" description="Bearer authentication at /tenant-api/v1">
+                {canManage ? (
+                    <form className="space-y-4" onSubmit={submit}>
+                        <FormField label="Name" required error={form.errors.name}>
+                            <Input value={form.data.name} onChange={(event) => form.setData('name', event.target.value)} placeholder="e.g. Production integration" />
+                        </FormField>
+                        <fieldset>
+                            <legend className="mb-1 text-sm font-medium text-slate-700">Scopes</legend>
+                            <div className="-mx-3 space-y-0.5">
+                                {API_SCOPES.map((scope) => (
+                                    <CheckboxField
+                                        key={scope}
+                                        label={scope}
+                                        checked={form.data.scopes.includes(scope)}
+                                        onChange={(checked) => form.setData('scopes', checked ? [...form.data.scopes, scope] : form.data.scopes.filter((value) => value !== scope))}
+                                    />
+                                ))}
+                            </div>
+                            {form.errors.scopes && <p className="mt-1.5 text-xs font-medium text-rose-600">{form.errors.scopes}</p>}
+                        </fieldset>
+                        <Button type="submit" variant="brand" loading={form.processing} disabled={!form.data.name || !form.data.scopes.length}>Generate once</Button>
+                        <p className="text-xs text-slate-500">Keys are stored as SHA-256 hashes and shown in full only at creation.</p>
+                    </form>
+                ) : <NoPermission action="create API keys" />}
+            </SectionCard>
+
+            <div className="space-y-5">
+                <SectionCard title="API keys" description={`${apiKeys.length} key${apiKeys.length === 1 ? '' : 's'} issued`}>
+                    {apiKeys.length ? (
+                        <div className="space-y-3">
+                            {apiKeys.map((key) => (
+                                <article key={key.public_uuid} className="rounded-lg border border-slate-200 p-4">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <h3 className="font-semibold text-slate-900">{key.name}</h3>
+                                        <Badge tone={key.revoked_at ? 'danger' : 'brand'}>{key.revoked_at ? 'Revoked' : 'Active'}</Badge>
+                                    </div>
+                                    <code className="mt-2 block text-xs text-slate-500">{key.token_prefix}…</code>
+                                    <div className="mt-2 flex flex-wrap gap-1">
+                                        {(key.scopes || []).map((scope) => <Badge key={scope} tone="neutral">{scope}</Badge>)}
+                                    </div>
+                                    <p className="mt-2 text-xs text-slate-500">Last used {formatDate(key.last_used_at)}</p>
+                                    {canManage && !key.revoked_at && (
+                                        <Button size="sm" variant="danger" className="mt-3" onClick={() => revoke(key.public_uuid)}>Revoke</Button>
+                                    )}
+                                </article>
+                            ))}
+                        </div>
+                    ) : <EmptyState icon={KeyRound} title="No API keys yet" description="Create a scoped key to authenticate external integrations." />}
+                </SectionCard>
+
+                <SectionCard title="Recent API requests" description="Last 100 requests across all keys">
+                    <DataTable
+                        rows={apiLogs}
+                        emptyIcon={ScrollText}
+                        emptyTitle="No API requests yet"
+                        emptyDescription="Requests made with a Bearer token will appear here."
+                        columns={[
+                            { key: 'method', label: 'Method', render: (row) => <span className="font-mono text-xs font-semibold">{row.method}</span> },
+                            { key: 'path', label: 'Path', render: (row) => <span className="font-mono text-xs">{row.path}</span> },
+                            { key: 'status_code', label: 'Status', render: (row) => <Badge tone={statusCodeTone(row.status_code)}>{row.status_code}</Badge> },
+                            { key: 'duration_ms', label: 'Duration', render: (row) => `${row.duration_ms} ms` },
+                            { key: 'created_at', label: 'Time', render: (row) => formatDate(row.created_at) },
+                        ]}
+                    />
+                </SectionCard>
+            </div>
+
+            {confirmDialog}
+        </div>
+    );
+}
+
+function WebhooksTab({ webhooks, deliveries, canManage }) {
+    const form = useForm({ name: '', url: '', events: ['ticket.created'] });
+
+    const submit = (event) => {
+        event.preventDefault();
+        form.post(route('tenant.admin.governance.webhooks.store'), { preserveScroll: true, onSuccess: () => form.reset() });
+    };
+
+    return (
+        <div className="grid gap-5 lg:grid-cols-[380px,1fr]">
+            <SectionCard title="Create outbound webhook" description="Signed HTTPS delivery">
+                {canManage ? (
+                    <form className="space-y-4" onSubmit={submit}>
+                        <FormField label="Name" required error={form.errors.name}>
+                            <Input value={form.data.name} onChange={(event) => form.setData('name', event.target.value)} placeholder="e.g. Support events" />
+                        </FormField>
+                        <FormField label="HTTPS endpoint" required error={form.errors.url}>
+                            <Input type="url" value={form.data.url} onChange={(event) => form.setData('url', event.target.value)} placeholder="https://example.com/webhooks/promptbot" />
+                        </FormField>
+                        <fieldset>
+                            <legend className="mb-1 text-sm font-medium text-slate-700">Events</legend>
+                            <div className="-mx-3 space-y-0.5">
+                                {WEBHOOK_EVENTS.map((eventName) => (
+                                    <CheckboxField
+                                        key={eventName}
+                                        label={eventName}
+                                        checked={form.data.events.includes(eventName)}
+                                        onChange={(checked) => form.setData('events', checked ? [...form.data.events, eventName] : form.data.events.filter((value) => value !== eventName))}
+                                    />
+                                ))}
+                            </div>
+                            {form.errors.events && <p className="mt-1.5 text-xs font-medium text-rose-600">{form.errors.events}</p>}
+                        </fieldset>
+                        <Button type="submit" variant="brand" loading={form.processing} disabled={!form.data.name || !form.data.url || !form.data.events.length}>Create webhook</Button>
+                        <p className="text-xs text-slate-500">The signing secret is shown once, right after creation.</p>
+                    </form>
+                ) : <NoPermission action="create webhooks" />}
+            </SectionCard>
+
+            <div className="space-y-5">
+                <SectionCard title="Outbound webhooks" description={`${webhooks.length} webhook${webhooks.length === 1 ? '' : 's'} configured`}>
+                    {webhooks.length ? (
+                        <div className="space-y-3">
+                            {webhooks.map((hook) => (
+                                <article key={hook.public_uuid} className="rounded-lg border border-slate-200 p-4">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <h3 className="font-semibold text-slate-900">{hook.name}</h3>
+                                        <Badge tone={hook.active ? 'brand' : 'neutral'}>{hook.active ? 'Active' : 'Disabled'}</Badge>
+                                    </div>
+                                    <p className="mt-2 break-all text-sm text-slate-500">{hook.url}</p>
+                                    <div className="mt-2 flex flex-wrap gap-1">
+                                        {(hook.events || []).map((eventName) => <Badge key={eventName} tone="neutral">{eventName}</Badge>)}
+                                    </div>
+                                </article>
+                            ))}
+                        </div>
+                    ) : <EmptyState icon={Webhook} title="No webhooks yet" description="Create a webhook to push events to an external endpoint." />}
+                </SectionCard>
+
+                <SectionCard title="Recent deliveries" description="Last 100 delivery attempts">
+                    <DataTable
+                        rows={deliveries}
+                        emptyIcon={ScrollText}
+                        emptyTitle="No deliveries yet"
+                        emptyDescription="Delivery attempts will appear here once a webhook fires."
+                        columns={[
+                            { key: 'event', label: 'Event' },
+                            { key: 'status', label: 'Status', render: (row) => <Badge tone={row.status === 'delivered' ? 'brand' : row.status === 'failed' ? 'danger' : 'warning'}>{humanizeUnderscore(row.status)}</Badge> },
+                            { key: 'response_code', label: 'Response', render: (row) => row.response_code ?? 'None' },
+                            { key: 'attempts', label: 'Attempts' },
+                            { key: 'delivered_at', label: 'Delivered', render: (row) => formatDate(row.delivered_at) },
+                        ]}
+                    />
+                </SectionCard>
+            </div>
+        </div>
+    );
+}
+
+function UsageTab({ usage }) {
+    return (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <StatTile icon={Users} label="Contacts" value={usage.contacts} helper="Workspace total" />
+            <StatTile icon={Gauge} label="Storage used" value={`${(usage.storage_bytes / 1048576).toFixed(1)} MB`} helper="Application storage" />
+            <StatTile icon={Globe2} label="API calls" value={usage.api_calls_30d} helper="Last 30 days" />
+            <StatTile icon={MessagesSquare} label="Webhook deliveries" value={usage.webhook_deliveries_30d} helper="Last 30 days" />
+        </div>
+    );
+}
+
+function RetentionTab({ retention, canManage }) {
+    const form = useForm({ resource_type: 'api_logs', retain_days: 365, action: 'delete', active: true });
+
+    const submit = (event) => {
+        event.preventDefault();
+        form.post(route('tenant.admin.governance.retention.store'), { preserveScroll: true });
+    };
+
+    return (
+        <div className="grid gap-5 lg:grid-cols-[380px,1fr]">
+            <SectionCard title="Retention policy" description="Automatic cleanup rules">
+                {canManage ? (
+                    <form className="space-y-4" onSubmit={submit}>
+                        <FormField label="Resource">
+                            <Select value={form.data.resource_type} onChange={(event) => form.setData('resource_type', event.target.value)}>
+                                {RETENTION_RESOURCES.map((resource) => <option key={resource} value={resource}>{humanizeUnderscore(resource)}</option>)}
+                            </Select>
+                        </FormField>
+                        <FormField label="Retain days" error={form.errors.retain_days}>
+                            <Input type="number" min={30} max={3650} value={form.data.retain_days} onChange={(event) => form.setData('retain_days', Number(event.target.value))} />
+                        </FormField>
+                        <FormField label="Action">
+                            <Select value={form.data.action} onChange={(event) => form.setData('action', event.target.value)}>
+                                <option value="delete">Delete</option>
+                                <option value="anonymize">Anonymize</option>
+                            </Select>
+                        </FormField>
+                        <Switch checked={form.data.active} onChange={(value) => form.setData('active', value)} label="Enable policy" description="Applies automatically on the nightly schedule once saved." />
+                        <Button type="submit" variant="brand" loading={form.processing}>Save policy</Button>
+                    </form>
+                ) : <NoPermission action="manage retention policies" />}
+            </SectionCard>
+
+            <SectionCard title="Active policies" description="Applied automatically on a nightly schedule">
+                <DataTable
+                    rows={retention}
+                    rowKey={(row) => row.resource_type}
+                    emptyIcon={ScrollText}
+                    emptyTitle="No retention policies set"
+                    emptyDescription="Data is retained indefinitely until a policy is configured."
+                    columns={[
+                        { key: 'resource_type', label: 'Resource', render: (row) => humanizeUnderscore(row.resource_type) },
+                        { key: 'retain_days', label: 'Retain days' },
+                        { key: 'action', label: 'Action', render: (row) => humanizeUnderscore(row.action) },
+                        { key: 'active', label: 'Status', render: (row) => <Badge tone={row.active ? 'brand' : 'neutral'}>{row.active ? 'Enabled' : 'Disabled'}</Badge> },
+                    ]}
+                />
+            </SectionCard>
+        </div>
+    );
+}
+
+function PrivacyTab({ privacy, canManage }) {
+    const form = useForm({ contact_id: '', type: 'export', notes: '' });
+
+    const submit = (event) => {
+        event.preventDefault();
+        form.post(route('tenant.admin.governance.privacy.store'), { preserveScroll: true, onSuccess: () => form.reset('notes') });
+    };
+
+    return (
+        <div className="grid gap-5 lg:grid-cols-[380px,1fr]">
+            <SectionCard title="Privacy request" description="Export, anonymize, or delete a contact's data">
+                {canManage ? (
+                    <form className="space-y-4" onSubmit={submit}>
+                        <FormField label="Contact ID" hint="The contact's internal database ID." required error={form.errors.contact_id}>
+                            <Input type="number" value={form.data.contact_id} onChange={(event) => form.setData('contact_id', event.target.value)} />
+                        </FormField>
+                        <FormField label="Request type">
+                            <Select value={form.data.type} onChange={(event) => form.setData('type', event.target.value)}>
+                                <option value="export">Export</option>
+                                <option value="anonymize">Anonymize</option>
+                                <option value="delete">Delete</option>
+                            </Select>
+                        </FormField>
+                        <FormField label="Notes" optional>
+                            <Input value={form.data.notes} onChange={(event) => form.setData('notes', event.target.value)} />
+                        </FormField>
+                        <Button type="submit" variant="brand" loading={form.processing} disabled={!form.data.contact_id}>Queue for review</Button>
+                        <p className="text-xs text-slate-500">Destructive requests are deliberately reviewed, never executed at creation.</p>
+                    </form>
+                ) : <NoPermission action="create privacy requests" />}
+            </SectionCard>
+
+            <SectionCard title="Privacy requests" description="Pending and completed data requests">
+                <DataTable
+                    rows={privacy}
+                    emptyIcon={ShieldCheck}
+                    emptyTitle="No privacy requests"
+                    emptyDescription="Export, anonymize, and delete requests will appear here."
+                    columns={[
+                        { key: 'display_name', label: 'Contact', render: (row) => row.display_name || `#${row.contact_id}` },
+                        { key: 'type', label: 'Type', render: (row) => humanizeUnderscore(row.type) },
+                        { key: 'status', label: 'Status', render: (row) => <Badge tone={row.status === 'completed' ? 'brand' : row.status === 'rejected' ? 'danger' : 'warning'}>{humanizeUnderscore(row.status)}</Badge> },
+                        { key: 'requested_at', label: 'Requested', render: (row) => formatDate(row.requested_at) },
+                    ]}
+                />
+            </SectionCard>
+        </div>
+    );
+}
+
+function AuditTab({ audit }) {
+    return (
+        <SectionCard title="Audit log" description="Immutable history of sensitive workspace actions">
+            <DataTable
+                rows={audit}
+                emptyIcon={ScrollText}
+                emptyTitle="No audit events yet"
+                emptyDescription="Sensitive actions across the workspace will be recorded here."
+                columns={[
+                    { key: 'actor_name', label: 'Actor', render: (row) => row.actor_name || 'System' },
+                    { key: 'event', label: 'Event', render: (row) => humanizeUnderscore(row.event) },
+                    { key: 'subject_label', label: 'Subject', render: (row) => row.subject_label || 'None' },
+                    { key: 'description', label: 'Description', render: (row) => row.description || 'None' },
+                    { key: 'created_at', label: 'Time', render: (row) => formatDate(row.created_at) },
+                ]}
+            />
+        </SectionCard>
+    );
+}
+
+function humanizeUnderscore(value) {
+    if (!value) return 'None';
+    return String(value).replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+export default function Index({ apiKeys, apiLogs, webhooks, deliveries, retention, privacy, usage, audit }) {
+    const { flash } = usePage().props;
+    const { can } = useConnectionPermissions();
+    const [tab, setTab] = useState('api-keys');
+    const secret = flash?.api_key || flash?.webhook_secret;
+
+    return (
+        <ConnectionsShell title="Developer" description="Scoped API access, signed webhooks, usage, retention, and privacy tooling for the workspace.">
+            <Head title="Developer" />
+
+            {secret && (
+                <div className="mb-5 flex items-start justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4">
+                    <div className="min-w-0">
+                        <p className="font-semibold text-amber-900">Copy this secret now. It cannot be shown again.</p>
+                        <code className="mt-2 block break-all rounded bg-white px-3 py-2 text-sm">{secret}</code>
+                    </div>
+                    <CopyButton value={secret} label="Copy secret" />
+                </div>
+            )}
+
+            <Tabs items={TABS} active={tab} onChange={setTab} />
+
+            <div className="mt-5">
+                {tab === 'api-keys' && <ApiKeysTab apiKeys={apiKeys} apiLogs={apiLogs} canManage={can('developer.manage')} />}
+                {tab === 'webhooks' && <WebhooksTab webhooks={webhooks} deliveries={deliveries} canManage={can('developer.manage')} />}
+                {tab === 'usage' && <UsageTab usage={usage} />}
+                {tab === 'retention' && <RetentionTab retention={retention} canManage={can('security.update')} />}
+                {tab === 'privacy' && <PrivacyTab privacy={privacy} canManage={can('privacy.manage')} />}
+                {tab === 'audit' && <AuditTab audit={audit} />}
+            </div>
+        </ConnectionsShell>
+    );
+}

@@ -2,10 +2,12 @@ import Button from '@/Components/UI/Button';
 import Pagination from '@/Components/UI/Pagination';
 import Badge from '@/Components/UI/Badge';
 import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';
+import useConnectionPermissions from '@/Hooks/useConnectionPermissions';
 import { Head, Link, router } from '@inertiajs/react';
 import { RotateCcw } from 'lucide-react';
 
 export default function Index({ syncRuns }) {
+    const { can } = useConnectionPermissions();
     const retryable = ['failed', 'completed_with_errors', 'rate_limited', 'waiting_for_auth'];
     const tone = (status) => {
         if (status === 'completed') return 'brand';
@@ -42,7 +44,7 @@ export default function Index({ syncRuns }) {
                                     <td className="px-4 py-3 text-slate-600">{run.items_discovered} discovered - {run.items_failed} failed</td>
                                     <td className="px-4 py-3 text-slate-500">{run.started_at ? new Date(run.started_at).toLocaleString() : 'Queued'}</td>
                                     <td className="px-4 py-3">
-                                        {retryable.includes(run.status) && (
+                                        {can('connections.sync.run') && retryable.includes(run.status) && (
                                             <Button
                                                 size="sm"
                                                 variant="secondary"

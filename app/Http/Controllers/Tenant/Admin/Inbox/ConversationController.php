@@ -206,7 +206,7 @@ class ConversationController extends Controller
         }
 
         return back()->with('status', $skipped > 0
-            ? "{$applied} conversation(s) updated. {$skipped} skipped — you do not have permission to change them."
+            ? "{$applied} conversation(s) updated. {$skipped} skipped: you do not have permission to change them."
             : "{$applied} conversation(s) updated.");
     }
 

@@ -8,6 +8,7 @@ import {
     ArrowUpRight,
     BellRing,
     CalendarClock,
+    Cable,
     CheckCircle2,
     CheckSquare,
     Circle,
@@ -85,6 +86,7 @@ function MetricCard({ label, value, detail, icon: Icon, tone = 'brand', href }) 
         blue: 'bg-blue-500/10 text-blue-600 dark:text-blue-400',
         amber: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
         violet: 'bg-violet-500/10 text-violet-600 dark:text-violet-400',
+        teal: 'bg-teal-500/10 text-teal-600 dark:text-teal-400',
     };
 
     const body = (
@@ -328,12 +330,14 @@ export default function Dashboard({ tenant, stats = {}, activity = [], recentCon
     const unread = stats.unreadConversations ?? 0;
     const overdue = stats.overdueTasks ?? 0;
     const unresolved = stats.unresolvedTickets ?? 0;
+    const needsAttention = stats.connectionsNeedingAttention ?? 0;
 
     /* One honest sentence about the state of the workspace, instead of a slogan. */
     const attention = [
         unread > 0 && can('inbox.view') ? `${count(unread, 'conversation')} waiting on a reply` : null,
         overdue > 0 && can('tasks.view') ? `${count(overdue, 'task')} past due` : null,
         unresolved > 0 && can('tickets.view') ? `${count(unresolved, 'ticket')} still open` : null,
+        needsAttention > 0 && can('connections.view') ? `${count(needsAttention, 'connection')} needing attention` : null,
     ].filter(Boolean);
 
     const summary = attention.length
@@ -385,7 +389,7 @@ export default function Dashboard({ tenant, stats = {}, activity = [], recentCon
                 </div>
             </header>
 
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
                 {can('inbox.view') && (
                     <MetricCard
                         label="Open conversations"
@@ -423,6 +427,16 @@ export default function Dashboard({ tenant, stats = {}, activity = [], recentCon
                         icon={Users}
                         tone="violet"
                         href={route('tenant.admin.customers.contacts.index')}
+                    />
+                )}
+                {can('connections.view') && (
+                    <MetricCard
+                        label="Active connections"
+                        value={stats.activeConnections ?? 0}
+                        detail={needsAttention ? `${count(needsAttention, 'connection')} need attention` : 'All connections healthy'}
+                        icon={Cable}
+                        tone="teal"
+                        href={route('tenant.admin.connections.index')}
                     />
                 )}
             </div>

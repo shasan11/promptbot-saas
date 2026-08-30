@@ -2,15 +2,17 @@ import Button from '@/Components/UI/Button';
 import { SectionCard } from '@/Components/UI/Card';
 import { CapabilityList, StatusBadge } from '@/Components/Tenant/Connections/ConnectionBadges';
 import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';
+import useConnectionPermissions from '@/Hooks/useConnectionPermissions';
 import { Head, Link } from '@inertiajs/react';
 import { Plus, ShieldCheck } from 'lucide-react';
 
 export default function Show({ integration }) {
+    const { can } = useConnectionPermissions();
     return (
         <ConnectionsShell
             title={integration.name}
             description={integration.description}
-            actions={<Button href={route('tenant.admin.connections.create', { integration: integration.id })} variant="brand" icon={Plus}>Add connection</Button>}
+            actions={can('connections.create') && <Button href={route('tenant.admin.connections.create', { integration: integration.id })} variant="brand" icon={Plus}>Add connection</Button>}
         >
             <Head title={integration.name} />
             <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
