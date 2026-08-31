@@ -8,6 +8,7 @@ use App\Models\AI\Run;
 use App\Models\Tenant;
 use App\Services\AI\AISettingsService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 
 class MaintainAIDataCommand extends Command
 {
@@ -23,6 +24,11 @@ class MaintainAIDataCommand extends Command
                 ApprovalRequest::query()->where('status', 'pending')->where('expires_at', '<=', now())->update(['status' => 'expired', 'updated_at' => now()]);
                 $days = app(AISettingsService::class)->current()['log_retention_days'];
                 Run::query()->whereIn('status', ['completed','failed','cancelled','timed_out','rate_limited'])->where('finished_at', '<', now()->subDays($days))->delete();
+                // Tenant-tagged by CacheTenancyBootstrapper like every other
+                // cache write made while tenancy is initialized — this is
+                // what lets a health check tell "ai:maintain is scheduled"
+                // from "ai:maintain is actually completing for this tenant".
+                Cache::forever('ai:maintain:last_ran_at', now()->toIso8601String());
             } finally { tenancy()->end(); }
         });
         return self::SUCCESS;

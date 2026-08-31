@@ -16,8 +16,8 @@ use App\Services\AI\Response\CitationPolicyService;
 use App\Services\AI\Response\ResponseQualityService;
 use App\Services\AI\Response\ResponseResult;
 use App\Services\Automation\AutomationExecutionService;
-use App\Services\Channels\ChannelManager;
 use App\Services\Channels\Data\OutboundMessage;
+use App\Services\Channels\OutboundDeliveryService;
 use App\Services\Customer\CustomerTimelineService;
 use App\Services\Developer\OutboundWebhookService;
 use App\Services\SaaS\TenantFeatureService;
@@ -43,7 +43,7 @@ class AutonomousReplyService
     public function __construct(
         private readonly AISettingsService $settings, private readonly TenantFeatureService $features,
         private readonly AIBudgetService $budget, private readonly AIOutputGuardrailService $guardrail,
-        private readonly ChannelManager $channels, private readonly CustomerTimelineService $timeline,
+        private readonly OutboundDeliveryService $deliveries, private readonly CustomerTimelineService $timeline,
         private readonly SlaService $sla, private readonly AutomationExecutionService $automation,
         private readonly OutboundWebhookService $webhooks, private readonly TenantAuditLogService $audit,
         private readonly CitationPolicyService $citations, private readonly ResponseQualityService $quality,
@@ -262,12 +262,24 @@ class AutonomousReplyService
         }
 
         $recipient = (string) $conversation->recipientAddress();
-        $result = $this->channels->adapter($channel->type)->send($channel, new OutboundMessage($recipient,
+        // OutboundDeliveryService records the attempt durably before calling
+        // the adapter, so a crash mid-send or a transient failure is
+        // recoverable by `messages:recover-pending` instead of the customer
+        // simply never receiving an answer the system believes it sent.
+        $result = $this->deliveries->send($message, $channel, new OutboundMessage($recipient,
             $conversation->subject ?: 'Support conversation', $message->body,
             headers: ['X-PromptBot-Conversation' => $conversation->public_uuid, 'X-PromptBot-AI-Run' => $suggestion->run?->public_uuid]));
         if (! $result->successful) {
-            $message->update(['status' => 'failed', 'failed_at' => now(), 'failure_reason' => $result->error]);
-            $suggestion->forceFill(['status' => SuggestionStatus::Failed])->save();
+            // Retryable: leave the suggestion in its current status rather
+            // than Failed — recovery may still complete this send, and
+            // marking it Failed now would be a lie the moment that happens.
+            $message->update($result->retryable
+                ? ['status' => 'pending', 'failure_reason' => $result->error]
+                : ['status' => 'failed', 'failed_at' => now(), 'failure_reason' => $result->error]);
+
+            if (! $result->retryable) {
+                $suggestion->forceFill(['status' => SuggestionStatus::Failed])->save();
+            }
 
             return false;
         }

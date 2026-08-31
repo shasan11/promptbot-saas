@@ -10,6 +10,7 @@ enum AIProviderDriver: string
     case OpenRouter = 'openrouter';
     case Groq = 'groq';
     case Mistral = 'mistral';
+    case Xai = 'xai';
     case Ollama = 'ollama';
     case Custom = 'custom';
 
@@ -22,6 +23,7 @@ enum AIProviderDriver: string
             self::OpenRouter => 'OpenRouter',
             self::Groq => 'Groq',
             self::Mistral => 'Mistral',
+            self::Xai => 'xAI (Grok)',
             self::Ollama => 'Ollama',
             self::Custom => 'Custom OpenAI-Compatible',
         };
@@ -31,7 +33,7 @@ enum AIProviderDriver: string
     public function isOpenAiCompatible(): bool
     {
         return match ($this) {
-            self::OpenAI, self::OpenRouter, self::Groq, self::Mistral, self::Custom => true,
+            self::OpenAI, self::OpenRouter, self::Groq, self::Mistral, self::Xai, self::Custom => true,
             default => false,
         };
     }
@@ -50,6 +52,7 @@ enum AIProviderDriver: string
             self::OpenRouter => 'https://openrouter.ai/api/v1',
             self::Groq => 'https://api.groq.com/openai/v1',
             self::Mistral => 'https://api.mistral.ai/v1',
+            self::Xai => 'https://api.x.ai/v1',
             self::Ollama => 'http://localhost:11434',
             self::Custom => null,
         };

@@ -63,4 +63,9 @@ class AIConfigResolver
     {
         return (bool) ($this->settings->get('ai', 'allow_tenant_ai', false));
     }
+
+    public function isByokAllowed(): bool
+    {
+        return (bool) ($this->settings->get('ai', 'allow_byok', false));
+    }
 }

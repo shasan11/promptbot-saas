@@ -3,15 +3,10 @@ import EngagementShell from '@/Components/Tenant/Engagement/EngagementShell';
 import Button from '@/Components/UI/Button';
 import EmptyState from '@/Components/UI/EmptyState';
 import Select from '@/Components/UI/Select';
+import ChannelTypeIcon from '@/Components/Tenant/Channels/ChannelTypeIcon';
+import { humanize } from '@/Lib/humanize';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import {
-    Camera, ChevronRight, Mail, MessageCircle, MessageSquareText, MessagesSquare, Phone, Plus, Send, UserRound, Users,
-} from 'lucide-react';
-
-const typeIcon = {
-    email: Mail, web_chat: MessageCircle, whatsapp: Phone, messenger: MessageCircle, instagram: Camera,
-    telegram: Send, sms: MessageSquareText,
-};
+import { ChevronRight, MessagesSquare, Plus, UserRound, Users } from 'lucide-react';
 
 const statusStyles = {
     active: { dot: 'bg-emerald-500', text: 'text-emerald-700 dark:text-emerald-400', label: 'Active' },
@@ -34,7 +29,6 @@ function lastActive(value) {
 }
 
 function ChannelCard({ channel, typeLabel }) {
-    const Icon = typeIcon[channel.type] || MessagesSquare;
     const status = statusStyles[channel.status] || statusStyles.disabled;
 
     return (
@@ -43,9 +37,7 @@ function ChannelCard({ channel, typeLabel }) {
             className="group flex flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-soft transition duration-200 hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-soft-lg motion-reduce:transform-none"
         >
             <div className="flex items-start gap-3">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-500/10 text-brand-600 transition-colors group-hover:bg-brand-500/15 dark:text-brand-400">
-                    <Icon className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
-                </span>
+                <ChannelTypeIcon type={channel.type} size="md" className="transition-transform group-hover:scale-105" />
 
                 <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
@@ -88,8 +80,7 @@ export default function Index({ channels, catalog = [], filters = {} }) {
     const apply = (next) => router.get(route('tenant.admin.channels.index'), { ...filters, ...next }, { preserveState: true, preserveScroll: true, replace: true });
     const total = channels.total ?? channels.data.length;
     const filtered = Boolean(filters.type || filters.status);
-    const typeLabel = (type) => catalog.find((item) => item.type === type)?.label
-        || type.replaceAll('_', ' ').replace(/^./, (character) => character.toUpperCase());
+    const typeLabel = (type) => catalog.find((item) => item.type === type)?.label || humanize(type);
 
     return (
         <EngagementShell title="Channels" flush>

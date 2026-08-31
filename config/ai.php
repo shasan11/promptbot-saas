@@ -71,6 +71,18 @@ return [
             'requires_api_key' => true,
             'capabilities' => ['chat', 'structured_output', 'tool_calling', 'streaming', 'multimodal', 'reasoning', 'embeddings'],
         ],
+        'mistral' => [
+            'label' => 'Mistral AI',
+            'driver' => 'mistral',
+            'requires_api_key' => true,
+            'capabilities' => ['chat', 'structured_output', 'tool_calling', 'streaming'],
+        ],
+        'xai' => [
+            'label' => 'xAI (Grok)',
+            'driver' => 'xai',
+            'requires_api_key' => true,
+            'capabilities' => ['chat', 'structured_output', 'tool_calling', 'streaming'],
+        ],
         'openai_compatible' => [
             'label' => 'OpenAI-compatible',
             'driver' => 'openai_compatible',

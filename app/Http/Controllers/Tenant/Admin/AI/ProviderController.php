@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Tenant\Admin\AI;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Tenant\AI\SaveProviderRequest;
 use App\Models\AI\ProviderConfig;
+use App\Services\AI\AIConfigResolver;
 use App\Services\AI\ProviderConfigService;
 use App\Services\AI\ProviderHealthService;
 use App\Services\Tenant\TenantAuditLogService;
@@ -15,7 +16,7 @@ use Inertia\Response;
 
 class ProviderController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, AIConfigResolver $config): Response
     {
         abort_unless($request->user('tenant')->can('ai.providers.view'), 403);
         return Inertia::render('Tenant/Admin/AI/Providers/Index', [
@@ -26,17 +27,20 @@ class ProviderController extends Controller
                 'capabilities' => $definition['capabilities'],
             ])->values(),
             'canManage' => $request->user('tenant')->can('ai.providers.manage'),
+            'byokAllowed' => $config->isByokAllowed(),
         ]);
     }
 
-    public function store(SaveProviderRequest $request, ProviderConfigService $service): RedirectResponse
+    public function store(SaveProviderRequest $request, ProviderConfigService $service, AIConfigResolver $config): RedirectResponse
     {
+        abort_unless($config->isByokAllowed(), 403, 'Bring-your-own-key AI providers have not been enabled for this workspace by the platform administrator.');
         $service->create($request->validated(), $request->user('tenant'));
         return back()->with('status', 'AI provider configuration created.');
     }
 
-    public function update(SaveProviderRequest $request, ProviderConfig $provider, ProviderConfigService $service): RedirectResponse
+    public function update(SaveProviderRequest $request, ProviderConfig $provider, ProviderConfigService $service, AIConfigResolver $config): RedirectResponse
     {
+        abort_unless($config->isByokAllowed(), 403, 'Bring-your-own-key AI providers have not been enabled for this workspace by the platform administrator.');
         $service->update($provider, $request->validated(), $request->user('tenant'));
         return back()->with('status', 'AI provider configuration updated.');
     }

@@ -9,9 +9,11 @@ use NeuronAI\HttpClient\GuzzleHttpClient;
 use NeuronAI\Providers\AIProviderInterface;
 use NeuronAI\Providers\Anthropic\Anthropic;
 use NeuronAI\Providers\Gemini\Gemini;
+use NeuronAI\Providers\Mistral\Mistral;
 use NeuronAI\Providers\Ollama\Ollama;
 use NeuronAI\Providers\OpenAI\Responses\OpenAIResponses;
 use NeuronAI\Providers\OpenAILike;
+use NeuronAI\Providers\XAI\Grok;
 
 class ProviderResolverService
 {
@@ -47,13 +49,24 @@ class ProviderResolverService
         $timeout = $forHealthCheck
             ? (int) config('ai.runtime.provider_test_timeout_seconds', 15)
             : min((int) config('ai.runtime.maximum_timeout_seconds', 120), max(5, $timeoutSeconds ?? (int) config('ai.runtime.default_timeout_seconds', 45)));
-        $http = new GuzzleHttpClient(timeout: $timeout, connectTimeout: min(10, $timeout));
+        // `safeEndpoint()` below validates the configured base URL, but that
+        // is a one-time check on a string — it says nothing about where a
+        // redirect *response* from that endpoint points. Guzzle follows
+        // redirects by default, so without this, a malicious or compromised
+        // custom/Ollama endpoint could 302 a real request to a cloud
+        // metadata address or another tenant's internal service and have it
+        // silently followed, defeating the SSRF guard entirely for the
+        // request that actually carries data. Legitimate provider APIs do
+        // not need redirect support to function.
+        $http = new GuzzleHttpClient(timeout: $timeout, connectTimeout: min(10, $timeout), options: ['allow_redirects' => false]);
         $parameters = $this->safeParameters($parameters + (array) ($config->configuration['parameters'] ?? []), $config->provider);
 
         return match ($config->provider) {
             'openai' => new OpenAIResponses($key, $model, $parameters, false, $http),
             'anthropic' => new Anthropic($key, $model, max_tokens: (int) ($parameters['max_tokens'] ?? 1200), parameters: $parameters, httpClient: $http),
             'gemini' => new Gemini($key, $model, $parameters, $http),
+            'mistral' => new Mistral($key, $model, $parameters, false, $http),
+            'xai' => new Grok($key, $model, $parameters, false, $http),
             'openai_compatible' => new OpenAILike($this->safeEndpoint($config), $key, $model, $parameters, false, $http),
             'ollama' => new Ollama($this->safeEndpoint($config), $model, $parameters, $http),
             default => throw new AIProviderException('unsupported_provider', 'This provider type is not supported.'),

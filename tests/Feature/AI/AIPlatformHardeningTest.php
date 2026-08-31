@@ -13,6 +13,7 @@ use App\Models\Customer\Contact;
 use App\Models\Feature;
 use App\Models\Inbox\Conversation;
 use App\Models\Plan;
+use App\Models\PlatformSetting;
 use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Services\AI\AIToolExecutionService;
@@ -98,6 +99,43 @@ class AIPlatformHardeningTest extends TestCase
             'name' => 'Sneaky Provider', 'provider' => 'openai', 'api_key' => 'sk-test',
         ]);
         $response->assertForbidden();
+    }
+
+    public function test_byok_provider_creation_is_blocked_when_platform_administrator_has_not_allowed_it(): void
+    {
+        [$tenant, $domain] = $this->createTenantWithDomain();
+        $this->grantAiPlatformFeature($tenant);
+        $owner = $this->createTenantUser($tenant, ['name' => 'Owner'], 'Tenant Owner');
+
+        // allow_byok defaults to false — no row needed to prove the default is enforced.
+        $response = $this->actingAs($owner, 'tenant')->post("http://{$domain}/ai/providers", [
+            'name' => 'Own Key Provider', 'provider' => 'openai', 'enabled' => false, 'api_key' => 'sk-test', 'default_chat_model' => 'gpt-4o-mini',
+        ]);
+
+        $response->assertForbidden();
+    }
+
+    public function test_byok_provider_creation_succeeds_once_platform_administrator_allows_it(): void
+    {
+        [$tenant, $domain] = $this->createTenantWithDomain();
+        $this->grantAiPlatformFeature($tenant);
+        $owner = $this->createTenantUser($tenant, ['name' => 'Owner'], 'Tenant Owner');
+
+        PlatformSetting::query()->updateOrCreate(
+            ['group' => 'ai', 'key' => 'allow_byok'],
+            ['id' => (string) \Illuminate\Support\Str::uuid(), 'value' => ['value' => true]]
+        );
+        // PlatformSettingsService is a booted singleton that caches its load —
+        // production writes go through AISettingsController, which clears it;
+        // a direct Eloquent write in a test has to do the same.
+        $this->app->make(\App\Services\Platform\PlatformSettingsService::class)->clear();
+
+        $response = $this->actingAs($owner, 'tenant')->post("http://{$domain}/ai/providers", [
+            'name' => 'Own Key Provider', 'provider' => 'openai', 'enabled' => false, 'api_key' => 'sk-test', 'default_chat_model' => 'gpt-4o-mini',
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $response->assertRedirect();
     }
 
     public function test_unassigned_connection_action_is_not_exposed_as_a_tool(): void

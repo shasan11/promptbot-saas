@@ -5,21 +5,38 @@
     "scripts": {
         "build": "vite build",
         "dev": "vite",
-        "test:js": "node --test tests/JavaScript/*.test.mjs"
+        "test:js": "node --test tests/JavaScript/*.test.mjs",
+        "test:components": "vitest run",
+        "lint": "eslint resources/js",
+        "lint:fix": "eslint resources/js --fix",
+        "format": "prettier --write \"resources/js/**/*.{js,jsx}\"",
+        "format:check": "prettier --check \"resources/js/**/*.{js,jsx}\""
     },
     "devDependencies": {
+        "@eslint/js": "^9.39.5",
         "@headlessui/react": "^2.0.0",
         "@inertiajs/react": "^2.0.0",
         "@tailwindcss/forms": "^0.5.3",
+        "@testing-library/jest-dom": "^7.0.1",
+        "@testing-library/react": "^16.3.3",
         "@vitejs/plugin-react": "^6.0.0",
         "autoprefixer": "^10.4.12",
         "concurrently": "^9.0.1",
+        "eslint": "^9.39.5",
+        "eslint-config-prettier": "^10.1.8",
+        "eslint-plugin-jsx-a11y": "^6.10.2",
+        "eslint-plugin-prettier": "^5.5.6",
+        "eslint-plugin-react": "^7.37.5",
+        "eslint-plugin-react-hooks": "^7.1.1",
+        "jsdom": "^29.1.1",
         "laravel-vite-plugin": "^3.0.1",
         "postcss": "^8.4.31",
+        "prettier": "^3.9.6",
         "react": "^18.2.0",
         "react-dom": "^18.2.0",
         "tailwindcss": "^3.4.17",
-        "vite": "^8.0.12"
+        "vite": "^8.0.12",
+        "vitest": "^4.1.11"
     },
     "dependencies": {
         "lucide-react": "^1.28.0",

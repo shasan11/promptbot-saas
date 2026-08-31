@@ -12,8 +12,8 @@ use App\Models\Inbox\MessageMention;
 use App\Models\User;
 use App\Notifications\Tenant\ConversationAssigned;
 use App\Services\Automation\AutomationExecutionService;
-use App\Services\Channels\ChannelManager;
 use App\Services\Channels\Data\OutboundMessage;
+use App\Services\Channels\OutboundDeliveryService;
 use App\Services\Customer\CustomerTimelineService;
 use App\Services\Developer\OutboundWebhookService;
 use App\Services\Operations\RoutingService;
@@ -24,13 +24,17 @@ use Throwable;
 
 class ConversationService
 {
-    public function __construct(private readonly ChannelManager $channels, private readonly CustomerTimelineService $timeline, private readonly RoutingService $routing, private readonly SlaService $sla, private readonly AutomationExecutionService $automation, private readonly OutboundWebhookService $webhooks, private readonly ConversationControlService $control) {}
+    public function __construct(private readonly OutboundDeliveryService $deliveries, private readonly CustomerTimelineService $timeline, private readonly RoutingService $routing, private readonly SlaService $sla, private readonly AutomationExecutionService $automation, private readonly OutboundWebhookService $webhooks, private readonly ConversationControlService $control) {}
 
     public function receive(Channel $channel, Contact $contact, array $payload): Message
     {
         return DB::transaction(function () use ($channel, $contact, $payload): Message {
             $externalId = $payload['external_id'] ?? null;
-            if ($externalId && ($existing = Message::query()->whereHas('conversation', fn ($q) => $q->where('channel_id', $channel->id))->where('channel_message_id', $externalId)->first())) {
+            // Scoped to this contact, not just the channel: without it, guessing
+            // another visitor's client-generated external id would fetch their
+            // message back in the response rather than merely deduplicating a
+            // retried submission from the same sender.
+            if ($externalId && ($existing = Message::query()->whereHas('conversation', fn ($q) => $q->where('channel_id', $channel->id)->where('contact_id', $contact->id))->where('channel_message_id', $externalId)->first())) {
                 return $existing;
             }
             $conversation = $this->resolveConversation($channel, $contact, $payload);
@@ -75,18 +79,17 @@ class ConversationService
             // Per-channel recipient resolution lives on the model so every
             // sender (human reply, autonomous agent, widget) agrees on it.
             $recipient = (string) $conversation->recipientAddress();
-            try {
-                $result = $this->channels->adapter($channel->type)->send($channel, new OutboundMessage($recipient, $conversation->subject ?: 'Support conversation', $message->body, headers: ['X-PromptBot-Conversation' => $conversation->public_uuid]));
-                $message->update($result->successful ? ['status' => 'sent', 'delivered_at' => now(), 'channel_message_id' => $result->providerMessageId] : ['status' => 'failed', 'failed_at' => now(), 'failure_reason' => $result->error]);
-            } catch (Throwable $exception) {
-                // Preserve the agent's message in the thread, but make a
-                // provider/network failure explicit instead of turning the
-                // successful database write into a misleading 500 page.
-                report($exception);
-                $result = null;
-                $message->update(['status' => 'failed', 'failed_at' => now(), 'failure_reason' => 'The channel could not deliver this reply. Please try again.']);
-            }
-            if ($result?->successful) {
+            // OutboundDeliveryService records the attempt durably before
+            // calling the adapter, so a crash mid-send or a transient failure
+            // is recoverable by `messages:recover-pending` instead of leaving
+            // the reply stuck with no record an attempt was ever made.
+            $result = $this->deliveries->send($message, $channel, new OutboundMessage($recipient, $conversation->subject ?: 'Support conversation', $message->body, headers: ['X-PromptBot-Conversation' => $conversation->public_uuid]));
+            $message->update(match (true) {
+                $result->successful => ['status' => 'sent', 'delivered_at' => now(), 'channel_message_id' => $result->providerMessageId],
+                $result->retryable => ['status' => 'pending', 'failure_reason' => $result->error],
+                default => ['status' => 'failed', 'failed_at' => now(), 'failure_reason' => $result->error],
+            });
+            if ($result->successful) {
                 $this->timeline->record('message.outgoing', "Reply sent by {$actor->name}.", $conversation->contact, actor: $actor, related: $conversation);
                 $this->sla->fulfillFirstResponse($conversation);
                 $this->automation->dispatch('message.sent', $conversation->fresh());

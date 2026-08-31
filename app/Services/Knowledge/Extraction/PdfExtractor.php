@@ -32,6 +32,14 @@ class PdfExtractor implements DocumentExtractorInterface
     /** Below this share of sane characters, output is treated as garbage. */
     private const MIN_LEGIBLE_RATIO = 0.85;
 
+    /**
+     * Bounds a single content stream's inflated size. A hostile PDF can carry a
+     * few kilobytes of Flate-compressed data engineered to expand far beyond
+     * that — the same zip-bomb class the OOXML extractor guards against —
+     * which would otherwise exhaust worker memory during `gzuncompress`.
+     */
+    private const MAX_INFLATED_STREAM_BYTES = 16 * 1024 * 1024;
+
     public function supports(string $mimeType, string $extension): bool
     {
         return $mimeType === 'application/pdf' || strtolower($extension) === 'pdf';
@@ -154,10 +162,13 @@ class PdfExtractor implements DocumentExtractorInterface
         $stream = trim($stream, "\r\n");
 
         // Try Flate first (by far the most common), then treat it as plain.
-        $inflated = @gzuncompress($stream);
+        // The max-length argument caps decompression output — without it, a
+        // small hostile stream can inflate to gigabytes and take the worker
+        // down with it.
+        $inflated = @gzuncompress($stream, self::MAX_INFLATED_STREAM_BYTES);
 
         if ($inflated === false) {
-            $inflated = @gzinflate($stream);
+            $inflated = @gzinflate($stream, self::MAX_INFLATED_STREAM_BYTES);
         }
 
         if ($inflated !== false) {

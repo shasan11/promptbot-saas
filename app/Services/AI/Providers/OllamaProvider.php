@@ -117,10 +117,16 @@ class OllamaProvider implements AIProviderDriverInterface
 
     private function send(callable $callback): Response
     {
+        // Ollama's base URL is operator/tenant-configured (it is, by design,
+        // meant to point at a self-hosted or private endpoint) and validated
+        // only once, on the string itself — not on whatever a redirect
+        // response from it points to. See AbstractOpenAiCompatibleProvider
+        // for the same guard on the OpenAI-compatible/custom-endpoint path.
         $http = Http::baseUrl($this->baseUrl)
             ->timeout($this->timeoutSeconds)
             ->acceptJson()
-            ->withHeaders($this->extraHeaders);
+            ->withHeaders($this->extraHeaders)
+            ->withOptions(['allow_redirects' => false]);
 
         if ($this->apiKey) {
             $http = $http->withToken($this->apiKey);

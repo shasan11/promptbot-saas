@@ -15,6 +15,7 @@ use App\Services\AI\Providers\MistralProvider;
 use App\Services\AI\Providers\OllamaProvider;
 use App\Services\AI\Providers\OpenAiProvider;
 use App\Services\AI\Providers\OpenRouterProvider;
+use App\Services\AI\Providers\XaiProvider;
 use Illuminate\Database\Eloquent\Collection;
 use InvalidArgumentException;
 
@@ -40,6 +41,7 @@ class AIProviderRegistry
             AIProviderDriver::OpenRouter => new OpenRouterProvider($baseUrl, $provider->api_key, $headers, $timeout, $retries),
             AIProviderDriver::Groq => new GroqProvider($baseUrl, $provider->api_key, $headers, $timeout, $retries),
             AIProviderDriver::Mistral => new MistralProvider($baseUrl, $provider->api_key, $headers, $timeout, $retries),
+            AIProviderDriver::Xai => new XaiProvider($baseUrl, $provider->api_key, $headers, $timeout, $retries),
             AIProviderDriver::Custom => new CustomOpenAiCompatibleProvider($baseUrl, $provider->api_key, $headers, $timeout, $retries),
             AIProviderDriver::Anthropic => new AnthropicProvider($baseUrl, $provider->api_key, $headers, $timeout, data_get($provider->metadata, 'anthropic_version', '2023-06-01')),
             AIProviderDriver::Gemini => new GeminiProvider($baseUrl, $provider->api_key, $headers, $timeout),

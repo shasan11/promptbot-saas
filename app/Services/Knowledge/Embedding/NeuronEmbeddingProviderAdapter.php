@@ -49,7 +49,10 @@ class NeuronEmbeddingProviderAdapter implements EmbeddingProviderInterface
     private function neuron(): \NeuronAI\RAG\Embeddings\EmbeddingsProviderInterface
     {
         $key = (string) ($this->config->credentials_encrypted['api_key'] ?? '');
-        $client = new GuzzleHttpClient(timeout: (int) config('ai.runtime.default_timeout_seconds', 45), connectTimeout: 10);
+        // See ProviderResolverService::resolve() for why this option is not
+        // optional: assertSafe() below validates the configured URL once, not
+        // whatever a redirect response from it later points to.
+        $client = new GuzzleHttpClient(timeout: (int) config('ai.runtime.default_timeout_seconds', 45), connectTimeout: 10, options: ['allow_redirects' => false]);
         if (in_array($this->config->provider, ['openai_compatible','ollama'], true)) {
             $privateOllama = $this->config->provider === 'ollama' && config('ai.providers.ollama.allow_private_endpoints') && app(\App\Services\AI\AISettingsService::class)->current()['allow_private_provider_endpoints'];
             if (! $privateOllama) $this->urlSafety->assertSafe((string) $this->config->base_url);

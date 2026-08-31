@@ -121,7 +121,8 @@ class AnthropicProvider implements AIProviderDriverInterface
             ->withHeaders(array_merge([
                 'anthropic-version' => $this->anthropicVersion,
                 'content-type' => 'application/json',
-            ], $this->apiKey ? ['x-api-key' => $this->apiKey] : [], $this->extraHeaders));
+            ], $this->apiKey ? ['x-api-key' => $this->apiKey] : [], $this->extraHeaders))
+            ->withOptions(['allow_redirects' => false]);
 
         try {
             return $callback($http);

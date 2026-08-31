@@ -1,0 +1,26 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    paths:
+        - app
+
+    # Level 5, not the max (9): this is a fresh install on an existing,
+    # mature codebase — a baseline should absorb whatever level 5 already
+    # finds, and the level is a starting point to raise deliberately over
+    # time, not a ceiling picked to look impressive on day one.
+    level: 5
+
+    # No `baseline:` line yet, deliberately: `phpstan analyse` could not be
+    # verified to run at all in the environment this was set up in (PHP
+    # 8.5.3 ZTS on Windows) — it crashes with no output and no error message
+    # on any input, including a single trivial file, independent of this
+    # config. Generating a baseline against a run that was never confirmed
+    # to work would be worse than not having one: it would silently commit
+    # whatever `--generate-baseline` happened to produce (or fail to) without
+    # anyone having actually seen it succeed. Run this on the CI environment
+    # (a standard Linux PHP 8.3, per .github/workflows/ci.yml) or another
+    # non-ZTS PHP install first — `composer require --dev larastan/larastan`
+    # is already done — confirm `./vendor/bin/phpstan analyse` produces real
+    # output there, then add `phpstan analyse --generate-baseline` and a
+    # `baseline: phpstan-baseline.neon` line here.

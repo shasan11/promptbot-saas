@@ -7,10 +7,9 @@ use App\Enums\AI\KnowledgePolicy;
 use App\Models\Inbox\Conversation;
 use App\Models\Inbox\Message;
 use App\Services\AI\Response\ResponseResult;
-use App\Services\Channels\ChannelManager;
 use App\Services\Channels\Data\OutboundMessage;
+use App\Services\Channels\OutboundDeliveryService;
 use Illuminate\Support\Facades\DB;
-use Throwable;
 
 /**
  * Delivers a bot reply that is not backed by an AI `Suggestion`.
@@ -32,7 +31,7 @@ use Throwable;
  */
 class ConversationReplyPoster
 {
-    public function __construct(private readonly ChannelManager $channels) {}
+    public function __construct(private readonly OutboundDeliveryService $deliveries) {}
 
     /**
      * Posts the result's customer-facing text and returns the stored message.
@@ -130,22 +129,24 @@ class ConversationReplyPoster
             return null;
         }
 
-        try {
-            $result = $this->channels->adapter($channel->type)->send($channel, new OutboundMessage(
-                $recipient,
-                $conversation->subject ?: 'Support conversation',
-                $message->body,
-                headers: ['X-PromptBot-Conversation' => $conversation->public_uuid],
-            ));
-        } catch (Throwable $exception) {
-            report($exception);
-            $message->update(['status' => 'failed', 'failed_at' => now(), 'failure_reason' => 'Channel delivery failed.']);
-
-            return null;
-        }
+        // OutboundDeliveryService, not the adapter directly: this is the same
+        // send it always was, now recorded as an OutboundDelivery so a crash
+        // mid-send or a transient failure is recoverable by
+        // `messages:recover-pending` instead of silently stuck.
+        $result = $this->deliveries->send($message, $channel, new OutboundMessage(
+            $recipient,
+            $conversation->subject ?: 'Support conversation',
+            $message->body,
+            headers: ['X-PromptBot-Conversation' => $conversation->public_uuid],
+        ));
 
         if (! $result->successful) {
-            $message->update(['status' => 'failed', 'failed_at' => now(), 'failure_reason' => $result->error]);
+            // A retryable failure keeps the message visibly pending rather
+            // than failed — recovery will resolve it without a human having
+            // to notice and manually resend.
+            $message->update($result->retryable
+                ? ['status' => 'pending', 'failure_reason' => $result->error]
+                : ['status' => 'failed', 'failed_at' => now(), 'failure_reason' => $result->error]);
 
             return null;
         }

@@ -54,8 +54,17 @@ class ChannelController extends Controller
 
     public function show(Channel $channel): Response
     {
-        Gate::authorize('view', $channel); $channel->load(['team:id,name', 'defaultAssignee:id,name', 'businessHours:id,name', 'emailSettings', 'webChatWidget', 'whatsappSettings', 'messengerSettings', 'instagramSettings', 'telegramSettings', 'smsSettings', 'credential:id,channel_id,provider,status,last_rotated_at']);
-        return Inertia::render('Tenant/Admin/Channels/Show', ['channel' => $channel, 'adapter' => ['available' => $this->manager->adapter($channel->type)->available(), 'capabilities' => $this->manager->adapter($channel->type)->capabilities(), 'configurationErrors' => $this->manager->adapter($channel->type)->validateConfiguration($channel)], 'embedUrl' => $channel->type === 'web_chat' && $channel->status === 'active' && $channel->webChatWidget?->active ? url('/widget/promptbot.js').'?key='.$channel->webChatWidget->public_key : null, 'inboundWebhookUrl' => match ($channel->type) {
+        Gate::authorize('view', $channel);
+        // Not column-restricted: validateConfiguration() below needs the
+        // full credential row (including encrypted_payload) to actually
+        // check whether SMTP/IMAP secrets are set, and ChannelCredential
+        // already hides encrypted_payload from serialization via $hidden —
+        // restricting the query columns here was redundant with that and
+        // silently broke this check, making every correctly-configured
+        // email channel report "credentials required" regardless.
+        $channel->load(['team:id,name', 'defaultAssignee:id,name', 'businessHours:id,name', 'emailSettings', 'webChatWidget', 'whatsappSettings', 'messengerSettings', 'instagramSettings', 'telegramSettings', 'smsSettings', 'credential']);
+        $errors = $this->manager->adapter($channel->type)->validateConfiguration($channel);
+        return Inertia::render('Tenant/Admin/Channels/Show', ['channel' => $channel, 'adapter' => ['available' => $this->manager->adapter($channel->type)->available(), 'capabilities' => $this->manager->adapter($channel->type)->capabilities(), 'configurationErrors' => $errors], 'embedUrl' => $channel->type === 'web_chat' && $channel->status === 'active' && $channel->webChatWidget?->active ? url('/widget/promptbot.js').'?key='.$channel->webChatWidget->public_key : null, 'inboundWebhookUrl' => match ($channel->type) {
             'email' => route('tenant.channels.email.inbound', $channel),
             'whatsapp' => route('tenant.channels.whatsapp.webhook', $channel),
             'messenger' => route('tenant.channels.messenger.webhook', $channel),
@@ -68,7 +77,22 @@ class ChannelController extends Controller
     public function edit(Channel $channel): Response
     {
         Gate::authorize('update', $channel); $channel->load(['emailSettings', 'webChatWidget', 'whatsappSettings', 'messengerSettings', 'instagramSettings', 'telegramSettings', 'smsSettings', 'credential']);
-        return Inertia::render('Tenant/Admin/Channels/Form', array_merge($this->formData(), ['channel' => $channel->makeHidden('credential'), 'selectedType' => $channel->type, 'hasCredentials' => (bool) $channel->credential]));
+        $payload = $channel->credential?->encrypted_payload ?? [];
+
+        return Inertia::render('Tenant/Admin/Channels/Form', array_merge($this->formData(), [
+            'channel' => $channel->makeHidden('credential'), 'selectedType' => $channel->type,
+            'hasCredentials' => (bool) $channel->credential,
+            // Granular rather than one blanket flag: email's SMTP and IMAP
+            // credentials are independent (a channel can have one, the other,
+            // or both), so "a secret is already set" has to be asked per
+            // group — otherwise editing a channel with only IMAP configured
+            // would show SMTP's password field as "already set" too.
+            'credentialGroups' => [
+                'smtp' => filled($payload['host'] ?? null),
+                'imap' => filled($payload['imap_host'] ?? null),
+                'channel' => (bool) $channel->credential,
+            ],
+        ]));
     }
 
     public function update(ChannelRequest $request, Channel $channel): RedirectResponse
@@ -97,15 +121,35 @@ class ChannelController extends Controller
         $data = $request->validated(); $channel ??= new Channel(['created_by' => $request->user('tenant')->id]);
         $channel->fill(Arr::only($data, ['type', 'name', 'status', 'team_id', 'default_assignee_id', 'business_hours_policy_id', 'bot_profile_id', 'auto_reply_enabled', 'signature'])); $channel->save();
         if ($channel->type === 'email') {
-            $email = $data['email']; $channel->emailSettings()->updateOrCreate([], array_merge(['capture_cc' => true, 'strip_quoted_replies' => true], $email));
+            $email = $data['email']; $channel->emailSettings()->updateOrCreate([], array_merge(['capture_cc' => true, 'strip_quoted_replies' => true, 'imap_mailbox' => 'INBOX'], $email));
             $hadCredential = (bool) $channel->credential;
-            $existingSecret = $channel->credential?->encrypted_payload['inbound_secret'] ?? Str::random(64);
-            $submittedCredentials = ! empty($data['credentials']['host']) || ! empty($data['credentials']['username']) || ! empty($data['credentials']['password']);
-            if (($email['outgoing_provider'] ?? null) === 'smtp' && ! $submittedCredentials && ! $hadCredential) {
+            $existingPayload = $channel->credential?->encrypted_payload ?? [];
+            $existingSecret = $existingPayload['inbound_secret'] ?? Str::random(64);
+
+            // Incoming (IMAP) and outgoing (SMTP) are independent settings —
+            // a channel can use one, the other, both, or neither — so each
+            // is validated and merged separately rather than one combined
+            // "credentials submitted" flag deciding both, which previously
+            // meant a channel with SMTP already configured could have its
+            // SMTP secrets silently wiped by an edit that only touched IMAP
+            // fields (array_merge($data['credentials'], ...) replaced the
+            // whole payload instead of layering onto what was already there).
+            $submittedSmtp = array_filter(Arr::only($data['credentials'] ?? [], ['host', 'port', 'username', 'password', 'encryption']), fn ($value) => $value !== null && $value !== '');
+            $submittedImap = array_filter(Arr::only($data['credentials'] ?? [], ['imap_host', 'imap_port', 'imap_username', 'imap_password', 'imap_encryption']), fn ($value) => $value !== null && $value !== '');
+            $needsSmtp = ($email['outgoing_provider'] ?? null) === 'smtp';
+            $needsImap = ($email['incoming_provider'] ?? null) === 'imap';
+
+            if ($needsSmtp && $submittedSmtp === [] && ! filled($existingPayload['host'] ?? null)) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['credentials.host' => 'SMTP credentials are required for a new SMTP channel.']);
             }
-            if (($email['outgoing_provider'] ?? null) === 'smtp' && $submittedCredentials) {
-                $channel->credential()->updateOrCreate([], ['provider' => 'smtp', 'encrypted_payload' => array_merge($data['credentials'], ['inbound_secret' => $existingSecret]), 'status' => 'active', 'last_rotated_at' => now(), 'rotated_by' => $request->user('tenant')->id]);
+            if ($needsImap && $submittedImap === [] && ! filled($existingPayload['imap_host'] ?? null)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['credentials.imap_host' => 'IMAP credentials are required to receive email via IMAP.']);
+            }
+
+            if ($submittedSmtp !== [] || $submittedImap !== []) {
+                $payload = array_merge($existingPayload, $submittedSmtp, $submittedImap, ['inbound_secret' => $existingSecret]);
+                $provider = implode('+', array_filter([$needsSmtp || filled($existingPayload['host'] ?? null) ? 'smtp' : null, $needsImap || filled($existingPayload['imap_host'] ?? null) ? 'imap' : null])) ?: 'inbound_webhook';
+                $channel->credential()->updateOrCreate([], ['provider' => $provider, 'encrypted_payload' => $payload, 'status' => 'active', 'last_rotated_at' => now(), 'rotated_by' => $request->user('tenant')->id]);
             } elseif (! $channel->credential) {
                 $channel->credential()->create(['provider' => 'inbound_webhook', 'encrypted_payload' => ['inbound_secret' => $existingSecret], 'status' => 'active', 'last_rotated_at' => now(), 'rotated_by' => $request->user('tenant')->id]);
             }
@@ -228,6 +272,6 @@ class ChannelController extends Controller
 
     private function formData(): array
     {
-        return ['catalog' => $this->manager->catalog(), 'teams' => Team::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']), 'users' => User::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']), 'businessHours' => BusinessHourPolicy::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']), 'hasCredentials' => false, 'knowledgeBases' => KnowledgeBase::query()->orderBy('name')->get(['id', 'name']), 'botProfiles' => BotProfile::query()->orderByDesc('is_default')->orderBy('name')->get(['id', 'name', 'is_default'])];
+        return ['catalog' => $this->manager->catalog(), 'teams' => Team::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']), 'users' => User::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']), 'businessHours' => BusinessHourPolicy::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']), 'hasCredentials' => false, 'credentialGroups' => ['smtp' => false, 'imap' => false, 'channel' => false], 'knowledgeBases' => KnowledgeBase::query()->orderBy('name')->get(['id', 'name']), 'botProfiles' => BotProfile::query()->orderByDesc('is_default')->orderBy('name')->get(['id', 'name', 'is_default'])];
     }
 }

@@ -134,10 +134,17 @@ abstract class AbstractOpenAiCompatibleProvider implements AIProviderDriverInter
 
     protected function send(callable $callback): Response
     {
+        // Redirects disabled deliberately: the base URL is validated once
+        // (see ProviderResolverService::safeEndpoint() for the tenant-facing
+        // equivalent of this same guard), but a redirect *response* from the
+        // configured endpoint is not — an endpoint that later 302s to an
+        // internal address would otherwise have that followed silently. A
+        // legitimate provider API has no need to redirect.
         $http = Http::baseUrl($this->baseUrl)
             ->timeout($this->timeoutSeconds)
             ->acceptJson()
-            ->withHeaders($this->extraHeaders);
+            ->withHeaders($this->extraHeaders)
+            ->withOptions(['allow_redirects' => false]);
 
         if ($this->apiKey) {
             $http = $http->withToken($this->apiKey);

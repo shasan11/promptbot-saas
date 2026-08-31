@@ -15,7 +15,7 @@
 8. **Routes:** tenant administration `/ai`, bounded copilot/report/customer endpoints, and scoped `/tenant-api/v1/ai/agents` endpoints.
 9. **Controllers:** providers, Agents, playground, prompts, approvals, settings, operations, evaluations, inbox/ticket/customer/report features, and developer API.
 10. **React:** native PromptBot pages for Overview, Agents, Playground, Prompts, Providers, Approvals, Evaluations, Usage, Logs, and Settings plus embedded copilot panels.
-11. **Providers:** OpenAI Responses, Anthropic, Gemini, OpenAI-compatible, and Ollama with capability checks, endpoint safety, health tests, encrypted credentials, and bounded parameters.
+11. **Providers:** OpenAI Responses, Anthropic, Gemini, Mistral AI, xAI (Grok), OpenAI-compatible, and Ollama with capability checks, endpoint safety, health tests, encrypted credentials, and bounded parameters.
 12. **Agent capabilities:** immutable deploy versions, compare/restore into draft, grounding/citations, structured classification, real streaming, images, reasoning effort, bounded context, tools, channel assignment, and explicit deployment modes.
 
 ## 13-20. Grounding, tools, product, and controls

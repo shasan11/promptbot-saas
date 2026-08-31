@@ -2,6 +2,7 @@
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
 use App\Models\WebsitePage;
 use App\Models\BlogPost;
@@ -89,3 +90,25 @@ Schedule::command('webhooks:deliver')->everyMinute()->withoutOverlapping(5)->run
 Schedule::command('cms:publish-scheduled')->everyMinute()->withoutOverlapping(5)->runInBackground();
 Schedule::command('portal:send-subscription-reminders')->dailyAt('09:00')->withoutOverlapping(30)->runInBackground();
 Schedule::command('subscriptions:process-lifecycle')->hourly()->withoutOverlapping(55)->runInBackground();
+
+// Was implemented but never wired to the scheduler, so approvals never
+// actually expired and retained AI logs never actually purged in
+// production — the command only ever ran if someone invoked it by hand.
+Schedule::command('ai:maintain')->dailyAt('03:30')->withoutOverlapping(50)->runInBackground();
+
+// Frequent and cheap when there is nothing to do: a customer-facing reply
+// stuck retryable should not wait an hour to go out.
+Schedule::command('messages:recover-pending')->everyFiveMinutes()->withoutOverlapping(4)->runInBackground();
+
+// The only way a reply reaches a conversation for a channel with no
+// inbound-parse webhook configured (the common case on plain shared hosting).
+Schedule::command('email:fetch-imap')->everyTwoMinutes()->withoutOverlapping(2)->runInBackground();
+
+// A timestamp `promptbot:health` can compare against `now()` to answer "is
+// the scheduler actually running" — the one thing a health check cannot
+// determine by querying application state, since a dead scheduler simply
+// stops updating anything, including a database row a stalled check would
+// otherwise still find sitting there from hours ago.
+Schedule::call(fn () => Cache::forever('promptbot:scheduler:heartbeat', now()->toIso8601String()))
+    ->everyMinute()
+    ->name('scheduler-heartbeat');

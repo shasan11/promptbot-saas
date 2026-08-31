@@ -37,7 +37,16 @@ return [
 
         'database' => [
             'driver' => 'database',
-            'connection' => env('DB_QUEUE_CONNECTION'),
+            // Must be a connection name that stays fixed regardless of tenant
+            // context, never the default `null` (which resolves to whatever
+            // `database.default` currently is). Stancl's DatabaseTenancyBootstrapper
+            // repoints `database.default` at the tenant's own database for the
+            // duration of a tenant request, so a job dispatched from inside one
+            // would otherwise be inserted into that tenant's `jobs` table —
+            // invisible to a worker polling centrally, where `database.default`
+            // is back to `central`. The job would never be lost loudly; it
+            // would just sit unprocessed forever in the wrong database.
+            'connection' => env('DB_QUEUE_CONNECTION', 'central'),
             'table' => env('DB_QUEUE_TABLE', 'jobs'),
             'queue' => env('DB_QUEUE', 'default'),
             // Must stay above the longest job timeout on this connection, with

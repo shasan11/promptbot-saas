@@ -141,7 +141,7 @@ class GeminiProvider implements AIProviderDriverInterface
             ->timeout($this->timeoutSeconds)
             ->acceptJson()
             ->withHeaders($this->extraHeaders)
-            ->withOptions(['query' => ['key' => $this->apiKey]]);
+            ->withOptions(['query' => ['key' => $this->apiKey], 'allow_redirects' => false]);
 
         try {
             return $callback($http);

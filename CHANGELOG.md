@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- Added the tenant-scoped, optional AI platform: multi-provider (OpenAI, Anthropic, Gemini, Mistral, xAI, Ollama, OpenAI-compatible) agents, RAG knowledge grounding with citations, tool calling with server-owned risk policy and approvals, autonomous replies with a multi-layer safety gate (off by default), evaluations, and usage/cost tracking. See [docs/AI_PLATFORM.md](docs/AI_PLATFORM.md).
+- Fixed a WebChat widget vulnerability where a session was authorized by matching a typed email to an existing contact rather than by the session's own conversation — see [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md).
+- Fixed a queue misconfiguration where a job dispatched from a tenant request could be written into that tenant's own database instead of the central one, invisible to workers — see [docs/QUEUE_ARCHITECTURE.md](docs/QUEUE_ARCHITECTURE.md).
+- Added a durable outbound-delivery layer (retry with backoff, crash recovery) for every customer-facing send — see [docs/OUTBOUND_DELIVERY.md](docs/OUTBOUND_DELIVERY.md).
+- Added real IMAP polling for email channels (previously a non-functional form option).
+- Closed an SSRF gap where a custom AI provider endpoint could redirect a request past the existing endpoint-safety check.
+- Added `promptbot:health` for operational diagnostics, and a CI workflow.
+- Fixed a zlib-bomb gap in PDF text extraction where a small hostile PDF could inflate a content stream to gigabytes and exhaust worker memory; decompression is now capped. See [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md).
+- Fixed the "Allow tenant bring-your-own-key" platform-administrator toggle: it existed in the superadmin AI settings screen but was never actually enforced, so tenants could configure their own AI provider credentials regardless of the switch. Now enforced on create/update, with the tenant-facing Providers screen reflecting the platform's decision.
+- Added `App\Http\Middleware\SecurityHeaders` (global): `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options`, and `Strict-Transport-Security` over HTTPS, on every response.
+- Audited and confirmed sound, no changes needed: inbound provider webhook signature verification, payment webhook handling (a documented normalized contract, not native per-provider verification), the rest of the file-upload validation path (magic-byte sniffing, zip-bomb/XXE/path-traversal guards, crawler SSRF/redirect/size limits), and cache/lock key tenant-scoping across every job and service that uses one.
+
 ## 1.0.0 - 2026-08-08
 
 - Initial commercial omnichannel helpdesk release.

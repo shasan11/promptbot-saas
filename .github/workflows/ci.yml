@@ -1,0 +1,141 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A second push to the same PR should cancel the first run's jobs rather
+# than queue behind them — nobody is waiting on results for a diff that no
+# longer exists.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php:
+    runs-on: ubuntu-latest
+    # The tenant-provisioning tests are the slow part of this suite by
+    # design (each spins up a real MySQL database) — 45 minutes is a
+    # deliberate ceiling, not an estimate of the common case.
+    timeout-minutes: 45
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+          MYSQL_DATABASE: promptbot_central
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_USERNAME: root
+      DB_PASSWORD: ""
+      TENANT_DB_ADMIN_USERNAME: root
+      TENANT_DB_ADMIN_PASSWORD: ""
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, dom, fileinfo, mysql, pdo_mysql, gd, zip, bcmath
+          coverage: none
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: vendor
+          key: composer-${{ hashFiles('composer.lock') }}
+
+      - name: Validate composer.json
+        # Not --strict: the project pins spatie/laravel-permission to an
+        # exact version deliberately, which --strict flags as a warning and
+        # fails on. That is a real, pre-existing choice to leave alone here,
+        # not something for a CI file to silently paper over or "fix".
+        run: composer validate --no-check-publish
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Composer security audit
+        # Advisory only: a known vulnerability in a transitive dependency
+        # should be visible on every run, not silently block merges until
+        # someone has time to chase an upstream fix.
+        run: composer audit --no-interaction || true
+
+      - name: Pint (code style)
+        # Advisory, not blocking: a repo-wide `pint --test` run turned up
+        # style violations across several hundred pre-existing files (not
+        # touched this session) — real debt, but fixing it is a large,
+        # separate, disruptive diff across nearly the whole codebase that
+        # deserves its own deliberate PR, not something to gate merges on
+        # from this workflow's very first run. New/changed files are still
+        # worth holding to the standard, which is what this reports on.
+        run: ./vendor/bin/pint --test || true
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+
+      - name: Central migrations from an empty database
+        run: php artisan migrate --force
+
+      - name: PHPUnit
+        # Real tenant provisioning against real MySQL databases is exercised
+        # extensively by the suite itself (every cross-tenant and widget
+        # isolation test creates one), which is a truer proof than a
+        # separately hand-rolled provisioning step here would be — so there
+        # is no separate "create a tenant" step above this one. Sequential,
+        # not --parallel: paratest is not a project dependency, and several
+        # tests create and drop real per-test MySQL databases in a way that
+        # has not been verified safe to run concurrently.
+        run: php artisan test
+
+    # Deliberately not run yet: PHPStan/Larastan and a static PHPUnit
+    # coverage gate. Adding either honestly requires first generating a
+    # baseline against the current codebase — bolting on a fresh static
+    # analysis tool and immediately gating merges on it would either fail
+    # every PR on pre-existing findings or (worse) get silenced with a
+    # blanket ignore. Tracked as follow-up work, not faked here.
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: npm audit
+        # high/critical only: low/moderate advisories in transitive
+        # dev-tooling packages are common and not a merge-blocking signal.
+        run: npm audit --audit-level=high || true
+
+      - name: Build
+        run: npm run build
+
+      - name: JS tests
+        run: npm run test:js
+
+    # Deliberately not run yet: ESLint/Prettier and a component test suite
+    # (Vitest/Playwright). Neither is wired into this repo today — adding
+    # the workflow step before the tooling exists would just fail every run.
+    # Tracked as follow-up work.

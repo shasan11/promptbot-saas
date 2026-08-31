@@ -4,11 +4,11 @@ import { SectionCard } from '@/Components/UI/Card';
 import CopyButton from '@/Components/UI/CopyButton';
 import ConfirmDialog from '@/Components/UI/ConfirmDialog';
 import EngagementShell from '@/Components/Tenant/Engagement/EngagementShell';
+import ChannelTypeIcon from '@/Components/Tenant/Channels/ChannelTypeIcon';
+import { humanize } from '@/Lib/humanize';
 import { Head, router, usePage } from '@inertiajs/react';
-import { AlertTriangle, KeyRound, Pencil, Trash2 } from 'lucide-react';
+import { AlertTriangle, KeyRound, Lock, Pencil, ShieldCheck, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-
-const channelLabels = { whatsapp: 'WhatsApp', messenger: 'Messenger', instagram: 'Instagram', sms: 'SMS' };
 
 function Field({ label, children }) {
     return (
@@ -61,11 +61,16 @@ export default function Show({ channel, adapter, embedUrl, inboundWebhookUrl }) 
 
     return (
         <EngagementShell
-            title={channel.name}
-            description={`${channel.type.replaceAll('_', ' ')} channel`}
+            title={
+                <span className="inline-flex items-center gap-2.5">
+                    <ChannelTypeIcon type={channel.type} size="sm" />
+                    {channel.name}
+                </span>
+            }
+            description={`${humanize(channel.type)} channel`}
             actions={
                 <div className="flex items-center gap-2">
-                    <Badge tone={channel.status === 'active' ? 'brand' : channel.status === 'disabled' ? 'danger' : 'warning'}>{channel.status}</Badge>
+                    <Badge tone={channel.status === 'active' ? 'brand' : channel.status === 'disabled' ? 'danger' : 'warning'}>{humanize(channel.status)}</Badge>
                     {permissions.includes('channels.update') && <Button href={route('tenant.admin.channels.edit', channel.public_uuid)} variant="secondary" icon={Pencil}>Edit</Button>}
                     {permissions.includes('channels.delete') && <Button variant="danger" icon={Trash2} onClick={() => setRemoveOpen(true)}>Remove</Button>}
                 </div>
@@ -98,7 +103,19 @@ export default function Show({ channel, adapter, embedUrl, inboundWebhookUrl }) 
                         <Field label="Team">{channel.team?.name || 'None'}</Field>
                         <Field label="Assignee">{channel.default_assignee?.name || 'Unassigned'}</Field>
                         <Field label="Business hours">{channel.business_hours?.name || 'Always open'}</Field>
-                        <Field label="Credentials">{channel.credential ? `Encrypted · ${channel.credential.status}` : 'None stored'}</Field>
+                        <Field label="Credentials">
+                            {channel.credential ? (
+                                <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
+                                    <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2.25} />
+                                    Encrypted · {humanize(channel.credential.status)}
+                                </span>
+                            ) : (
+                                <span className="inline-flex items-center gap-1.5 text-slate-400">
+                                    <Lock className="h-3.5 w-3.5" strokeWidth={2.25} />
+                                    None stored
+                                </span>
+                            )}
+                        </Field>
                     </dl>
                 </SectionCard>
 
@@ -106,7 +123,7 @@ export default function Show({ channel, adapter, embedUrl, inboundWebhookUrl }) 
                     {adapter.capabilities.length ? (
                         <div className="flex flex-wrap gap-2">
                             {adapter.capabilities.map((capability) => (
-                                <Badge key={capability}>{capability.replaceAll('_', ' ')}</Badge>
+                                <Badge key={capability}>{humanize(capability)}</Badge>
                             ))}
                         </div>
                     ) : (
@@ -118,8 +135,8 @@ export default function Show({ channel, adapter, embedUrl, inboundWebhookUrl }) 
                     <SectionCard title="Email settings" description="The mailbox behind this channel, and where your provider should deliver mail.">
                         <dl className="grid gap-4 sm:grid-cols-2">
                             <Field label="Inbox">{channel.email_settings.inbox_address}</Field>
-                            <Field label="Incoming"><span className="capitalize">{channel.email_settings.incoming_provider}</span></Field>
-                            <Field label="Outgoing"><span className="capitalize">{channel.email_settings.outgoing_provider.replaceAll('_', ' ')}</span></Field>
+                            <Field label="Incoming">{humanize(channel.email_settings.incoming_provider)}</Field>
+                            <Field label="Outgoing">{humanize(channel.email_settings.outgoing_provider)}</Field>
                         </dl>
 
                         <div className="mt-5">
@@ -142,7 +159,7 @@ export default function Show({ channel, adapter, embedUrl, inboundWebhookUrl }) 
 
                 {['whatsapp', 'messenger', 'instagram', 'sms'].includes(channel.type) && (
                     <SectionCard
-                        title={`${channelLabels[channel.type]} webhook`}
+                        title={`${humanize(channel.type)} webhook`}
                         description={channel.type === 'sms'
                             ? 'Paste this URL into the Twilio Console, under this number\'s "A Message Comes In" setting.'
                             : "Paste this URL into Meta's webhook configuration for this product, along with the verify token you set when configuring this channel."}

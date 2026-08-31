@@ -17,7 +17,7 @@ class EmailChannelAdapter implements ChannelAdapter
 {
     public function type(): string { return 'email'; }
     public function available(): bool { return true; }
-    public function capabilities(): array { return ['inbound_webhook', 'outbound_email', 'html', 'cc', 'bcc', 'attachments', 'threading_headers']; }
+    public function capabilities(): array { return ['inbound_webhook', 'inbound_imap', 'outbound_email', 'html', 'cc', 'bcc', 'attachments', 'threading_headers']; }
 
     public function validateConfiguration(Channel $channel): array
     {
@@ -26,6 +26,10 @@ class EmailChannelAdapter implements ChannelAdapter
         if ($channel->emailSettings?->outgoing_provider === 'smtp') {
             $secret = $channel->credential?->encrypted_payload ?? [];
             if (empty($secret['host']) || empty($secret['username']) || empty($secret['password'])) $errors[] = 'Complete SMTP credentials are required.';
+        }
+        if ($channel->emailSettings?->incoming_provider === 'imap') {
+            $secret = $channel->credential?->encrypted_payload ?? [];
+            if (empty($secret['imap_host']) || empty($secret['imap_username']) || empty($secret['imap_password'])) $errors[] = 'Complete IMAP credentials are required.';
         }
         return $errors;
     }

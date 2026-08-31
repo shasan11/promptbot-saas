@@ -12,7 +12,7 @@ import useConfirm from '@/Lib/useConfirm';
 
 const empty = { name: '', provider: 'openai', enabled: false, api_key: '', base_url: '', organization: '', default_chat_model: '', default_fast_model: '', default_reasoning_model: '', default_embedding_model: '', temperature: 0.2, top_p: 1, max_tokens: 1200, pricing_currency: 'USD', input_cost_per_million: '', output_cost_per_million: '', cached_input_cost_per_million: '', reasoning_cost_per_million: '' };
 
-export default function Providers({ providers, catalogue, canManage }) {
+export default function Providers({ providers, catalogue, canManage, byokAllowed }) {
     const [confirm, confirmDialog] = useConfirm();
     const [editing, setEditing] = useState(null);
     const form = useForm(empty);
@@ -32,8 +32,9 @@ export default function Providers({ providers, catalogue, canManage }) {
 
     return (
         <AIShell title="AI providers" description="Connect tenant-owned model providers. Credentials are encrypted at rest and are never returned after save."
-            actions={canManage && editing && <Button variant="secondary" icon={Plus} onClick={reset}>New provider</Button>}>
-            {canManage && <SectionCard title={editing ? 'Edit provider' : 'Add provider'} description="A provider must pass its connection test before production agent deployment.">
+            actions={canManage && byokAllowed && editing && <Button variant="secondary" icon={Plus} onClick={reset}>New provider</Button>}>
+            {canManage && !byokAllowed && <SectionCard title="Bring-your-own-key providers are disabled" description="Your platform administrator has not enabled bring-your-own-key AI providers for this workspace. Existing providers can still be tested or removed." />}
+            {canManage && byokAllowed && <SectionCard title={editing ? 'Edit provider' : 'Add provider'} description="A provider must pass its connection test before production agent deployment.">
                 <form onSubmit={submit} className="space-y-5">
                     <div className="grid gap-4 sm:grid-cols-2">
                         <label className="text-sm font-medium text-slate-700">Display name<Input className="mt-1" value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} error={form.errors.name} required /></label>
@@ -71,7 +72,7 @@ export default function Providers({ providers, catalogue, canManage }) {
                         </div>
                         <div className="flex gap-2">
                             <Button size="sm" variant="secondary" icon={RefreshCw} onClick={() => router.post(route('tenant.admin.ai.providers.test', provider.public_uuid), {}, { preserveScroll: true })}>Test</Button>
-                            {canManage && <Button size="sm" variant="ghost" onClick={() => edit(provider)}>Edit</Button>}
+                            {canManage && byokAllowed && <Button size="sm" variant="ghost" onClick={() => edit(provider)}>Edit</Button>}
                             {canManage && <Button size="sm" variant="ghost" icon={Trash2} onClick={() => confirm({ title: `Delete ${provider.name}?`, consequence: 'Agents using this provider stop working until another one is assigned. Stored credentials are destroyed.', confirmation: provider.name, confirmLabel: 'Delete provider' }, () => router.delete(route('tenant.admin.ai.providers.destroy', provider.public_uuid), { preserveScroll: true }))}>Delete</Button>}
                         </div>
                     </div>

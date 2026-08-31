@@ -1,8 +1,8 @@
 # PromptBot
 
-PromptBot 1.0.0 is a self-hosted, multi-tenant omnichannel helpdesk built with Laravel 13, React, Inertia, and MySQL. It provides customer management, channels, unified inbox, tickets, tasks, deterministic automation, SLA, forms, portal/help center, CSAT, reporting, quality, workforce basics, and developer/security controls.
+PromptBot 1.0.0 is a self-hosted, multi-tenant omnichannel helpdesk built with Laravel 13, React, Inertia, and MySQL. It provides customer management, channels (email — including IMAP polling — web chat, WhatsApp, Messenger, Instagram, Telegram, SMS), unified inbox, tickets, tasks, deterministic automation, SLA, forms, portal/help center, CSAT, reporting, quality, workforce basics, and developer/security controls.
 
-PromptBot intentionally contains no AI-powered support behavior. It does not generate replies, classify, summarize, route, score sentiment, or automate decisions using AI.
+AI is a fully optional, tenant-scoped module (Neuron AI, multi-provider: OpenAI, Anthropic, Google Gemini, Mistral, xAI, Ollama, and OpenAI-compatible endpoints) — see [docs/AI_PLATFORM.md](docs/AI_PLATFORM.md). A workspace that never configures a provider gets the deterministic helpdesk with no AI behavior at all; nothing about installing or running PromptBot requires an AI provider key. Where AI is enabled, it drafts and can autonomously send grounded, cited replies under an explicit, multi-layer safety gate — it never executes a tool or sends a high-risk action without a server-owned policy decision, and autonomous sending is off by default at every layer.
 
 ## Documentation
 
@@ -17,6 +17,11 @@ PromptBot intentionally contains no AI-powered support behavior. It does not gen
 - [Website CMS and SEO](docs/CMS.md)
 - [Upgrade guide](docs/UPGRADING_TENANTS.md)
 - [Release checklist](docs/RELEASE_CHECKLIST.md)
+- [Tenant AI platform](docs/AI_PLATFORM.md)
+- [Security model](docs/SECURITY_MODEL.md)
+- [Queue architecture](docs/QUEUE_ARCHITECTURE.md)
+- [Outbound delivery](docs/OUTBOUND_DELIVERY.md)
+- [Troubleshooting](docs/TROUBLESHOOTING.md)
 - [Changelog](CHANGELOG.md)
 
 ## Development

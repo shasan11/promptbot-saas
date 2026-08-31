@@ -81,18 +81,16 @@ class WebChatController extends Controller
             'comment' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $conversation = Conversation::query()
-            ->where('channel_id', $widget->channel_id)
-            ->where('contact_id', $visitor->contact_id)
-            ->latest('last_message_at')
-            ->first();
-
-        if (! $conversation) {
+        // The session's own bound conversation only — never "the contact's
+        // latest conversation". A contact can be shared (the same email can
+        // legitimately reopen a session), but that never grants access to a
+        // conversation this session did not itself create.
+        if (! $visitor->conversation_id) {
             return $this->cors($request, response()->json(['message' => 'No conversation to rate.'], 404));
         }
 
         ConversationRating::updateOrCreate(
-            ['conversation_id' => $conversation->id],
+            ['conversation_id' => $visitor->conversation_id],
             ['contact_id' => $visitor->contact_id, 'score' => $data['score'], 'comment' => $data['comment'] ?? null, 'rated_at' => now()],
         );
 
@@ -107,7 +105,18 @@ class WebChatController extends Controller
         // ConversationReceived, and QueueConversationAnalysis dispatches the
         // reply job for every channel — dispatching again here would answer
         // the same message twice.
-        $message=$service->receive($widget->channel,$visitor->contact,['body'=>$data['body'],'external_id'=>'widget:'.$data['client_id'],'message_type'=>'text']); $visitor->update(['last_seen_at'=>now()]);
+        //
+        // `thread_reference` pins this to a conversation unique to this
+        // session's own uuid, never to "the contact's most recent open
+        // conversation". Two sessions created against the same contact (the
+        // same email used twice) therefore always land in two different
+        // conversations — sharing a contact for CRM purposes must never imply
+        // sharing conversation history or write access.
+        $message=$service->receive($widget->channel,$visitor->contact,['body'=>$data['body'],'external_id'=>'widget:'.$data['client_id'],'message_type'=>'text','thread_reference'=>'webchat-session:'.$visitor->public_uuid]);
+        if (! $visitor->conversation_id) {
+            $visitor->conversation_id = $message->conversation_id;
+        }
+        $visitor->last_seen_at=now(); $visitor->save();
         // 'id' must stay the numeric DB id, matching poll()'s shape: the widget
         // tracks the highest id it has rendered to ask for only newer messages
         // next time. Sending public_uuid here previously made that Math.max()
@@ -118,7 +127,10 @@ class WebChatController extends Controller
 
     public function poll(Request $request, string $key): JsonResponse
     {
-        $widget=$this->widget($request,$key); $visitor=$this->visitor($request,$widget); $conversation=Conversation::query()->where('channel_id',$widget->channel_id)->where('contact_id',$visitor->contact_id)->latest('last_message_at')->first();
+        $widget=$this->widget($request,$key); $visitor=$this->visitor($request,$widget);
+        // The session's own bound conversation only — see messages()/rate()
+        // for why a contact match must never substitute for this.
+        $conversation=$visitor->conversation_id?Conversation::query()->where('channel_id',$widget->channel_id)->where('id',$visitor->conversation_id)->first():null;
         // Always apply the id filter, never conditionally: when() skipped it
         // whenever $after was falsy (0, or an unparseable value cast to 0 by
         // ->integer()), which is exactly what let a malformed `after` value

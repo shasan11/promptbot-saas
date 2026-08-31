@@ -2,6 +2,8 @@
 
 PromptBot's AI module is tenant-scoped and optional. It uses Neuron AI for provider calls, structured output, streaming, multimodal content, tools, and embeddings while reusing PromptBot's knowledge permissions, connections, queues, roles, audit logs, and plan features.
 
+Supported providers: OpenAI, Anthropic, Google Gemini, Mistral AI, xAI (Grok), Ollama (local/self-hosted), and a generic OpenAI-compatible endpoint for anything else that speaks that wire format. Chat and embeddings are configured independently — a workspace can use one provider for customer replies and a different one for knowledge embeddings.
+
 ## Production setup
 
 1. Run `php artisan migrate --force` and `php artisan tenants:migrate --force`.
