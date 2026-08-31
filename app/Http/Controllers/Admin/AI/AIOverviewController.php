@@ -68,7 +68,7 @@ class AIOverviewController extends Controller
                 'is_enabled' => $provider->is_enabled,
                 'is_default' => $provider->id === $defaultProviderId,
             ])->values(),
-            'warnings' => $this->warnings($config, $providers, $defaultChatModel, $defaultEmbeddingModel),
+            'warnings' => $this->warnings($config, $providers, $defaultChatModel, $defaultEmbeddingModel, $estimatedCostThisMonth),
         ]);
     }
 
@@ -81,9 +81,14 @@ class AIOverviewController extends Controller
         }
     }
 
-    private function warnings(AIConfigResolver $config, $providers, ?string $defaultChatModel, ?string $defaultEmbeddingModel): array
+    private function warnings(AIConfigResolver $config, $providers, ?string $defaultChatModel, ?string $defaultEmbeddingModel, ?float $estimatedCostThisMonth): array
     {
         $warnings = [];
+        $budget = $config->monthlySpendWarningUsd();
+
+        if ($budget > 0 && $estimatedCostThisMonth !== null && $estimatedCostThisMonth >= $budget) {
+            $warnings[] = sprintf('Estimated AI spend this month ($%.2f) has reached the configured warning threshold ($%.2f).', $estimatedCostThisMonth, $budget);
+        }
 
         if (! $config->isEnabled()) {
             $warnings[] = 'All AI features are disabled.';

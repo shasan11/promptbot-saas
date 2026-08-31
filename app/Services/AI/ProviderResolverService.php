@@ -63,7 +63,7 @@ class ProviderResolverService
 
         return match ($config->provider) {
             'openai' => new OpenAIResponses($key, $model, $parameters, false, $http),
-            'anthropic' => new Anthropic($key, $model, max_tokens: (int) ($parameters['max_tokens'] ?? 1200), parameters: $parameters, httpClient: $http),
+            'anthropic' => new Anthropic($key, $model, max_tokens: (int) ($parameters['max_tokens'] ?? config('ai.model_parameters.max_tokens.default', 2048)), parameters: $parameters, httpClient: $http),
             'gemini' => new Gemini($key, $model, $parameters, $http),
             'mistral' => new Mistral($key, $model, $parameters, false, $http),
             'xai' => new Grok($key, $model, $parameters, false, $http),

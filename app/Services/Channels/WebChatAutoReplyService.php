@@ -140,6 +140,7 @@ class WebChatAutoReplyService
             // Otherwise they would be generated and then stripped, and
             // stripping is lossy in a way not generating them is not.
             inlineCitations: ! $behavior->hidesInlineCitations(),
+            history: $this->history($conversation),
         );
         $text = trim((string) ($answer['answer'] ?? ''));
 
@@ -214,6 +215,30 @@ class WebChatAutoReplyService
             needsHandoff: true,
             metadata: $metadata + ['reason' => $policy === KnowledgePolicy::Off ? 'no_knowledge_base' : 'no_generator_for_intent'],
         );
+    }
+
+    /**
+     * The last few turns before the message currently being answered, oldest
+     * first — so the model can resolve "it"/"that"/"the second one" instead
+     * of only ever seeing the latest message in isolation. The message being
+     * answered is excluded; the caller passes it separately as the question.
+     *
+     * @return array<int, array{role: string, content: string}>
+     */
+    private function history(Conversation $conversation): array
+    {
+        return $conversation->messages()
+            ->latest('id')
+            ->skip(1)
+            ->limit(8)
+            ->get(['direction', 'body'])
+            ->reverse()
+            ->map(fn ($message) => [
+                'role' => $message->direction === 'outbound' ? 'assistant' : 'user',
+                'content' => \Illuminate\Support\Str::limit(strip_tags((string) $message->body), 2000),
+            ])
+            ->values()
+            ->all();
     }
 
     private function queryFor(KnowledgeBase $base, string $searchText): RetrievalQuery

@@ -47,8 +47,17 @@ return [
     ],
 
     'model_parameters' => [
-        'temperature' => ['min' => 0.0, 'max' => 1.5, 'default' => 0.2],
-        'max_tokens' => ['min' => 64, 'max' => 8192, 'default' => 1200],
+        // 0.2 reads as near-deterministic/robotic in practice — good for
+        // classification, too flat for a reply a customer is meant to enjoy
+        // reading. 0.4 gives natural phrasing variation while the platform's
+        // own anti-fabrication rules (never invent facts, cite evidence) keep
+        // it grounded regardless of temperature — the risk knob here is
+        // phrasing, not facts.
+        'temperature' => ['min' => 0.0, 'max' => 1.5, 'default' => 0.4],
+        // 1200 visibly clipped longer or multi-part answers. 2048 gives real
+        // headroom without inviting padding — length is still governed by the
+        // voice/style instructions, not by how many tokens are available.
+        'max_tokens' => ['min' => 64, 'max' => 8192, 'default' => 2048],
         'top_p' => ['min' => 0.0, 'max' => 1.0, 'default' => 1.0],
     ],
 

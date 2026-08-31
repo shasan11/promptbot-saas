@@ -46,9 +46,15 @@ class KnowledgeAnswerService
      *                                 punctuation and occasionally left orphan
      *                                 brackets. Not asking for them is both
      *                                 cleaner and one fewer lossy step.
+     * @param  array<int, array{role: string, content: string}>  $history  Prior
+     *                                 turns, oldest first, role `user`/`assistant`.
+     *                                 Without this the model answers a follow-up
+     *                                 like "how much does it cost?" with no idea
+     *                                 what "it" refers to, even though retrieval
+     *                                 itself was already rewritten with context.
      * @return array<string, mixed>
      */
-    public function answer(RetrievalOutcome $outcome, string $question, ?string $styleInstruction = null, bool $inlineCitations = true): array
+    public function answer(RetrievalOutcome $outcome, string $question, ?string $styleInstruction = null, bool $inlineCitations = true, array $history = []): array
     {
         if ($outcome->isEmpty()) {
             return [
@@ -61,7 +67,7 @@ class KnowledgeAnswerService
 
         if ($this->features->isEnabled(self::FEATURE_KEY)) {
             try {
-                return $this->generate($outcome, $question, $styleInstruction, $inlineCitations);
+                return $this->generate($outcome, $question, $styleInstruction, $inlineCitations, $history);
             } catch (AIException $exception) {
                 report($exception);
                 // Fall through to the extractive preview — a broken provider
@@ -74,21 +80,43 @@ class KnowledgeAnswerService
             : 'Preview is grounded only in retrieved excerpts and does not call a chat model.');
     }
 
-    /** @return array<string, mixed> */
-    private function generate(RetrievalOutcome $outcome, string $question, ?string $styleInstruction = null, bool $inlineCitations = true): array
+    /**
+     * @param  array<int, array{role: string, content: string}>  $history
+     * @return array<string, mixed>
+     */
+    private function generate(RetrievalOutcome $outcome, string $question, ?string $styleInstruction = null, bool $inlineCitations = true, array $history = []): array
     {
+        $messages = [
+            new ChatMessage('system', trim($this->systemPrompt($inlineCitations).($styleInstruction ? "\n\nStyle for this workspace:\n".$styleInstruction : ''))),
+        ];
+
+        // Real prior turns, not a flattened transcript, so the model can
+        // actually resolve "it"/"that"/"the second one" against what was
+        // said rather than guessing from the rewritten search query alone.
+        foreach ($history as $turn) {
+            $role = ($turn['role'] ?? '') === 'assistant' ? 'assistant' : 'user';
+            $content = trim((string) ($turn['content'] ?? ''));
+
+            if ($content !== '') {
+                $messages[] = new ChatMessage($role, $content);
+            }
+        }
+
+        $messages[] = new ChatMessage('user', "Context:\n{$outcome->context}\n\nQuestion: {$question}");
+
         $result = $this->ai->forPurpose(AIPurpose::RagAnswer)->chat(new ChatRequest(
-            messages: [
-                new ChatMessage('system', trim($this->systemPrompt($inlineCitations).($styleInstruction ? "\n\nStyle for this workspace:\n".$styleInstruction : ''))),
-                new ChatMessage('user', "Context:\n{$outcome->context}\n\nQuestion: {$question}"),
-            ],
+            messages: $messages,
             // 0.2 read as near-extractive in practice — the model leaned on
             // copying the context's own wording instead of paraphrasing it.
-            // 0.4 gives it room to write a natural sentence while the system
-            // prompt's explicit "never invent" / "cite everything" rules keep
-            // it grounded; the risk knob here is phrasing, not facts.
-            temperature: 0.4,
-            maxTokens: 700,
+            // 0.5 gives it room to write a natural, conversational sentence
+            // while the system prompt's explicit "never invent" / "cite
+            // everything" rules keep it grounded; the risk knob here is
+            // phrasing, not facts.
+            temperature: 0.5,
+            // 700 clipped multi-part or genuinely detailed answers. 1500
+            // gives real headroom without inviting padding — the system
+            // prompt's own "keep it short" instruction still governs length.
+            maxTokens: 1500,
         ));
 
         return [
@@ -170,6 +198,12 @@ class KnowledgeAnswerService
             - Keep it short. One or two sentences for a simple question. Use a
               short list only when the question genuinely calls for one (e.g.
               "what are my options").
+            - If the customer's message asks more than one distinct question,
+              or bundles a request in with a question, address every part of
+              it — do not answer only the first thing they asked and drop the
+              rest. Use conversation history above to resolve anything the
+              latest message refers to but does not restate (a pronoun, "the
+              second one," "that plan," and similar).
 
             What you may claim:
             - Only state facts that are actually supported by the reference

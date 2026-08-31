@@ -28,6 +28,21 @@ class AgentConfigurationService
     /** @param array<string, mixed> $data */
     public function create(array $data, User $actor): Agent
     {
+        // The plan's own count, not TenantFeatureService::canConsume()'s
+        // cache-based meter — nothing increments that counter for agents, and
+        // a "how many X currently exist" limit has to reflect deletions too,
+        // which a one-way usage counter never would. This mirrors how every
+        // other count-based quota in this codebase (knowledge bases,
+        // documents) is actually enforced: a live count against the plan's
+        // declared limit for the feature.
+        $limit = $this->features->limit('ai_agents');
+
+        if ($limit !== null && Agent::query()->count() >= $limit) {
+            throw ValidationException::withMessages([
+                'name' => "This workspace's plan allows up to {$limit} AI agent(s). Delete an existing agent or upgrade the plan to create another.",
+            ]);
+        }
+
         $agent = Agent::query()->create($this->payload($data) + [
             'agent_key' => $this->uniqueKey($data['name']), 'created_by' => $actor->id, 'updated_by' => $actor->id,
         ]);

@@ -19,8 +19,8 @@ const defaults = {
         "You are a careful support assistant. Help the user using only verified workspace context. Be concise, professional, and transparent when information is missing.",
     provider_config_id: "",
     model: "",
-    temperature: 0.2,
-    max_tokens: 1200,
+    temperature: 0.4,
+    max_tokens: 2048,
     reasoning_effort: "off",
     deployment_mode: "copilot",
     require_citations: true,
@@ -292,8 +292,8 @@ export default function Agents({
         form.setData({
             ...defaults,
             ...agent,
-            temperature: agent.model_parameters?.temperature ?? 0.2,
-            max_tokens: agent.model_parameters?.max_tokens ?? 1200,
+            temperature: agent.model_parameters?.temperature ?? 0.4,
+            max_tokens: agent.model_parameters?.max_tokens ?? 2048,
             reasoning_effort: agent.model_parameters?.reasoning_effort ?? "off",
         });
     };

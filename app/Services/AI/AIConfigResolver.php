@@ -68,4 +68,15 @@ class AIConfigResolver
     {
         return (bool) ($this->settings->get('ai', 'allow_byok', false));
     }
+
+    /** 0 means unlimited/no warning, matching the settings field's own label. */
+    public function monthlySpendWarningUsd(): float
+    {
+        return (float) ($this->settings->get('ai', 'monthly_budget_usd', 0));
+    }
+
+    public function usageRetentionDays(): int
+    {
+        return (int) ($this->settings->get('ai', 'usage_retention_days', 90));
+    }
 }

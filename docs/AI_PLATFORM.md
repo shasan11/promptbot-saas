@@ -22,6 +22,17 @@ The playground uses a real Neuron stream over authenticated tenant SSE. A succes
 
 Reasoning effort is an Agent-level safe parameter. PromptBot maps it to the selected provider's supported request shape and does not expose model chain-of-thought. Streaming only emits a generic reasoning status.
 
+## Conversation quality
+
+Two customer-facing reply paths generate against real conversation history now, not a flattened transcript string:
+
+- **Agent/inbox replies** (`InboxCopilotService` → `TenantAgentRuntime`): the last 10 turns (30 with agent memory enabled) are sent as actual alternating user/assistant messages, the same shape every major chat model is trained on, instead of one message containing lines like `"INBOUND | Jane: ..."` the model had to parse out of prose. Older turns beyond that window fold into the system prompt as a labelled, untrusted summary (`ResponseInstructionComposer::historyLayer()`) rather than being dropped silently.
+- **Widget knowledge answers** (`KnowledgeAnswerService`, used when no Agent is deployed): previously sent only `system + "Context: ... Question: {latest message}"` with zero prior turns — a follow-up like "how much does it cost?" had no way to resolve "it." The last 8 turns are now included as real messages before the grounded question.
+
+Both paths' system prompts now explicitly instruct the model to address every distinct question in a compound message rather than answering only the first part and dropping the rest.
+
+`config('ai.model_parameters')` defaults moved from `temperature: 0.2, max_tokens: 1200` to `temperature: 0.4, max_tokens: 2048` — 0.2 read as near-deterministic and produced flatter, more repetitive phrasing than a customer-facing assistant should have; 1200 tokens visibly clipped longer or multi-part answers. The anti-fabrication rules (never invent facts, cite evidence, say when unsure) are unrelated to temperature and are unchanged — the risk knob moved is phrasing, not facts. Every Agent keeps its own explicit `model_parameters` set at creation, so this only changes the value new agents start from and the platform-wide clamp range in `config/ai.php`.
+
 ## Autonomous reply safety
 
 Autonomous replies are off by default. Enabling them requires all of the following:

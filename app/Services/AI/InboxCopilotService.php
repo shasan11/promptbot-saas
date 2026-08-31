@@ -58,6 +58,9 @@ class InboxCopilotService
         $context = null;
         $ground = false;
         $question = null;
+        $history = [];
+        $historicalSummary = null;
+        $input = $request."\n\nConversation transcript:\n".$transcript;
 
         if ($operation === 'draft') {
             $question = $conversation->messages()->where('direction', 'inbound')->latest('id')->value('body');
@@ -76,11 +79,19 @@ class InboxCopilotService
                 ? $options['context']
                 : GenerationContext::forCustomer($behavior, $intent);
             $ground = $this->knowledge->shouldRetrieve($context->knowledgePolicy, $intent);
+
+            // Real turns instead of a flattened blob: the model reads a
+            // reply-worthy conversation the way ChatGPT/Gemini do, rather
+            // than having to parse "INBOUND | Name: ..." prose out of a
+            // single message. `$input` becomes just the message being
+            // replied to; everything before it is real history.
+            [$history, $historicalSummary] = $this->structuredHistory($conversation, $agent);
+            $input = (string) $question;
         }
 
         $result = $this->runtime->chat(
             $agent,
-            $request."\n\nConversation transcript:\n".$transcript,
+            $input,
             $actor,
             'inbox_copilot',
             $operation,
@@ -92,6 +103,8 @@ class InboxCopilotService
             // prompt rather than under what the customer actually asked.
             retrievalQuery: $ground ? $this->retrievalQuestion($conversation) : null,
             context: $context,
+            history: $history,
+            historicalSummary: $historicalSummary,
         );
         $suggestion = Suggestion::query()->where('public_uuid', $result['suggestion_uuid'])->firstOrFail();
         $suggestion->forceFill(['resource_type' => Conversation::class, 'resource_id' => $conversation->id, 'conversation_id' => $conversation->id, 'message_id' => $conversation->messages()->latest()->value('id'), 'type' => $operation])->save();
@@ -171,6 +184,41 @@ class InboxCopilotService
             ?? Agent::query()->where('status', 'active')->orderBy('id')->first();
         if (! $agent) throw ValidationException::withMessages(['agent' => 'Deploy an AI agent before using the inbox copilot.']);
         return $agent;
+    }
+
+    /**
+     * The same window and memory rules as `transcript()`, but as real turns
+     * instead of a flattened string, and with the message being replied to
+     * excluded (the caller sends that separately as the current input).
+     *
+     * @return array{0: array<int, array{role: string, content: string}>, 1: ?string}
+     */
+    private function structuredHistory(Conversation $conversation, Agent $agent): array
+    {
+        $insight = $conversation->aiInsight()->first();
+        $limit = $agent->memory_enabled ? 30 : 10;
+        $query = $conversation->messages()->latest();
+        if ($agent->memory_enabled && $agent->memory_strategy === 'recent_with_summary' && $insight?->summary_until_message_id) {
+            $query->where('id', '>', $insight->summary_until_message_id);
+        }
+
+        $messages = $query->limit($limit)->get()->reverse()->values();
+        $lastInboundId = $messages->where('direction', 'inbound')->last()?->id;
+
+        $history = $messages
+            ->reject(fn ($message) => $message->id === $lastInboundId)
+            ->map(fn ($message) => [
+                'role' => $message->direction === 'outbound' ? 'assistant' : 'user',
+                'content' => Str::limit(strip_tags((string) $message->body), 5000),
+            ])
+            ->values()
+            ->all();
+
+        $summary = ($agent->memory_enabled && $agent->memory_strategy === 'recent_with_summary' && filled($insight?->summary))
+            ? $insight->summary
+            : null;
+
+        return [$history, $summary];
     }
 
     private function transcript(Conversation $conversation, Agent $agent): string
