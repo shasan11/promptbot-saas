@@ -66,7 +66,9 @@ Route::prefix('account')->name('portal.')->middleware('portal.enabled')->group(f
         Route::get('billing/invoices', [BillingController::class, 'invoices'])->name('billing.invoices');
         Route::get('billing/invoices/{invoice}', [BillingController::class, 'invoice'])->name('billing.invoices.show');
         Route::get('billing/invoices/{invoice}/download', [BillingController::class, 'downloadInvoice'])->name('billing.invoices.download');
-        Route::post('billing/invoices/{invoice}/pay', [BillingController::class, 'payInvoice'])->name('billing.invoices.pay');
+        Route::post('billing/invoices/{invoice}/pay', [BillingController::class, 'payInvoice'])->middleware('throttle:10,1')->name('billing.invoices.pay');
+        Route::get('billing/checkout/{attempt}', [BillingController::class, 'checkoutForm'])->name('billing.checkout.form');
+        Route::get('billing/checkout/{attempt}/return', [BillingController::class, 'checkoutReturn'])->middleware('throttle:30,1')->name('billing.checkout.return');
         Route::get('billing/payments', [BillingController::class, 'payments'])->name('billing.payments');
         Route::post('billing/payments/{payment}/retry', [BillingController::class, 'retryPayment'])->name('billing.payments.retry');
         Route::get('billing/payment-methods', [BillingController::class, 'paymentMethods'])->name('billing.payment-methods');

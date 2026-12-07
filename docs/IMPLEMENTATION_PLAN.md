@@ -223,6 +223,12 @@ Each connector implements `testConnection`, `discoverResources`, `sync` and `exe
 
 **Goal:** customers can pay invoices online and invoices are marked paid automatically.
 
+> **Status (2026-12-07):** 3.1 and 3.2 are done for all four providers, plus failed-payment retry and the gateway list from 3.3. Left: saved payment methods, automatic renewal charging, provider refunds, and a sandbox run per provider. The "Today" notes below describe the code before this work. Decisions made while building it:
+> - **One credential set** (the default gateway's), reusing the existing fields: public key = PayPal client ID or eSewa product code; secret key; webhook secret = Stripe `whsec_…` or PayPal webhook ID. A new **Gateway mode** setting picks sandbox or live endpoints.
+> - **Return pages confirm too.** Every gateway has `confirm()`, a server-to-server check (Stripe session, PayPal capture, Khalti lookup, eSewa status API), used on the customer's return and by `billing:reconcile-payments`. Webhooks are still verified and used where the provider has them. Nothing from the return URL is trusted.
+> - **One record per payment.** Every confirmation becomes a normalized event with ID `{reference}:{status}` and a canonical payload, so the same result from the webhook, the return page and reconciliation is stored once.
+> - **The `X-PromptBot-Signature` format was removed**: no provider sends it, and the webhook secret field now holds provider-specific values.
+
 **Today.**
 - Stripe, PayPal, Khalti and eSewa can be chosen as the default gateway in [SettingsController.php](../app/Http/Controllers/Admin/SettingsController.php), with public key, secret key and webhook secret fields.
 - Portal "Pay" (`portal.billing.invoices.pay`, see [routes/portal.php](../routes/portal.php)) calls [PaymentAttemptService.php](../app/Services/Platform/PaymentAttemptService.php), which only creates a `requires_action` row with the text "Continue in the configured payment provider checkout". No checkout session or redirect is created.

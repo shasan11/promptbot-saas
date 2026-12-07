@@ -90,17 +90,21 @@ Known gaps after this step:
 
 **Goal:** customers can pay invoices online.
 
-Stripe, PayPal, Khalti and eSewa can be selected in [SettingsController.php](../app/Http/Controllers/Admin/SettingsController.php), but portal "Pay" only records a `requires_action` attempt ([PaymentAttemptService.php](../app/Services/Platform/PaymentAttemptService.php)). The webhook accepts only PromptBot's own HMAC format ([PaymentWebhookService.php](../app/Services/Platform/PaymentWebhookService.php)).
+**Status (2026-12-07):** checkout and confirmation work for all four providers against faked provider APIs; none has been tried in a real sandbox yet. Saved payment methods are next. See [BILLING_ARCHITECTURE.md](BILLING_ARCHITECTURE.md).
 
-- [ ] Checkout adapter interface: create a checkout session and redirect URL per provider.
-- [ ] Native webhook adapters that verify each provider's signature and translate events into the existing normalized format.
-- [ ] Providers:
-  - [ ] Stripe
-  - [ ] PayPal
-  - [ ] Khalti
-  - [ ] eSewa
-- [ ] Saved payment methods and failed-payment retry through the real provider.
-- [ ] Hide gateways in settings that have no adapter.
+- [x] Checkout adapter interface ([PaymentGateway.php](../app/Contracts/Billing/PaymentGateway.php)): "Pay invoice" opens the provider's checkout and sends the customer there.
+- [x] Native webhook verification (Stripe signature, PayPal verification API), translated into the existing normalized, idempotent recording. The PromptBot-only `X-PromptBot-Signature` format was removed.
+- [x] Providers:
+  - [x] Stripe (Checkout Session)
+  - [x] PayPal (Orders v2, captured on return)
+  - [x] Khalti (ePayment, confirmed by lookup; NPR)
+  - [x] eSewa (ePay v2 signed form, confirmed by status API; NPR)
+- [x] Return page in the portal, and `billing:reconcile-payments` every 10 minutes for customers who never come back.
+- [x] Failed-payment retry opens a new checkout.
+- [x] Settings: "Gateway mode" (sandbox or live), per-provider field help, and the gateway list comes from the adapters.
+- [ ] Saved payment methods through the provider (for example a Stripe SetupIntent). The page still accepts an opaque token without a provider call.
+- [ ] Automatic charging of renewal invoices with a saved method.
+- [ ] Refunds through the provider API (refunds are still recorded by hand).
 
 **Done when:** an invoice can be paid end to end in each provider's sandbox and is automatically marked paid.
 

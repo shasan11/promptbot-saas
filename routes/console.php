@@ -90,6 +90,8 @@ Schedule::command('webhooks:deliver')->everyMinute()->withoutOverlapping(5)->run
 Schedule::command('cms:publish-scheduled')->everyMinute()->withoutOverlapping(5)->runInBackground();
 Schedule::command('portal:send-subscription-reminders')->dailyAt('09:00')->withoutOverlapping(30)->runInBackground();
 Schedule::command('subscriptions:process-lifecycle')->hourly()->withoutOverlapping(55)->runInBackground();
+// Khalti and eSewa have no webhooks: confirm checkouts whose customer never came back.
+Schedule::command('billing:reconcile-payments')->everyTenMinutes()->withoutOverlapping(10)->runInBackground();
 
 // Was implemented but never wired to the scheduler, so approvals never
 // actually expired and retained AI logs never actually purged in

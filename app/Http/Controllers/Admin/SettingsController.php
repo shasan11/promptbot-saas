@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\PlatformSetting;
+use App\Services\Billing\PaymentGatewayManager;
 use App\Services\Connections\OAuth\OAuthClientResolver;
 use App\Services\Platform\AuditLogService;
 use App\Services\Platform\PlatformSettingsService;
@@ -322,18 +323,17 @@ class SettingsController extends Controller
                 'title' => 'Payments',
                 'description' => 'Gateway defaults, invoice numbering, tax, and encrypted provider credentials.',
                 'fields' => [
-                    'default_gateway' => ['label' => 'Default gateway', 'type' => 'select', 'rules' => ['sometimes', 'required', 'in:manual,stripe,paypal,khalti,esewa'], 'options' => [
-                        ['value' => 'manual', 'label' => 'Manual'],
-                        ['value' => 'stripe', 'label' => 'Stripe'],
-                        ['value' => 'paypal', 'label' => 'PayPal'],
-                        ['value' => 'khalti', 'label' => 'Khalti'],
-                        ['value' => 'esewa', 'label' => 'eSewa'],
-                    ]],
+                    'default_gateway' => ['label' => 'Default gateway', 'type' => 'select', 'rules' => ['sometimes', 'required', 'in:manual,'.implode(',', array_keys(PaymentGatewayManager::GATEWAYS))], 'options' => app(PaymentGatewayManager::class)->options(),
+                        'help' => 'Webhook URL for Stripe and PayPal: '.rtrim((string) config('app.url'), '/').'/billing/webhooks/{gateway}. Khalti and eSewa need none. Webhook secret: Stripe signing secret (whsec_…) or PayPal webhook ID.'],
+                    'gateway_mode' => ['label' => 'Gateway mode', 'type' => 'select', 'rules' => ['sometimes', 'required', 'in:sandbox,live'], 'options' => [
+                        ['value' => 'sandbox', 'label' => 'Sandbox (test payments)'],
+                        ['value' => 'live', 'label' => 'Live'],
+                    ], 'help' => 'PayPal, Khalti and eSewa endpoints. Stripe follows its key (sk_test_ or sk_live_).'],
                     'invoice_prefix' => ['label' => 'Invoice prefix', 'rules' => ['sometimes', 'required', 'string', 'max:20'], 'placeholder' => 'INV'],
                     'tax_rate' => ['label' => 'Default tax rate (%)', 'type' => 'number', 'rules' => ['sometimes', 'required', 'numeric', 'min:0', 'max:100']],
-                    'gateway_public_key' => ['label' => 'Gateway public key', 'rules' => ['sometimes', 'nullable', 'string', 'max:2048']],
+                    'gateway_public_key' => ['label' => 'Gateway public key / client ID', 'rules' => ['sometimes', 'nullable', 'string', 'max:2048'], 'help' => 'PayPal: REST app client ID. eSewa: merchant (product) code. Not used by Stripe or Khalti.'],
                     'gateway_secret_key' => ['label' => 'Gateway secret key', 'type' => 'password', 'sensitive' => true, 'rules' => ['sometimes', 'nullable', 'string', 'max:4096']],
-                    'gateway_webhook_secret' => ['label' => 'Webhook signing secret', 'type' => 'password', 'sensitive' => true, 'rules' => ['sometimes', 'nullable', 'string', 'max:4096']],
+                    'gateway_webhook_secret' => ['label' => 'Webhook signing secret / webhook ID', 'type' => 'password', 'sensitive' => true, 'rules' => ['sometimes', 'nullable', 'string', 'max:4096']],
                 ],
             ],
             'billing' => [

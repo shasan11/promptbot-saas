@@ -5,7 +5,10 @@ namespace App\Http\Controllers\Portal;
 use App\Models\Invoice;
 use App\Models\Subscription;
 use App\Models\Payment;
+use App\Models\PaymentAttempt;
 use App\Models\PortalPaymentMethod;
+use App\Services\Billing\PaymentGatewayException;
+use App\Services\Billing\PaymentGatewayManager;
 use App\Models\CustomerAccountActivity;
 use App\Services\Platform\CustomerPortalService;
 use App\Services\Platform\PlatformSettingsService;
@@ -74,22 +77,68 @@ class BillingController extends PortalController
         ]);
     }
 
-    public function payInvoice(Request $request, Invoice $invoice, PaymentAttemptService $attempts): RedirectResponse
+    public function payInvoice(Request $request, Invoice $invoice, PaymentAttemptService $attempts): HttpResponse
     {
         $this->authorize('view', $invoice);
         abort_if(in_array($invoice->status, ['paid', 'void'], true), 422, 'This invoice cannot be paid.');
         $data = $request->validate(['idempotency_key' => ['required', 'uuid']]);
-        $attempt = $attempts->forInvoice($invoice->customerAccount, $invoice, $data['idempotency_key']);
-        return back()->with('status', data_get($attempt->metadata, 'instruction', 'Payment attempt created.'));
+
+        return $this->startCheckout(fn () => $attempts->forInvoice($invoice->customerAccount, $invoice, $data['idempotency_key']), 'Payment attempt created.');
     }
 
-    public function retryPayment(Request $request, Payment $payment, PaymentAttemptService $attempts): RedirectResponse
+    public function retryPayment(Request $request, Payment $payment, PaymentAttemptService $attempts): HttpResponse
     {
         $this->authorize('view', $payment);
         abort_unless($payment->status === 'failed' && $payment->invoice, 422, 'Only failed invoice payments can be retried.');
         $data = $request->validate(['idempotency_key' => ['required', 'uuid']]);
-        $attempt = $attempts->forInvoice($payment->customerAccount, $payment->invoice, $data['idempotency_key'], $payment);
-        return back()->with('status', data_get($attempt->metadata, 'instruction', 'Payment retry created.'));
+
+        return $this->startCheckout(fn () => $attempts->forInvoice($payment->customerAccount, $payment->invoice, $data['idempotency_key'], $payment), 'Payment retry created.');
+    }
+
+    /**
+     * eSewa takes a POSTed form: this page submits it.
+     */
+    public function checkoutForm(PaymentAttempt $attempt): Response
+    {
+        $this->authorizeAttempt($attempt);
+        $checkout = (array) data_get($attempt->metadata, 'checkout', []);
+        abort_unless($attempt->status === 'requires_action' && filled($checkout['form_action'] ?? null), 404);
+
+        return Inertia::render('Portal/Billing/CheckoutForm', [
+            'provider' => app(PaymentGatewayManager::class)->for($attempt->provider)?->label(),
+            'action' => $checkout['form_action'],
+            'fields' => $checkout['form_fields'] ?? [],
+        ]);
+    }
+
+    /**
+     * Where the provider sends the customer back. Nothing in this URL is
+     * trusted: the payment is looked up with the provider, server to
+     * server (as the webhook and `billing:reconcile-payments` also do),
+     * and the invoice is marked paid only from that answer.
+     */
+    public function checkoutReturn(Request $request, PaymentAttempt $attempt, PaymentGatewayManager $gateways, PaymentAttemptService $attempts): Response
+    {
+        $this->authorizeAttempt($attempt);
+        $gateway = $gateways->for($attempt->provider);
+        $canceled = $request->query('result') === 'cancel';
+
+        if ($gateway && ! in_array($attempt->status, ['succeeded', 'canceled'], true)) {
+            try {
+                $result = $gateway->confirm($attempt, $request);
+                $attempt = $result ? $attempts->complete($attempt, $result) : ($canceled ? $attempts->cancel($attempt) : $attempt);
+            } catch (PaymentGatewayException $exception) {
+                report($exception);
+            }
+        }
+
+        return Inertia::render('Portal/Billing/CheckoutReturn', [
+            'status' => $attempt->status,
+            'provider' => $gateway?->label(),
+            'amount' => $attempt->amount,
+            'currency' => $attempt->currency,
+            'invoice' => $attempt->invoice?->only(['id', 'number', 'status']),
+        ]);
     }
 
     public function payments(Request $request): Response
@@ -220,6 +269,43 @@ class BillingController extends PortalController
         $this->authorize('update', $subscription);
         $coupons->remove($subscription);
         return back()->with('status', 'Coupon removed.');
+    }
+
+    /**
+     * Sends the customer to the provider's checkout, or back with the
+     * manual-payment instruction.
+     *
+     * @param  callable(): PaymentAttempt  $create
+     */
+    private function startCheckout(callable $create, string $fallback): HttpResponse
+    {
+        try {
+            $attempt = $create();
+        } catch (PaymentGatewayException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
+
+        $checkout = (array) data_get($attempt->metadata, 'checkout', []);
+
+        if ($attempt->status === 'requires_action' && filled($checkout['redirect_url'] ?? null)) {
+            return Inertia::location($checkout['redirect_url']);
+        }
+
+        if ($attempt->status === 'requires_action' && filled($checkout['form_action'] ?? null)) {
+            return Inertia::location(route('portal.billing.checkout.form', $attempt));
+        }
+
+        if ($attempt->status === 'succeeded') {
+            return back()->with('status', 'This payment has already been received.');
+        }
+
+        return back()->with('status', data_get($attempt->metadata, 'instruction', $fallback));
+    }
+
+    private function authorizeAttempt(PaymentAttempt $attempt): void
+    {
+        abort_unless($attempt->invoice, 404);
+        $this->authorize('view', $attempt->invoice);
     }
 
     private function scopeVisibleInvoices($query, Request $request)

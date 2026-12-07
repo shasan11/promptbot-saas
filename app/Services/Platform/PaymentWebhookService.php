@@ -18,14 +18,26 @@ class PaymentWebhookService
         private readonly PortalNotificationService $notifications,
     ) {}
 
-    public function verify(string $provider, string $rawPayload, string $signature): bool
+    /**
+     * Records a payment result a gateway confirmed (a verified webhook, a
+     * return-page lookup or reconciliation). The event ID is the payment
+     * reference plus status, so the same result arriving by two paths, or a
+     * replayed webhook, is recorded once.
+     */
+    public function record(string $provider, string $invoiceNumber, array $result): PaymentWebhookEvent
     {
-        $configuredProvider = (string) $this->settings->get('payment', 'default_gateway', 'manual');
-        $secret = (string) $this->settings->get('payment', 'gateway_webhook_secret', '');
-        if ($provider !== $configuredProvider || $provider === 'manual' || $secret === '') return false;
-        $provided = str_starts_with($signature, 'sha256=') ? substr($signature, 7) : $signature;
+        $payload = [
+            'id' => $result['reference'].':'.$result['status'],
+            'type' => 'payment.'.$result['status'],
+            'invoice_number' => $invoiceNumber,
+            'payment_reference' => (string) $result['reference'],
+            'status' => (string) $result['status'],
+            'amount' => round((float) $result['amount'], 2),
+            'currency' => strtoupper((string) $result['currency']),
+            'failure_reason' => $result['failure_reason'] ?? null,
+        ];
 
-        return hash_equals(hash_hmac('sha256', $rawPayload, $secret), strtolower(trim($provided)));
+        return $this->handle($provider, $payload, json_encode($payload));
     }
 
     public function handle(string $provider, array $payload, string $rawPayload): PaymentWebhookEvent

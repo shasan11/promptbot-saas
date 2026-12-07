@@ -36,7 +36,20 @@ Controllers authorize the subscription and delegate lifecycle rules to `Subscrip
 
 Stored portal payment methods contain provider references and display-safe metadata only. Raw card numbers or secrets are never stored. Provider-backed methods can be added from an opaque client-side token, made default, or removed. The manual gateway instead presents remittance/support instructions. Payment and retry clicks create one `payment_attempts` row per account/invoice/idempotency key.
 
-Provider adapters post normalized events to `/billing/webhooks/{provider}` with an `X-PromptBot-Signature` HMAC-SHA256 signature over the raw JSON body. Required normalized fields are `id`, `type`, `invoice_number`, `payment_reference`, `status`, `amount`, and `currency`; failed events may add `failure_reason`. Event IDs and payload hashes are persisted in `payment_webhook_events`, making retries idempotent and rejecting event-ID reuse with a changed payload. Provider checkout adapters remain responsible for translating their native event format into this boundary.
+Online payment goes through one gateway adapter per provider (`app/Services/Billing/Gateways`, interface `App\Contracts\Billing\PaymentGateway`), chosen by **Default gateway** in Admin > Settings > Payments. "Pay invoice" creates the attempt, opens the provider's checkout and sends the customer there (eSewa through an auto-submitted signed form). The attempt stores the provider's reference (Stripe Checkout Session, PayPal order, Khalti `pidx`, eSewa `transaction_uuid`).
+
+An invoice is marked paid only from what the provider confirms:
+
+| Provider | Confirmed by | Settings |
+|---|---|---|
+| Stripe | `checkout.session.*` webhooks to `/billing/webhooks/stripe`, verified with `Stripe-Signature`; the session is also read when the customer returns | secret key `sk_…`; webhook secret `whsec_…` |
+| PayPal | the order is captured when the customer returns; `PAYMENT.CAPTURE.*` webhooks to `/billing/webhooks/paypal` are verified with PayPal's verify-webhook-signature API | public key = client ID; secret key = client secret; webhook secret = webhook ID |
+| Khalti | server-side lookup of the `pidx` (no webhooks) | secret key |
+| eSewa | the return `data` signature, then eSewa's status API (no webhooks) | public key = product code; secret key = merchant secret |
+
+**Gateway mode** (sandbox or live) picks the PayPal, Khalti and eSewa endpoints; Stripe follows its key. Khalti and eSewa take NPR only. The return page never trusts its query string; `billing:reconcile-payments` (every 10 minutes) asks the provider about checkouts whose customer never came back or whose webhook was missed.
+
+Every confirmation, whichever path it arrives by, goes through `PaymentWebhookService::record()` as a normalized event with the ID `{reference}:{status}`. Event IDs and payload hashes are persisted in `payment_webhook_events`, so a replayed webhook, or the same payment reported by the webhook and the return page, is recorded once. Amount and currency are checked against the invoice. A webhook with a bad signature is answered 401 and logged.
 
 Portal invoice detail includes billing snapshots, item-level workspace attribution, discounts, tax, payments, outstanding state, a dependency-free PDF download, and a provider/manual Pay action. Failed payment rows expose Retry, Update method, and Contact support actions; tax inclusion, grace period, plan timing, and immediate-cancellation behavior are settings-driven.
 
