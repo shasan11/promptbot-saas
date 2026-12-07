@@ -2,18 +2,28 @@
 
 namespace App\Http\Controllers\Tenant\Admin\Connections;
 
+use App\Enums\Connections\AuthenticationType;
 use App\Http\Controllers\Controller;
 use App\Models\Connections\Connection;
-use App\Models\Connections\ConnectionIntegration;
 use App\Services\Connections\ConnectionAuditService;
+use App\Services\Connections\ConnectorManager;
+use App\Services\Connections\OAuth\OAuthTokenException;
+use App\Services\Connections\OAuth\OAuthTokenService;
 use App\Services\Connections\OAuthStateService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * Starts the OAuth sign-in for a saved connection: records a single-use
+ * state and sends the browser to the provider. The provider returns to the
+ * platform-wide callback (OAuthCallbackController), not to this workspace.
+ */
 class OAuthAuthorizationController extends Controller
 {
-    public function start(Request $request, OAuthStateService $states, ConnectionAuditService $audit): RedirectResponse
+    public function start(Request $request, OAuthStateService $states, OAuthTokenService $tokens, ConnectorManager $connectors, ConnectionAuditService $audit): Response|RedirectResponse
     {
         abort_unless(
             $request->user('tenant')?->can('connections.create') || $request->user('tenant')?->can('connections.update'),
@@ -21,18 +31,25 @@ class OAuthAuthorizationController extends Controller
         );
 
         $data = $request->validate([
-            'connection_integration_id' => ['required', 'integer', 'exists:connection_integrations,id'],
-            'connection_id' => ['nullable', 'integer', 'exists:connections,id'],
+            'connection_id' => ['required', 'integer', 'exists:connections,id'],
             'scopes' => ['nullable', 'array'],
             'scopes.*' => ['string', 'max:255'],
             'redirect_path' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $integration = ConnectionIntegration::query()->findOrFail($data['connection_integration_id']);
-        $connection = isset($data['connection_id']) ? Connection::query()->findOrFail($data['connection_id']) : null;
+        $connection = Connection::query()->with('integration')->findOrFail($data['connection_id']);
+        $integration = $connection->integration;
 
-        if ($connection && (int) $connection->connection_integration_id !== (int) $integration->id) {
-            return back()->withErrors(['connection_id' => 'Connection does not belong to this integration.']);
+        if (! $integration || ! $connectors->isAvailable($integration)) {
+            return back()->withErrors(['connection_id' => ($integration?->name ?? 'This app').' is coming soon and cannot be connected yet.']);
+        }
+
+        if ($connection->auth_type !== AuthenticationType::OAuth2) {
+            return back()->withErrors(['connection_id' => 'This connection does not sign in with OAuth.']);
+        }
+
+        if (! $tokens->isConfigured($integration)) {
+            return back()->withErrors(['connection_id' => "No OAuth app is set up for {$integration->name}. Ask the platform admin to add one, or enter your own in Connection settings."]);
         }
 
         try {
@@ -42,15 +59,18 @@ class OAuthAuthorizationController extends Controller
                 $request->user('tenant'),
                 $request,
                 $data['scopes'] ?? [],
-                $data['redirect_path'] ?? '/connections',
+                $data['redirect_path'] ?? route('tenant.admin.connections.show', $connection, false),
             );
+            $url = $tokens->authorizationUrl($integration, $authorization);
         } catch (InvalidArgumentException $exception) {
             $field = str_contains(strtolower($exception->getMessage()), 'redirect') ? 'redirect_path' : 'scopes';
 
             return back()->withErrors([$field => $exception->getMessage()])->withInput();
+        } catch (OAuthTokenException $exception) {
+            return back()->withErrors(['connection_id' => $exception->getMessage()]);
         }
 
-        $audit->record('oauth.authorization_started', $connection, $request->user('tenant'), message: 'OAuth authorization started.', context: [
+        $audit->record('oauth.authorization_started', $connection, $request->user('tenant'), message: 'OAuth sign-in started.', context: [
             'integration_key' => $integration->key,
             'provider' => $integration->provider,
             'scopes' => $authorization['scopes'],
@@ -58,49 +78,7 @@ class OAuthAuthorizationController extends Controller
             'pkce' => $authorization['code_challenge_method'],
         ]);
 
-        return back()->with('oauth_authorization', [
-            'integration' => $integration->only(['id', 'key', 'name', 'provider']),
-            'state' => $authorization['state'],
-            'code_challenge' => $authorization['code_challenge'],
-            'code_challenge_method' => $authorization['code_challenge_method'],
-            'scopes' => $authorization['scopes'],
-            'scope_descriptions' => $authorization['scope_descriptions'],
-            'redirect_path' => $authorization['redirect_path'],
-            'expires_in_minutes' => 10,
-            'requires_reauthorization_on_scope_change' => true,
-        ])->with('status', 'OAuth authorization prepared. Review the requested scopes before continuing with the provider.');
-    }
-
-    public function callback(Request $request, OAuthStateService $states, ConnectionAuditService $audit): RedirectResponse
-    {
-        $data = $request->validate([
-            'state' => ['required', 'string', 'max:255'],
-            'error' => ['nullable', 'string', 'max:255'],
-            'error_description' => ['nullable', 'string', 'max:1000'],
-        ]);
-
-        try {
-            $state = $states->consume($data['state']);
-        } catch (InvalidArgumentException $exception) {
-            return redirect('/connections')->with('error', $exception->getMessage());
-        }
-
-        $connection = $state->connection;
-
-        if (! empty($data['error'])) {
-            $audit->record('oauth.authorization_failed', $connection, $request->user('tenant'), status: 'failed', message: $data['error_description'] ?? $data['error'], context: [
-                'provider_error' => $data['error'],
-                'integration_key' => $state->integration?->key,
-            ], level: 'warning');
-
-            return redirect($state->redirect_path ?: '/connections')->with('error', 'OAuth provider returned an authorization error.');
-        }
-
-        $audit->record('oauth.authorization_completed', $connection, $request->user('tenant'), message: 'OAuth callback state verified.', context: [
-            'integration_key' => $state->integration?->key,
-            'scopes' => $state->scopes ?? [],
-        ]);
-
-        return redirect($state->redirect_path ?: '/connections')->with('status', 'OAuth authorization state verified.');
+        // A full-page visit: the provider's sign-in page is on another site.
+        return Inertia::location($url);
     }
 }

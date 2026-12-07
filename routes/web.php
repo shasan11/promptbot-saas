@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Connections\OAuthCallbackController;
 use App\Http\Controllers\Installer\TenancyInstallerController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicWebsiteController;
@@ -27,6 +28,10 @@ Route::middleware('central.domain')->group(function (): void {
         // sha1(domain|ip) with no route in it, so a bare `throttle:120,1`
         // shares one bucket with every other guest route on this domain.
         ->middleware('throttle:120,1,billing-webhook')->name('billing.webhooks.receive');
+
+    // The one OAuth redirect URI for every workspace; see OAuthCallbackController.
+    Route::get('/connections/oauth/callback', OAuthCallbackController::class)
+        ->middleware('throttle:60,1,oauth-callback')->name('connections.oauth.callback');
 
     Route::redirect('/central-dashboard', '/superadmin/dashboard')
         ->middleware(['auth:central', 'central.active', 'verified'])

@@ -20,6 +20,7 @@ use App\Models\Connections\ConnectionAction;
 use App\Models\Connections\ConnectionIntegration;
 use App\Services\Connections\ConnectionActionExecutionService;
 use App\Services\Connections\ConnectionAuditService;
+use App\Services\Connections\ConnectionFormSchema;
 use App\Services\Connections\ConnectionLifecycleService;
 use App\Services\Connections\ConnectionSettingsService;
 use App\Services\Connections\ConnectionVisibilityService;
@@ -76,14 +77,15 @@ class ConnectionController extends Controller
         ]);
     }
 
-    public function create(Request $request, ConnectionSettingsService $settings): Response
+    public function create(Request $request, ConnectionSettingsService $settings, ConnectionFormSchema $formSchema): Response
     {
         abort_unless($request->user('tenant')?->can('connections.create'), 403);
 
         return Inertia::render('Tenant/Admin/Connections/Connections/Create', [
             'defaultVisibility' => $settings->value('default_visibility'),
             'visibilityOptions' => ConnectionVisibilityService::OPTIONS,
-            'integrations' => ConnectionIntegration::query()->orderBy('category')->orderBy('name')->get(),
+            'integrations' => $integrations = ConnectionIntegration::query()->orderBy('category')->orderBy('name')->get(),
+            'formSchema' => $formSchema->forForm($integrations),
             'selectedIntegration' => $request->integer('integration') ? ConnectionIntegration::find($request->integer('integration')) : null,
             'authTypes' => array_map(fn ($case) => $case->value, AuthenticationType::cases()),
             'connectionTypes' => array_map(fn ($case) => $case->value, ConnectionType::cases()),
@@ -93,7 +95,7 @@ class ConnectionController extends Controller
 
     public function store(ConnectionStoreRequest $request, CredentialVault $vault, ConnectionAuditService $audit, ConnectionSettingsService $settings): RedirectResponse
     {
-        $data = $request->validated();
+        $data = [...$request->validated(), ...$request->schemaValues()];
         $actor = $request->user('tenant');
 
         $connection = Connection::create([

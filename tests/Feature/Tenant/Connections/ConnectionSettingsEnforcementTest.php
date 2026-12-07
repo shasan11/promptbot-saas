@@ -346,6 +346,7 @@ class ConnectionSettingsEnforcementTest extends TestCase
             'connection_type' => ConnectionType::Api->value,
             'auth_type' => AuthenticationType::None->value,
             'environment' => Environment::Sandbox->value,
+            'configuration' => ['base_url' => 'https://93.184.216.34'],
         ])->assertSessionHasNoErrors();
 
         tenancy()->initialize($tenant);

@@ -8,6 +8,7 @@ use App\Models\Connections\Concerns\BelongsToTenant;
 use App\Models\Connections\Concerns\HasUuid;
 use App\Models\Connections\Concerns\RespectsConnectionVisibility;
 use App\Models\User;
+use App\Services\Connections\DataSourceScheduleService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -37,6 +38,13 @@ class DataSource extends Model
         'bytes_synced',
         'created_by',
     ];
+
+    protected static function booted(): void
+    {
+        // New data sources get the workspace default sync interval, and a
+        // schedule change moves the next automatic sync.
+        static::saving(fn (DataSource $dataSource) => app(DataSourceScheduleService::class)->applyDefaults($dataSource));
+    }
 
     protected function casts(): array
     {

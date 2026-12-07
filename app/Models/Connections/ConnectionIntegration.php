@@ -3,12 +3,16 @@
 namespace App\Models\Connections;
 
 use App\Models\Connections\Concerns\HasUuid;
+use App\Services\Connections\ConnectorManager;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ConnectionIntegration extends Model
 {
     use HasUuid;
+
+    protected $appends = ['is_available'];
 
     protected $fillable = [
         'key',
@@ -47,5 +51,14 @@ class ConnectionIntegration extends Model
     public function connections(): HasMany
     {
         return $this->hasMany(Connection::class, 'connection_integration_id');
+    }
+
+    /**
+     * False for apps whose connector is not built yet. Sent to every page that
+     * lists integrations, so the UI can show them as "Coming soon".
+     */
+    protected function isAvailable(): Attribute
+    {
+        return Attribute::get(fn (): bool => app(ConnectorManager::class)->isAvailable($this));
     }
 }

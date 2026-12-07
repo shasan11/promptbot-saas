@@ -16,6 +16,8 @@ use Throwable;
 
 class SyncService
 {
+    private const MAX_RECORDED_ITEMS = 200;
+
     public function __construct(
         private readonly ConnectorManager $connectors,
         private readonly ConnectionAuditService $audit,
@@ -123,17 +125,24 @@ class SyncService
         }
     }
 
+    /**
+     * The per-item records a connector reported, capped so a large sync does
+     * not write thousands of rows. Nothing is invented when it reports none.
+     */
     private function sampleItems(array $result): array
     {
-        $count = min(5, (int) (($result['items_created'] ?? 0) + ($result['items_updated'] ?? 0)));
-
-        return collect(range(1, max(1, $count)))->map(fn (int $index) => [
-            'external_id' => 'sync-item-'.$index,
-            'operation' => $index === 1 ? 'create' : 'update',
-            'status' => 'processed',
-            'content_hash' => hash('sha256', json_encode([$result, $index])),
-            'metadata' => ['sampled' => true],
-        ])->all();
+        return collect($result['items'] ?? [])
+            ->filter(fn ($item) => is_array($item) && filled($item['external_id'] ?? null))
+            ->take(self::MAX_RECORDED_ITEMS)
+            ->map(fn (array $item) => [
+                'external_id' => (string) $item['external_id'],
+                'operation' => (string) ($item['operation'] ?? 'update'),
+                'status' => (string) ($item['status'] ?? 'processed'),
+                'content_hash' => $item['content_hash'] ?? null,
+                'metadata' => app(SecretRedactor::class)->redact((array) ($item['metadata'] ?? [])),
+            ])
+            ->values()
+            ->all();
     }
 
     private function pauseForRateLimit(Connection $connection, ?DataSource $dataSource, ?User $actor, string $trigger, $rateLimit): SyncRun
@@ -275,6 +284,7 @@ class SyncService
     {
         $completed = now();
         $errorCode = $this->errorCodeFromException($exception);
+        $unavailable = $errorCode === ConnectorUnavailableException::CODE;
         $message = $exception->getMessage() ?: 'Provider sync failed.';
 
         $run->forceFill([
@@ -287,14 +297,16 @@ class SyncService
         ])->save();
 
         $connection->forceFill([
-            'status' => ConnectionStatus::Error,
-            'health_status' => ConnectionHealth::Error,
+            'status' => $unavailable ? ConnectionStatus::NeedsAttention : ConnectionStatus::Error,
+            'health_status' => $unavailable ? ConnectionHealth::NeedsAttention : ConnectionHealth::Error,
             'last_error_at' => $completed,
             'last_error_code' => $errorCode,
             'last_error_message' => $message,
         ])->save();
 
-        $this->circuitBreaker->recordFailure($connection, $errorCode);
+        if (! $unavailable) {
+            $this->circuitBreaker->recordFailure($connection, $errorCode);
+        }
         $this->audit->record('sync.failed', $connection, $actor, 'failed', $message, [
             'error_code' => $errorCode,
             'exception' => $exception::class,
@@ -305,6 +317,10 @@ class SyncService
 
     private function errorCodeFromException(Throwable $exception): string
     {
+        if ($exception instanceof ConnectorRequestException) {
+            return $exception->errorCode;
+        }
+
         $code = $exception->getCode();
 
         if (is_int($code) && $code >= 400 && $code <= 599) {

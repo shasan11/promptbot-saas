@@ -8,13 +8,20 @@ import { Plus, ShieldCheck } from 'lucide-react';
 
 export default function Show({ integration }) {
     const { can } = useConnectionPermissions();
+    const comingSoon = integration.is_available === false;
     return (
         <ConnectionsShell
             title={integration.name}
             description={integration.description}
-            actions={can('connections.create') && <Button href={route('tenant.admin.connections.create', { integration: integration.id })} variant="brand" icon={Plus}>Add connection</Button>}
+            actions={can('connections.create') && !comingSoon && <Button href={route('tenant.admin.connections.create', { integration: integration.id })} variant="brand" icon={Plus}>Add connection</Button>}
         >
             <Head title={integration.name} />
+            {comingSoon && (
+                <div role="status" className="mb-6 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+                    <p className="font-semibold text-slate-900">Coming soon</p>
+                    <p className="mt-1">PromptBot cannot connect to {integration.name} yet. It will become available here once its connector is released.</p>
+                </div>
+            )}
             <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
                 <SectionCard title="Capabilities and support">
                     <div className="grid gap-5 md:grid-cols-2">

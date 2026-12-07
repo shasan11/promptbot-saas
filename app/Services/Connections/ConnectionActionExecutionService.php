@@ -99,7 +99,9 @@ class ConnectionActionExecutionService
                     'duration_ms' => max(1, now()->diffInMilliseconds($started)),
                 ])->save();
 
-                $this->circuitBreaker->recordFailure($connection, $errorCode);
+                if ($errorCode !== ConnectorUnavailableException::CODE) {
+                    $this->circuitBreaker->recordFailure($connection, $errorCode);
+                }
                 $this->audit->record('action.failed', $connection, $actor, 'failed', $exception->getMessage(), [
                     'action' => $action->key,
                     'error_code' => $errorCode,
@@ -203,6 +205,10 @@ class ConnectionActionExecutionService
 
     private function errorCodeFromException(Throwable $exception): string
     {
+        if ($exception instanceof ConnectorRequestException) {
+            return $exception->errorCode;
+        }
+
         $code = $exception->getCode();
 
         if (is_int($code) && $code >= 400 && $code <= 599) {

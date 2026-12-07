@@ -28,6 +28,11 @@ class McpSafetyService
         $inputSchema = $this->validateSchema($payload['input_schema'] ?? [], 'input_schema');
         $outputSchema = $this->validateSchema($payload['output_schema'] ?? [], 'output_schema');
 
+        $existing = $connection->actions()->where('key', $key)->where('action_type', 'mcp_tool')->first();
+        $highRisk = in_array($risk, [ActionRiskLevel::High, ActionRiskLevel::Critical], true);
+
+        // Rediscovering a tool keeps the policy someone chose for it; a tool
+        // that became high risk always needs approval from then on.
         $tool = $connection->actions()->updateOrCreate(
             ['key' => $key],
             [
@@ -37,9 +42,9 @@ class McpSafetyService
                 'description' => $payload['description'] ?? null,
                 'action_type' => 'mcp_tool',
                 'risk_level' => $risk,
-                'requires_approval' => in_array($risk, [ActionRiskLevel::High, ActionRiskLevel::Critical], true),
-                'enabled_for_ai' => false,
-                'enabled_for_workflows' => false,
+                'requires_approval' => $highRisk || (bool) $existing?->requires_approval,
+                'enabled_for_ai' => (bool) $existing?->enabled_for_ai,
+                'enabled_for_workflows' => (bool) $existing?->enabled_for_workflows,
                 'input_schema' => $inputSchema,
                 'output_schema' => $outputSchema,
                 'capabilities' => $payload['capabilities'] ?? [],
@@ -48,15 +53,15 @@ class McpSafetyService
                     'discovered_at' => now()->toIso8601String(),
                     'discovery_source' => $payload['discovery_source'] ?? 'mcp_discovery',
                 ],
-                'status' => 'active',
+                'status' => $existing?->status ?? 'active',
             ],
         );
 
-        $this->audit->record('mcp_tool.discovered', $connection, $actor, message: 'MCP tool discovered.', context: [
+        $this->audit->record('mcp_tool.discovered', $connection, $actor, message: $existing ? 'MCP tool rediscovered.' : 'MCP tool discovered.', context: [
             'tool_key' => $tool->key,
             'risk_level' => $risk->value,
-            'enabled_for_ai' => false,
-            'enabled_for_workflows' => false,
+            'enabled_for_ai' => $tool->enabled_for_ai,
+            'enabled_for_workflows' => $tool->enabled_for_workflows,
         ]);
 
         return $tool;

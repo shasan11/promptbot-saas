@@ -15,9 +15,9 @@ The core helpdesk works end to end: inbox, tickets, tasks, customers, the email/
 ### Connections Settings (12 of 17 settings not wired)
 Only the 5 retention settings are enforced, through `ConnectionRetentionService`. These are saved by [ConnectionSettingsService.php](../app/Services/Connections/ConnectionSettingsService.php) but nothing reads them:
 
-- [ ] `default_sync_interval`: default schedule for new data sources. **Moved to Phase 2:** there is no way to create a data source yet. The Settings page says "Takes effect once live connectors are available."
+- [x] `default_sync_interval`: default schedule for new data sources, started by `connections:run-due-syncs` (done in Phase 2).
 - [x] `max_retry_count`: used by `RetryPolicyService` / `SyncRecoveryService`
-- [ ] `request_timeout_seconds`: applied to connector calls. **Moved to Phase 2:** no connector makes real calls yet. Labelled the same way.
+- [x] `request_timeout_seconds`: applied to every connector call and as the PostgreSQL statement timeout (done in Phase 2).
 - [x] `default_visibility`: applied when a connection is created. New `visibility` column (`workspace` / `owner_only`), enforced on every Connections page and in the AI agent tool picker.
 - [x] `ai_tool_mode`: respected when exposing connection actions as AI tools
 - [x] `database_read_only_default`: applied to new database data sources
@@ -51,20 +51,32 @@ Only the 5 retention settings are enforced, through `ConnectionRetentionService`
 
 **Goal:** Connections talks to real providers instead of the simulated connector.
 
-All 8 catalog integrations are seeded with `connector_class => null` in [ConnectionIntegrationSeeder.php](../database/seeders/ConnectionIntegrationSeeder.php), so [ConnectorManager.php](../app/Services/Connections/ConnectorManager.php) falls back to [FakeConnector.php](../app/Services/Connections/FakeConnector.php). It always passes connection tests, returns hardcoded resources and fixed sync numbers, and returns `fake_…` action results.
+**Status (2026-12-07):** the foundation and the first three connectors are built. The five provider connectors that sign in with OAuth are next.
 
-- [ ] Stop silent fallback: an integration with no real connector should show "not available" instead of reporting success.
-- [ ] OAuth token exchange, storage and refresh. The callback in [OAuthAuthorizationController.php](../app/Http/Controllers/Tenant/Admin/Connections/OAuthAuthorizationController.php) currently only checks the state.
+- [x] Stop silent fallback. An app with no connector shows "Coming soon" and cannot be connected; any call to it fails with `CONNECTOR_UNAVAILABLE` and moves the connection to "Needs attention" without opening its circuit breaker. `CONNECTIONS_FAKE_CONNECTOR` (`off` / `fallback` / `always`) decides when [FakeConnector.php](../app/Services/Connections/FakeConnector.php) may stand in; it is `off` by default and `always` in tests.
+- [x] Sample connections are seeded only on demo sites (`CONNECTIONS_SEED_SAMPLES`, default `DEMO_MODE`). New workspaces start with none.
+- [x] Shared HTTP base ([AbstractHttpConnector.php](../app/Services/Connections/Connectors/AbstractHttpConnector.php)): SSRF checks on every URL and redirect hop, no redirects to another host, the workspace request timeout, provider rate-limit headers and back-off, circuit breaker, redacted request log, OAuth token refresh.
+- [x] `request_timeout_seconds` and `default_sync_interval` now take effect. New data sources get the default schedule, and `connections:run-due-syncs` (every 5 minutes) starts syncs that are due.
+- [x] OAuth token exchange, storage and refresh:
+  - One redirect URI for every workspace: `APP_URL/connections/oauth/callback`. The state starts with the workspace ID, so the platform-domain callback knows which workspace to open.
+  - OAuth apps: the platform admin enters one per provider in Admin > Settings > Connection OAuth apps; a workspace can enter its own in Connection settings, which takes precedence.
+  - Tokens are stored encrypted with their expiry. They are refreshed within 5 minutes of expiry, under a per-connection lock. A revoked refresh token moves the connection to "authentication required" and tells its owner once.
+  - Granted scopes are compared with requested ones; missing ones are shown on the connection.
 - [ ] Real connectors (`ConnectorInterface` implementations), suggested order:
-  - [ ] Custom REST API (generic HTTP, unlocks many use cases)
-  - [ ] MCP Server (MCP client for AI tools)
-  - [ ] PostgreSQL (read-only queries through `DatabaseSafetyService`)
+  - [x] Custom REST API: base URL and credentials on the connection; "API operations" become actions (path values URL-encoded, inputs checked against their schema) and GET operations can be synced.
+  - [x] MCP Server: Streamable HTTP transport only (older SSE-only servers are not supported). Discovery registers tools switched off, with a risk level from their annotations; rediscovery keeps the policy chosen for each tool.
+  - [x] PostgreSQL: read-only session with the request timeout as statement timeout, one allowed schema, sensitive columns never read, incremental sync by column, and a "Look up records" action. Needs the `pdo_pgsql` PHP extension.
   - [ ] Google Drive
   - [ ] Notion
   - [ ] HubSpot
   - [ ] Slack
   - [ ] GitHub
-- [ ] Keep `FakeConnector` for tests only.
+- [x] `FakeConnector` is used only in tests, or on demo sites with `CONNECTIONS_FAKE_CONNECTOR=fallback`.
+
+Known gaps after this step:
+- Synced items are recorded on the sync run (counts, hashes, a sample of fields) but not yet added to the knowledge base. That belongs with the Drive, Notion and GitHub connectors.
+- No connector has been checked against a real account yet; the tests use faked HTTP and a faked database client.
+- PostgreSQL over an SSH tunnel is not supported, so the SSH key option was removed from the app.
 
 **Done when:** each listed integration can connect, discover, sync and run actions against the real provider, and `FakeConnector` is never used outside tests.
 

@@ -5,6 +5,7 @@ namespace App\Services\Connections;
 use App\Enums\Connections\DataClassification;
 use App\Models\Connections\Connection;
 use App\Models\User;
+use Throwable;
 
 class ResourceDiscoveryService
 {
@@ -13,9 +14,30 @@ class ResourceDiscoveryService
         private readonly ConnectionAuditService $audit,
     ) {}
 
+    /**
+     * Runs in a queued job, so a failure is recorded on the connection and in
+     * its log, where the user can see it. A missing connector is not retried.
+     */
     public function discover(Connection $connection, ?User $actor = null): int
     {
-        $resources = $this->connectors->for($connection)->discoverResources($connection);
+        try {
+            $resources = $this->connectors->for($connection)->discoverResources($connection);
+        } catch (Throwable $exception) {
+            $unavailable = $exception instanceof ConnectorUnavailableException;
+
+            $connection->forceFill([
+                'last_error_at' => now(),
+                'last_error_code' => $unavailable ? ConnectorUnavailableException::CODE : 'DISCOVERY_FAILED',
+                'last_error_message' => $exception->getMessage(),
+            ])->save();
+            $this->audit->record('resources.discovery_failed', $connection, $actor, 'failed', $exception->getMessage(), level: 'warning');
+
+            if ($unavailable) {
+                return 0;
+            }
+
+            throw $exception;
+        }
 
         foreach ($resources as $resource) {
             $connection->resources()->updateOrCreate(

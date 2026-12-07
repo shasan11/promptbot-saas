@@ -48,10 +48,12 @@ class RetryPolicyService
             'RATE_LIMIT', 'RATE_LIMITED', 'QUOTA_TEMPORARILY_EXCEEDED' => ConnectionErrorCategory::RateLimit,
             'NETWORK_ERROR', 'DNS_FAILURE', 'CONNECTION_RESET' => ConnectionErrorCategory::Network,
             'TIMEOUT', 'REQUEST_TIMEOUT' => ConnectionErrorCategory::Timeout,
-            'PROVIDER_UNAVAILABLE', 'SERVICE_UNAVAILABLE' => ConnectionErrorCategory::ProviderUnavailable,
+            'PROVIDER_UNAVAILABLE', 'SERVICE_UNAVAILABLE', 'CIRCUIT_OPEN' => ConnectionErrorCategory::ProviderUnavailable,
             'SQLSTATE', 'DATABASE_ERROR' => ConnectionErrorCategory::DatabaseError,
             'SCHEMA_CHANGED' => ConnectionErrorCategory::SchemaChanged,
-            'VALIDATION_ERROR' => ConnectionErrorCategory::ValidationError,
+            // A tool or API that answered with an error is working, so these never open the circuit.
+            'VALIDATION_ERROR', 'TOOL_ERROR', 'RESPONSE_TOO_LARGE' => ConnectionErrorCategory::ValidationError,
+            'CONNECTOR_UNAVAILABLE', 'INVALID_CONFIGURATION', 'URL_BLOCKED', 'REDIRECT_BLOCKED', 'TOO_MANY_REDIRECTS', 'INVALID_REDIRECT', 'NOT_SUPPORTED', 'OAUTH_FAILED', 'TOKEN_REFRESH_FAILED' => ConnectionErrorCategory::InvalidConfiguration,
             'RESOURCE_MISSING', 'NOT_FOUND' => ConnectionErrorCategory::ResourceMissing,
             default => ConnectionErrorCategory::Unknown,
         };

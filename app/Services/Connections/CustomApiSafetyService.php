@@ -44,6 +44,31 @@ class CustomApiSafetyService
         $this->validateHost($parts['host']);
     }
 
+    /**
+     * Checks a complete request URL (query string allowed) before every
+     * outbound call, including each redirect hop: HTTPS only, no embedded
+     * credentials, and no private, loopback or metadata destinations. The
+     * host is resolved on each call, so a DNS change cannot slip through.
+     */
+    public function validateRequestUrl(string $url): void
+    {
+        $parts = parse_url(trim($url));
+
+        if (! is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
+            throw new InvalidArgumentException('Outbound request URLs must include a scheme and host.');
+        }
+
+        if (strtolower($parts['scheme']) !== 'https') {
+            throw new InvalidArgumentException('Outbound requests must use HTTPS.');
+        }
+
+        if (isset($parts['user']) || isset($parts['pass'])) {
+            throw new InvalidArgumentException('Credentials are not allowed in outbound request URLs.');
+        }
+
+        $this->validateHost($parts['host']);
+    }
+
     public function validateOperation(string $method, string $path, string $riskLevel = 'low'): void
     {
         $method = strtoupper(trim($method));
@@ -106,10 +131,22 @@ class CustomApiSafetyService
         }
     }
 
+    /** @var (callable(string): array<int, string>|false)|null */
+    private static $resolver = null;
+
+    /**
+     * Replaces DNS lookups, for tests: `fn (string $host) => ['93.184.216.34']`.
+     * Pass null to restore real lookups.
+     */
+    public static function resolveHostsUsing(?callable $resolver): void
+    {
+        self::$resolver = $resolver;
+    }
+
     /** @return array<int, string> */
     private function resolveHost(string $host): array
     {
-        $ips = gethostbynamel($host);
+        $ips = self::$resolver ? (self::$resolver)($host) : gethostbynamel($host);
 
         if (! is_array($ips) || $ips === []) {
             throw new InvalidArgumentException('PromptBot could not resolve this custom API host.');

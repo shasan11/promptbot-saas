@@ -138,6 +138,17 @@ Phases 3, 4, 5 and 6 are independent of each other and can run in parallel if mo
 **Goal:** Connections talks to real providers instead of a simulated connector.
 **Depends on:** 1.1 (timeouts, retries, rate limits and AI tool mode are read by the connectors).
 
+> **Status (2026-12-07):** 2.1, 2.2 and 2.3 are done, and 2.4 a–c (Custom REST API, MCP Server, PostgreSQL). 2.4 d–h (the five OAuth providers) are next. The "Today" notes below describe the code before this work. Decisions made while building it:
+> - **Simulated connector.** `CONNECTIONS_FAKE_CONNECTOR` = `off` (default), `fallback` (only for apps with no connector, for demo sites) or `always` (tests). Local development that relied on the old sample behaviour needs `fallback`.
+> - **Sample connections.** Seeded only when `CONNECTIONS_SEED_SAMPLES` is on; it defaults to `DEMO_MODE`.
+> - **Connector map.** `config('connections.connectors')`, keyed by integration key, so every workspace gets a new connector without reseeding. A `connector_class` on the integration row still wins.
+> - **OAuth redirect URI.** One for all workspaces, `APP_URL/connections/oauth/callback` on the platform domain, because providers only accept exact redirect URIs and each workspace has its own domain. The state is `{workspace id}.{random}`. The callback opens that workspace, uses up the state, exchanges the code, and sends the browser back with `?oauth=connected` or `?oauth=failed&reason=…`. Error details go on the connection and its log, never in the URL. APP_URL's host must be one of `CENTRAL_DOMAINS`, or the callback answers 404.
+> - **OAuth apps.** Platform first (Admin > Settings > Connection OAuth apps), with an optional per-workspace override in Connection settings. Provider endpoints live in `config('connections.oauth_providers')` rather than the seeder.
+> - **OAuth sign-in starts from a saved connection** ("Sign in with …" / "Reconnect account" on the connection page), so the tokens always have a connection to belong to.
+> - **MCP.** Calls go through the shared HTTP base instead of Neuron's MCP transports, which use their own HTTP client and would bypass the SSRF and redirect rules. Only the Streamable HTTP transport is supported.
+> - **PostgreSQL.** Tested with a fake client, because `pdo_pgsql` is not installed on the development machine. The SSH key option was removed: there is no tunnel support.
+> - **Setup forms.** Each app's settings and each sign-in method's credential fields come from `ConnectionFormSchema`, which the "Add connection" form renders and the server checks (including SSRF checks on URLs and database hosts).
+
 **Today.**
 - All 8 integrations in [ConnectionIntegrationSeeder.php](../database/seeders/ConnectionIntegrationSeeder.php) have `connector_class => null`.
 - [ConnectorManager.php](../app/Services/Connections/ConnectorManager.php) then returns [FakeConnector.php](../app/Services/Connections/FakeConnector.php), which always passes tests, returns hardcoded resources, reports the same sync counts (24 / 3 / 7) every time, and returns `fake_…` action results.

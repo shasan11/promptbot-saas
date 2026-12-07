@@ -16,7 +16,10 @@ class OAuthStateService
     {
         $scopes = $this->validateRequestedScopes($integration, $scopes, $connection?->usage ?? []);
 
-        $state = Str::random(64);
+        // Prefixed with the workspace ID: providers send every workspace back
+        // to one callback on the platform domain, which must know which
+        // workspace database holds this state.
+        $state = tenant('id').'.'.Str::random(64);
         $verifier = Str::random(96);
         $challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
 
@@ -70,6 +73,19 @@ class OAuthStateService
         $record->forceFill(['consumed_at' => now()])->save();
 
         return $record;
+    }
+
+    /**
+     * The workspace ID at the front of a state made by create(), or null if
+     * the state is not in that form.
+     */
+    public static function tenantIdFromState(string $state): ?string
+    {
+        if (! preg_match('/^([A-Za-z0-9_-]{1,100})\.([A-Za-z0-9]{64})$/', $state, $matches)) {
+            return null;
+        }
+
+        return $matches[1];
     }
 
     private function safeRedirectPath(string $path): string

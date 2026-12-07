@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Connections\ApiOperation;
 use App\Models\Connections\Connection;
 use App\Services\Connections\ConnectionAuditService;
+use App\Services\Connections\Connectors\CustomRestConnector;
 use App\Services\Connections\CustomApiSafetyService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -56,6 +57,25 @@ class ApiOperationController extends Controller
             ]
         );
 
+        // The operation runs through the normal action pipeline (permissions,
+        // approvals, input validation, audit), so it has a matching action.
+        $risk = $operation->risk_level ?? ActionRiskLevel::Low;
+        $connection->actions()->updateOrCreate(['key' => $operation->key], [
+            'tenant_id' => tenant('id'),
+            'connection_integration_id' => $connection->connection_integration_id,
+            'name' => $operation->name,
+            'description' => "{$operation->method} {$operation->path}",
+            'action_type' => 'api_operation',
+            'risk_level' => $risk,
+            'requires_approval' => in_array($risk, [ActionRiskLevel::High, ActionRiskLevel::Critical], true),
+            'enabled_for_ai' => $operation->enabled_for_ai,
+            'enabled_for_workflows' => $operation->enabled_for_workflows,
+            'input_schema' => CustomRestConnector::inputSchema($operation),
+            'capabilities' => [$operation->method === 'GET' ? 'resource.read' : 'actions.execute'],
+            'configuration' => ['api_operation_id' => $operation->id],
+            'status' => 'active',
+        ]);
+
         $audit->record('api_operation.saved', $connection, $request->user('tenant'), message: 'Custom API operation saved.', context: [
             'operation_id' => $operation->id,
             'key' => $operation->key,
@@ -77,6 +97,7 @@ class ApiOperationController extends Controller
         $connection = $operation->connection;
 
         $operation->forceFill(['status' => 'disabled'])->save();
+        $connection->actions()->where('key', $operation->key)->where('action_type', 'api_operation')->update(['status' => 'disabled']);
         $audit->record('api_operation.disabled', $connection, $request->user('tenant'), message: 'Custom API operation disabled.', context: [
             'operation_id' => $operation->id,
             'key' => $operation->key,

@@ -50,7 +50,8 @@ export default function IntegrationSelect({ integrations, value, onChange, id, .
                             <Listbox.Option
                                 key={integration.id}
                                 value={String(integration.id)}
-                                className={({ active }) => `flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 ${active ? 'bg-brand-50' : ''}`}
+                                disabled={integration.is_available === false}
+                                className={({ active, disabled }) => `flex items-center gap-2.5 rounded-lg px-2 py-2 ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'} ${active && !disabled ? 'bg-brand-50' : ''}`}
                             >
                                 {({ selected: isSelected }) => (
                                     <>
@@ -59,7 +60,7 @@ export default function IntegrationSelect({ integrations, value, onChange, id, .
                                             <span className={`block truncate text-sm ${isSelected ? 'font-semibold text-brand-800' : 'font-medium text-slate-800'}`}>
                                                 {integration.name}
                                             </span>
-                                            <span className="block truncate text-xs text-slate-500">{integration.category}</span>
+                                            <span className="block truncate text-xs text-slate-500">{integration.is_available === false ? 'Coming soon' : integration.category}</span>
                                         </span>
                                         {isSelected && <Check className="h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />}
                                     </>

@@ -48,6 +48,14 @@ class ConnectionIntegrationSeeder extends Seeder
             return [$integration->key => $integration];
         });
 
+        // Everything below writes example connections, credentials, actions
+        // and invented sync history. Demo sites and tests only: a real
+        // workspace starts with no connections, and re-seeding must never
+        // attach sample data to the connections it made itself.
+        if (! config('connections.seed_samples')) {
+            return;
+        }
+
         $actor = User::query()->orderBy('id')->first();
 
         if (Connection::query()->exists()) {
@@ -242,7 +250,7 @@ class ConnectionIntegrationSeeder extends Seeder
         return [
             $this->integration('google-drive', 'Google Drive', 'Google', 'Storage', 'Connect folders, shared drives, documents, sheets, and file metadata.', [AuthenticationType::OAuth2], [ConnectionCapability::ResourceList, ConnectionCapability::ResourceRead, ConnectionCapability::ResourceSearch, ConnectionCapability::SyncFull, ConnectionCapability::SyncIncremental, ConnectionCapability::FilesDownload, ConnectionCapability::WebhookReceive], [ResourceType::Folder, ResourceType::File, ResourceType::Sheet]),
             $this->integration('hubspot', 'HubSpot', 'HubSpot', 'CRM', 'Connect contacts, companies, tickets, deals, and CRM activities.', [AuthenticationType::OAuth2, AuthenticationType::ApiKey], [ConnectionCapability::ResourceList, ConnectionCapability::ResourceRead, ConnectionCapability::ResourceSearch, ConnectionCapability::ResourceCreate, ConnectionCapability::ResourceUpdate, ConnectionCapability::SyncIncremental, ConnectionCapability::WebhookReceive, ConnectionCapability::ActionsExecute], [ResourceType::CrmObject]),
-            $this->integration('postgresql', 'PostgreSQL', 'PostgreSQL', 'Databases', 'Connect read-only replicas, schemas, tables, and analytics data sources.', [AuthenticationType::DatabaseCredentials, AuthenticationType::SshKey], [ConnectionCapability::Test, ConnectionCapability::ResourceList, ConnectionCapability::RecordsQuery, ConnectionCapability::SyncFull, ConnectionCapability::SyncIncremental], [ResourceType::DatabaseTable, ResourceType::DatabaseView]),
+            $this->integration('postgresql', 'PostgreSQL', 'PostgreSQL', 'Databases', 'Connect read-only replicas, schemas, tables, and analytics data sources.', [AuthenticationType::DatabaseCredentials], [ConnectionCapability::Test, ConnectionCapability::ResourceList, ConnectionCapability::RecordsQuery, ConnectionCapability::SyncFull, ConnectionCapability::SyncIncremental], [ResourceType::DatabaseTable, ResourceType::DatabaseView]),
             $this->integration('slack', 'Slack', 'Slack', 'Communication', 'Connect channels, messages, users, and workflow triggers.', [AuthenticationType::OAuth2], [ConnectionCapability::ResourceList, ConnectionCapability::ResourceRead, ConnectionCapability::ResourceSearch, ConnectionCapability::MessagesSend, ConnectionCapability::WebhookReceive, ConnectionCapability::ActionsExecute], [ResourceType::Channel]),
             $this->integration('github', 'GitHub', 'GitHub', 'Developer Tools', 'Connect organizations, repositories, issues, pull requests, and documentation.', [AuthenticationType::OAuth2, AuthenticationType::ApiKey], [ConnectionCapability::ResourceList, ConnectionCapability::ResourceRead, ConnectionCapability::ResourceSearch, ConnectionCapability::SyncIncremental, ConnectionCapability::WebhookReceive, ConnectionCapability::ActionsExecute], [ResourceType::Repository]),
             $this->integration('custom-rest', 'Custom REST API', 'Custom', 'Custom', 'Build secure custom API connections with scoped endpoints, headers, tests, and actions.', [AuthenticationType::ApiKey, AuthenticationType::BearerToken, AuthenticationType::Basic, AuthenticationType::CustomHeaders, AuthenticationType::None], [ConnectionCapability::Test, ConnectionCapability::ResourceRead, ConnectionCapability::ResourceCreate, ConnectionCapability::ResourceUpdate, ConnectionCapability::ActionsExecute], [ResourceType::ApiEndpoint, ResourceType::RemoteCollection]),

@@ -30,11 +30,11 @@ class ConnectionSettingsService
     ];
 
     /**
-     * Settings stored for Phase 2 (live connectors) that nothing can act on yet:
-     * the app makes no outbound connector calls and has no connection sync
-     * scheduler. The Settings page labels them so nobody expects an effect.
+     * Settings that are saved but have no effect yet. The Settings page labels
+     * them "Takes effect once live connectors are available". Empty since the
+     * request timeout and sync schedule were wired up in Phase 2.2.
      */
-    public const PENDING_LIVE_CONNECTORS = ['default_sync_interval', 'request_timeout_seconds'];
+    public const PENDING_LIVE_CONNECTORS = [];
 
     /**
      * Settings that cannot be switched off. Redaction only masks credential-like

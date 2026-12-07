@@ -96,6 +96,8 @@ Schedule::command('subscriptions:process-lifecycle')->hourly()->withoutOverlappi
 // production — the command only ever ran if someone invoked it by hand.
 Schedule::command('ai:maintain')->dailyAt('03:30')->withoutOverlapping(50)->runInBackground();
 Schedule::command('connections:maintain')->dailyAt('03:45')->withoutOverlapping(50)->runInBackground();
+// Data sources with an automatic schedule (Connection settings > Default sync interval).
+Schedule::command('connections:run-due-syncs')->everyFiveMinutes()->withoutOverlapping(10)->runInBackground();
 
 // Frequent and cheap when there is nothing to do: a customer-facing reply
 // stuck retryable should not wait an hour to go out.

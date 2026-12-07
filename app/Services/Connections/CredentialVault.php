@@ -25,7 +25,9 @@ class CredentialVault
             'status' => CredentialStatus::Active,
             'encrypted_payload' => $payload,
             'masked_secret' => $this->mask($this->primarySecret($payload)),
-            'metadata' => $metadata,
+            'metadata' => $this->safeMetadata($metadata),
+            'expires_at' => $metadata['expires_at'] ?? null,
+            'refresh_expires_at' => $metadata['refresh_expires_at'] ?? null,
             'created_by' => $actor?->id,
             'updated_by' => $actor?->id,
         ]);

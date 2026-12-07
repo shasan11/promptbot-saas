@@ -34,7 +34,52 @@ function Toggle({ checked, onChange, label, description, locked = false }) {
     );
 }
 
-export default function Index({ settings, options, pendingLiveConnectors = [], lockedOn = [] }) {
+function OAuthClientRow({ client }) {
+    const form = useForm({ integration_key: client.key, client_id: client.client_id || '', client_secret: '' });
+    const usingOwn = Boolean(client.client_id);
+
+    const save = (event) => {
+        event.preventDefault();
+        form.put(route('tenant.admin.connections.settings.oauth-clients.update'), {
+            preserveScroll: true,
+            onSuccess: () => form.setData('client_secret', ''),
+        });
+    };
+
+    const clear = () => {
+        form.transform(() => ({ integration_key: client.key, client_id: '', client_secret: '' }));
+        form.put(route('tenant.admin.connections.settings.oauth-clients.update'), {
+            preserveScroll: true,
+            onFinish: () => form.transform((data) => data),
+            onSuccess: () => form.setData({ integration_key: client.key, client_id: '', client_secret: '' }),
+        });
+    };
+
+    const status = usingOwn
+        ? 'Using your OAuth app'
+        : client.platform_configured ? 'Using the platform app' : 'Not set up';
+
+    return (
+        <form onSubmit={save} className="grid gap-3 rounded-md border border-slate-200 p-3 lg:grid-cols-[10rem_1fr_1fr_auto] lg:items-end">
+            <div>
+                <p className="text-sm font-semibold text-slate-800">{client.name}</p>
+                <p className={`mt-0.5 text-xs ${usingOwn || client.platform_configured ? 'text-slate-500' : 'text-amber-700'}`}>{status}</p>
+            </div>
+            <Field label="Client ID" error={form.errors.client_id}>
+                <Input value={form.data.client_id} onChange={(event) => form.setData('client_id', event.target.value)} autoComplete="off" />
+            </Field>
+            <Field label="Client secret" error={form.errors.client_secret}>
+                <Input type="password" value={form.data.client_secret} placeholder={client.has_secret ? 'Saved. Leave blank to keep it.' : ''} onChange={(event) => form.setData('client_secret', event.target.value)} autoComplete="new-password" />
+            </Field>
+            <div className="flex gap-2">
+                <Button type="submit" variant="brand" loading={form.processing}>Save</Button>
+                {usingOwn && <Button type="button" variant="secondary" onClick={clear} disabled={form.processing}>Remove</Button>}
+            </div>
+        </form>
+    );
+}
+
+export default function Index({ settings, options, pendingLiveConnectors = [], lockedOn = [], oauthClients = [], oauthRedirectUri = '' }) {
     const form = useForm({ ...settings });
     const pending = (key) => pendingLiveConnectors.includes(key);
     const locked = (key) => lockedOn.includes(key);
@@ -123,6 +168,19 @@ export default function Index({ settings, options, pendingLiveConnectors = [], l
                     <Button type="submit" variant="brand" icon={Save} loading={form.processing}>Save settings</Button>
                 </div>
             </form>
+
+            {oauthClients.length > 0 && (
+                <div className="mt-5">
+                    <SectionCard title="OAuth apps" description="Apps that sign in with OAuth use the platform's OAuth app by default. To use your own instead (for your own branding or rate limits), register an app with the provider and enter its details here.">
+                        <p className="mb-3 text-xs text-slate-500">
+                            Redirect URI to register with the provider: <code className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-700">{oauthRedirectUri}</code>
+                        </p>
+                        <div className="space-y-3">
+                            {oauthClients.map((client) => <OAuthClientRow key={client.key} client={client} />)}
+                        </div>
+                    </SectionCard>
+                </div>
+            )}
         </ConnectionsShell>
     );
 }

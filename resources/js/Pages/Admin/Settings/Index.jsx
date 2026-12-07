@@ -12,7 +12,7 @@ import { Head, useForm, usePage } from '@inertiajs/react';
 import { ImageOff, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 
-const SENSITIVE_GROUPS = ['security', 'payment'];
+const SENSITIVE_GROUPS = ['security', 'payment', 'connections_oauth'];
 
 function ColorField({ value, disabled, onChange }) {
     const hex = /^#[0-9A-Fa-f]{6}$/.test(value ?? '') ? value : '#000000';

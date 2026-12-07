@@ -5,6 +5,11 @@ namespace App\Services\Connections;
 use App\Contracts\Connections\ConnectorInterface;
 use App\Models\Connections\Connection;
 
+/**
+ * Canned results that never reach a provider. Used only when the
+ * `connections.fake_connector` config allows it: always in automated tests,
+ * or as a fallback on demo sites. See ConnectorManager.
+ */
 class FakeConnector implements ConnectorInterface
 {
     public function testConnection(Connection $connection): array
@@ -56,6 +61,10 @@ class FakeConnector implements ConnectorInterface
             'bytes_received' => 262144,
             'api_requests' => 5,
             'cursor_after' => 'cursor_'.now()->timestamp,
+            'items' => [
+                ['external_id' => 'demo-item-1', 'operation' => 'create', 'status' => 'processed'],
+                ['external_id' => 'demo-item-2', 'operation' => 'update', 'status' => 'processed'],
+            ],
         ];
     }
 

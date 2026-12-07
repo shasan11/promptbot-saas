@@ -371,8 +371,8 @@ Route::middleware([
             Route::delete('resource-permissions/{grant}', [PermissionController::class, 'destroyResourceGrant'])->name('permissions.resources.destroy');
             Route::get('settings', [OperationsController::class, 'settings'])->name('settings.index');
             Route::put('settings', [OperationsController::class, 'updateSettings'])->name('settings.update');
+            Route::put('settings/oauth-clients', [OperationsController::class, 'updateOAuthClient'])->name('settings.oauth-clients.update');
             Route::post('oauth/start', [OAuthAuthorizationController::class, 'start'])->name('oauth.start');
-            Route::get('oauth/callback', [OAuthAuthorizationController::class, 'callback'])->name('oauth.callback');
 
             Route::post('{connection}/test', [ConnectionController::class, 'test'])->name('test');
             Route::post('{connection}/discover', [ConnectionController::class, 'discover'])->name('discover');

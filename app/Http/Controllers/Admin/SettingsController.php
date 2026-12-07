@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\PlatformSetting;
+use App\Services\Connections\OAuth\OAuthClientResolver;
 use App\Services\Platform\AuditLogService;
 use App\Services\Platform\PlatformSettingsService;
 use DateTimeZone;
@@ -438,7 +439,31 @@ class SettingsController extends Controller
                     'copyright_text' => ['label' => 'Copyright / footer text', 'type' => 'textarea', 'rules' => ['sometimes', 'nullable', 'string', 'max:1000']],
                 ],
             ],
+            OAuthClientResolver::PLATFORM_GROUP => [
+                'title' => 'Connection OAuth apps',
+                'description' => 'OAuth apps that let every workspace connect accounts in one click. Register an app with each provider, use the redirect URI '
+                    .rtrim((string) config('app.url'), '/').'/connections/oauth/callback'
+                    .' and paste its client ID and secret here. A workspace can use its own app instead from its Connection settings.',
+                'fields' => $this->oauthAppFields(),
+            ],
         ];
+    }
+
+    /**
+     * A client ID and secret field for each provider in config('connections.oauth_providers').
+     */
+    private function oauthAppFields(): array
+    {
+        $names = ['google-drive' => 'Google Drive', 'notion' => 'Notion', 'hubspot' => 'HubSpot', 'slack' => 'Slack', 'github' => 'GitHub'];
+        $fields = [];
+
+        foreach (array_keys((array) config('connections.oauth_providers', [])) as $key) {
+            $name = $names[$key] ?? $key;
+            $fields[OAuthClientResolver::platformField($key, 'client_id')] = ['label' => "{$name} client ID", 'rules' => ['sometimes', 'nullable', 'string', 'max:255']];
+            $fields[OAuthClientResolver::platformField($key, 'client_secret')] = ['label' => "{$name} client secret", 'type' => 'password', 'sensitive' => true, 'rules' => ['sometimes', 'nullable', 'string', 'max:1024']];
+        }
+
+        return $fields;
     }
 
     private function timezoneOptions(): array

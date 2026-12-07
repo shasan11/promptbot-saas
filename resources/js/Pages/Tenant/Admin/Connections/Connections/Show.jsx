@@ -3,11 +3,41 @@ import { SectionCard } from '@/Components/UI/Card';
 import { CapabilityList, HealthBadge, StatusBadge, VISIBILITY_LABELS } from '@/Components/Tenant/Connections/ConnectionBadges';
 import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';
 import useConnectionPermissions from '@/Hooks/useConnectionPermissions';
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { Activity, KeyRound, Play, PlugZap, RotateCcw, SearchCheck, Trash2 } from 'lucide-react';
+
+const OAUTH_FAILURES = {
+    denied: 'Sign-in was cancelled, so nothing was connected.',
+    expired: 'The sign-in link expired. Start again.',
+    exchange: 'The provider did not accept the sign-in. The details are below.',
+    provider: 'The provider returned an error. The details are below.',
+};
+
+function OAuthResult({ errors }) {
+    const params = typeof window === 'undefined' ? new URLSearchParams() : new URLSearchParams(window.location.search);
+    const result = params.get('oauth');
+
+    if (errors?.connection_id) {
+        return <div className="mb-5 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{errors.connection_id}</div>;
+    }
+
+    if (result === 'connected') {
+        return <div className="mb-5 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Account connected.</div>;
+    }
+
+    if (result === 'failed') {
+        return <div className="mb-5 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{OAUTH_FAILURES[params.get('reason')] || OAUTH_FAILURES.provider}</div>;
+    }
+
+    return null;
+}
 
 export default function Show({ connection, deleteImpact }) {
     const { can } = useConnectionPermissions();
+    const { errors } = usePage().props;
+    const usesOAuth = connection.auth_type === 'oauth2';
+    const oauthConnected = usesOAuth && connection.credential_status === 'active' && connection.status !== 'authentication_required';
+    const signIn = () => router.post(route('tenant.admin.connections.oauth.start'), { connection_id: connection.id }, { preserveScroll: true });
     const deleteForm = useForm({
         confirmation: '',
         reason: '',
@@ -38,6 +68,7 @@ export default function Show({ connection, deleteImpact }) {
             description={`${connection.integration?.name || 'Custom'} · ${connection.provider_account_name || 'No provider account recorded'}`}
             actions={(
                 <>
+                    {usesOAuth && can('connections.update') && <Button variant={oauthConnected ? 'secondary' : 'brand'} icon={KeyRound} onClick={signIn}>{oauthConnected ? 'Reconnect account' : `Sign in with ${connection.integration?.name || 'provider'}`}</Button>}
                     {can('connections.update') && <Button href={route('tenant.admin.connections.edit', connection.id)} variant="secondary">Edit</Button>}
                     {can('connections.test') && <Button variant="secondary" icon={SearchCheck} onClick={() => router.post(route('tenant.admin.connections.test', connection.id), {}, { preserveScroll: true })}>Test</Button>}
                     {can('connections.resources.discover') && <Button variant="secondary" icon={PlugZap} onClick={() => router.post(route('tenant.admin.connections.discover', connection.id), {}, { preserveScroll: true })}>Discover</Button>}
@@ -46,6 +77,7 @@ export default function Show({ connection, deleteImpact }) {
             )}
         >
             <Head title={connection.name} />
+            <OAuthResult errors={errors} />
             <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
                 <SectionCard title="Overview">
                     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

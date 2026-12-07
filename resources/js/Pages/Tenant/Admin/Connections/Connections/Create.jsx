@@ -5,29 +5,64 @@ import Textarea from '@/Components/UI/Textarea';
 import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';
 import IntegrationSelect from '@/Components/Tenant/Connections/IntegrationSelect';
 import { VISIBILITY_LABELS } from '@/Components/Tenant/Connections/ConnectionBadges';
-import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { Check, KeyRound, LockKeyhole, PlugZap, ShieldCheck, Sparkles } from 'lucide-react';
+import { Head, useForm } from '@inertiajs/react';
+import { Check, LockKeyhole, PlugZap, ShieldCheck, Sparkles } from 'lucide-react';
 
 function uniqueValues(values) {
     return [...new Set(values.filter(Boolean))];
 }
 
-export default function Create({ integrations, selectedIntegration, connectionTypes, authTypes, environments, defaultVisibility = 'workspace', visibilityOptions = ['workspace', 'owner_only'] }) {
-    const { flash } = usePage().props;
+function fieldDefaults(fields = []) {
+    return Object.fromEntries(fields.filter((field) => field.default !== undefined).map((field) => [field.key, field.default]));
+}
+
+// One setting or credential field from the server's form schema.
+function SchemaField({ field, value, onChange, error }) {
+    const common = { value: value ?? '', onChange: (event) => onChange(event.target.value), className: 'mt-2', placeholder: field.placeholder || '' };
+    let control;
+
+    if (field.type === 'select') {
+        control = <Select {...common}>{field.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</Select>;
+    } else if (field.type === 'headers') {
+        control = <Textarea {...common} rows={3} placeholder={'X-Account-Id: 1234\nX-Api-Version: 2'} />;
+    } else {
+        control = <Input {...common} type={field.type === 'password' ? 'password' : field.type === 'number' ? 'number' : field.type === 'url' ? 'url' : 'text'} autoComplete={field.type === 'password' ? 'new-password' : 'off'} required={field.required} />;
+    }
+
+    return (
+        <label className={field.type === 'headers' || field.type === 'url' ? 'md:col-span-2' : ''}>
+            <span className="text-xs font-bold text-slate-700">{field.label} {field.required && <span className="text-rose-500">*</span>}</span>
+            {control}
+            {field.help && <p className="mt-1.5 text-xs text-slate-500">{field.help}</p>}
+            {error && <p className="mt-1.5 text-xs text-rose-600">{error}</p>}
+        </label>
+    );
+}
+
+export default function Create({ integrations, selectedIntegration, connectionTypes, authTypes, environments, formSchema = { configuration: {}, credentials: {}, connectionTypes: {} }, defaultVisibility = 'workspace', visibilityOptions = ['workspace', 'owner_only'] }) {
+    // Apps marked "Coming soon" cannot be connected, so never preselect one.
+    const initialIntegration = (selectedIntegration?.is_available !== false && selectedIntegration)
+        || integrations.find((integration) => integration.is_available !== false)
+        || null;
     const form = useForm({
-        connection_integration_id: selectedIntegration?.id || integrations[0]?.id || '',
-        name: selectedIntegration ? `${selectedIntegration.name} connection` : '',
+        connection_integration_id: initialIntegration?.id || '',
+        name: selectedIntegration && initialIntegration === selectedIntegration ? `${selectedIntegration.name} connection` : '',
         description: '',
-        connection_type: 'application',
-        auth_type: selectedIntegration?.auth_methods?.[0] || integrations[0]?.auth_methods?.[0] || 'none',
+        connection_type: formSchema.connectionTypes?.[initialIntegration?.key] || 'application',
+        auth_type: initialIntegration?.auth_methods?.[0] || 'none',
         environment: 'sandbox',
         visibility: defaultVisibility,
         provider_account_name: '',
         usage: ['knowledge_base'],
-        configuration: { read_only: true },
+        configuration: { read_only: true, ...fieldDefaults(formSchema.configuration?.[initialIntegration?.key]) },
         credential: {},
     });
-    const currentIntegration = integrations.find((integration) => String(integration.id) === String(form.data.connection_integration_id)) || selectedIntegration || integrations[0];
+    const currentIntegration = integrations.find((integration) => String(integration.id) === String(form.data.connection_integration_id)) || initialIntegration;
+    const configurationFields = formSchema.configuration?.[currentIntegration?.key] || [];
+    const credentialFields = formSchema.credentials?.[form.data.auth_type] || [];
+    const forcedType = formSchema.connectionTypes?.[currentIntegration?.key];
+    const setConfiguration = (key, value) => form.setData('configuration', { ...form.data.configuration, [key]: value });
+    const setCredential = (key, value) => form.setData('credential', { ...form.data.credential, [key]: value });
     const supportedAuthTypes = currentIntegration?.auth_methods?.length ? currentIntegration.auth_methods : authTypes;
     const oauthPolicy = currentIntegration?.credential_schema?.oauth || null;
     const requiredScopes = uniqueValues((form.data.usage || []).flatMap((usage) => oauthPolicy?.required_scopes_by_usage?.[usage] || []));
@@ -46,15 +81,14 @@ export default function Create({ integrations, selectedIntegration, connectionTy
             connection_integration_id: value,
             auth_type: integration?.auth_methods?.[0] || 'none',
             name: integration ? `${integration.name} connection` : form.data.name,
+            connection_type: formSchema.connectionTypes?.[integration?.key] || form.data.connection_type,
+            configuration: { read_only: true, ...fieldDefaults(formSchema.configuration?.[integration?.key]) },
+            credential: {},
         });
     };
 
-    const startOAuth = () => {
-        router.post(route('tenant.admin.connections.oauth.start'), {
-            connection_integration_id: currentIntegration.id,
-            scopes: recommendedScopes,
-            redirect_path: '/connections/create',
-        }, { preserveScroll: true });
+    const updateAuthType = (value) => {
+        form.setData({ ...form.data, auth_type: value, credential: {} });
     };
 
     return (
@@ -83,14 +117,23 @@ export default function Create({ integrations, selectedIntegration, connectionTy
                             <span className="text-xs font-bold text-slate-700">Connected account</span>
                             <Input value={form.data.provider_account_name} onChange={(event) => form.setData('provider_account_name', event.target.value)} className="mt-2" placeholder="Workspace or account name" />
                         </label>
-                        <label>
-                            <span className="text-xs font-bold text-slate-700">Connection type</span>
-                            <Select value={form.data.connection_type} onChange={(event) => form.setData('connection_type', event.target.value)} className="mt-2">{connectionTypes.map((item) => <option key={item} value={item}>{item.replaceAll('_', ' ')}</option>)}</Select>
-                        </label>
+                        {!forcedType && (
+                            <label>
+                                <span className="text-xs font-bold text-slate-700">Connection type</span>
+                                <Select value={form.data.connection_type} onChange={(event) => form.setData('connection_type', event.target.value)} className="mt-2">{connectionTypes.map((item) => <option key={item} value={item}>{item.replaceAll('_', ' ')}</option>)}</Select>
+                            </label>
+                        )}
                         <label>
                             <span className="text-xs font-bold text-slate-700">Authentication</span>
-                            <Select value={form.data.auth_type} onChange={(event) => form.setData('auth_type', event.target.value)} className="mt-2">{supportedAuthTypes.map((item) => <option key={item} value={item}>{item.replaceAll('_', ' ')}</option>)}</Select>
+                            <Select value={form.data.auth_type} onChange={(event) => updateAuthType(event.target.value)} className="mt-2">{supportedAuthTypes.map((item) => <option key={item} value={item}>{item.replaceAll('_', ' ')}</option>)}</Select>
+                            {form.errors.auth_type && <p className="mt-1.5 text-xs text-rose-600">{form.errors.auth_type}</p>}
                         </label>
+                        {configurationFields.map((field) => (
+                            <SchemaField key={`configuration-${field.key}`} field={field} value={form.data.configuration?.[field.key]} onChange={(value) => setConfiguration(field.key, value)} error={form.errors[`configuration.${field.key}`]} />
+                        ))}
+                        {credentialFields.map((field) => (
+                            <SchemaField key={`credential-${field.key}`} field={field} value={form.data.credential?.[field.key]} onChange={(value) => setCredential(field.key, value)} error={form.errors[`credential.${field.key}`]} />
+                        ))}
                         <label>
                             <span className="text-xs font-bold text-slate-700">Environment</span>
                             <Select value={form.data.environment} onChange={(event) => form.setData('environment', event.target.value)} className="mt-2">{environments.map((item) => <option key={item} value={item}>{item}</option>)}</Select>
@@ -139,16 +182,7 @@ export default function Create({ integrations, selectedIntegration, connectionTy
                                     </li>
                                 ))}
                             </ul>
-                            <p className="mt-3 text-xs text-brand-800">Changing scopes later requires reauthorization.</p>
-                            <button type="button" onClick={startOAuth} className="mt-3 inline-flex h-9 w-full items-center justify-center gap-2 rounded-md bg-brand-600 px-3 text-sm font-semibold text-white hover:bg-brand-700">
-                                <KeyRound className="h-4 w-4" /> Prepare OAuth
-                            </button>
-                        </div>
-                    ) : null}
-                    {flash?.oauth_authorization ? (
-                        <div className="rounded-lg border border-brand-200 bg-brand-50 p-4 text-xs text-brand-900">
-                            <p className="font-semibold">OAuth authorization prepared</p>
-                            <p className="mt-1">State expires in {flash.oauth_authorization.expires_in_minutes} minutes. Provider redirect wiring can use PKCE method {flash.oauth_authorization.code_challenge_method}.</p>
+                            <p className="mt-3 text-xs text-brand-800">After you save, sign in with {currentIntegration?.name} from the connection page to grant these permissions. Changing them later means signing in again.</p>
                         </div>
                     ) : null}
                 </aside>
