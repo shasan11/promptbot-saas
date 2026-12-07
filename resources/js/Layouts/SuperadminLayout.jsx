@@ -1,6 +1,8 @@
 import Alert from '@/Components/UI/Alert';
 import Avatar from '@/Components/UI/Avatar';
 import DropdownMenu from '@/Components/UI/DropdownMenu';
+import ThemeToggle from '@/Components/UI/ThemeToggle';
+import BrandLogo from '@/Components/BrandLogo';
 import { Link, router, usePage } from '@inertiajs/react';
 import {
     Activity,
@@ -128,12 +130,8 @@ function Brand({ platform, collapsed }) {
             className={`flex min-w-0 w-full items-center ${collapsed ? 'justify-center' : 'justify-start'}`}
             aria-label={`${platform?.name || 'PromptBot'} dashboard`}
         >
-            <img
-                src="/branding/light_logo.png"
-                onError={(event) => { event.currentTarget.src = '/branding/logo/light_logo.png'; }}
-                alt={platform?.name || 'PromptBot'}
-                className={`${collapsed ? 'h-8 max-w-10' : 'h-10 max-w-[190px]'} w-auto max-w-full object-contain`}
-            />
+            {/* The logo strip is white in the light theme and dark in the dark one. */}
+            <BrandLogo className={`${collapsed ? 'h-8 max-w-10' : 'h-10 max-w-[190px]'} w-auto max-w-full`} />
         </Link>
     );
 }
@@ -497,7 +495,8 @@ export default function SuperadminLayout({ header, breadcrumbs, children }) {
 
                     <HeaderSearch />
 
-                    <div className="flex min-w-0 justify-end">
+                    <div className="flex min-w-0 items-center justify-end gap-2">
+                        <ThemeToggle />
                         <div className="shrink-0 rounded-xl border border-slate-200 bg-slate-50/80 px-1 py-1 shadow-sm sm:px-1.5">
                             <UserMenu user={auth?.user} />
                         </div>

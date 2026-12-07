@@ -55,6 +55,7 @@
 
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700|manrope:400,500,600,700|poppins:400,500,600,700|roboto:400,500,600,700&display=swap" rel="stylesheet" />
+        @include('partials.theme-init')
         @vite('resources/css/app.css')
         <style>
             :root { --cms-primary: {{ $settings['primary_color'] ?? '#0f172a' }}; --cms-secondary: {{ $settings['secondary_color'] ?? '#475569' }}; --cms-accent: {{ $settings['accent_color'] ?? '#4f46e5' }}; --cms-button-radius: {{ $settings['button_radius'] ?? '8px' }}; --cms-card-radius: {{ $settings['card_radius'] ?? '12px' }}; --cms-container: {{ $settings['container_width'] ?? '1152px' }}; }
@@ -78,6 +79,11 @@
             @keyframes cms-float { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-8px); } }
             @keyframes cms-orb { from { transform:translate3d(0,0,0) scale(1); } to { transform:translate3d(-36px,26px,0) scale(1.15); } }
             @media (prefers-reduced-motion: reduce) { .cms-reveal,.cms-float,.cms-orb { animation:none; opacity:1; transform:none; } }
+            .dark .cms-heading { color:#f1f5f9; }
+            .dark .cms-copy { color:#a3b1bd; }
+            .dark .cms-text-link { color:#6ee7b7; }
+            .dark .cms-product-window { background:#141c24; border-color:rgba(148,163,184,.18); box-shadow:0 35px 80px -28px rgba(0,0,0,.7); }
+            .dark .cms-product-window i { background:#33414e; }
         </style>
     </head>
     <body class="min-h-screen overflow-x-hidden bg-white text-slate-700 antialiased selection:bg-emerald-100 selection:text-emerald-950">
@@ -89,7 +95,10 @@
         <header class="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 shadow-sm shadow-slate-950/[.02] backdrop-blur-xl">
             <div class="cms-container mx-auto flex min-h-[72px] items-center justify-between gap-4 px-6 py-3">
                 <a href="{{ url('/') }}" class="flex items-center gap-2 text-lg font-bold text-navy-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 rounded">
-                    @if($lightLogo)<img src="{{ $lightLogo }}" alt="{{ $siteName }}" class="h-8 w-auto max-w-[170px] object-contain">@else<span>{{ $siteName }}</span>@endif
+                    @if($lightLogo)
+                        <img src="{{ $lightLogo }}" alt="{{ $siteName }}" class="h-8 w-auto max-w-[170px] object-contain dark:hidden">
+                        <img src="{{ $darkLogo }}" alt="{{ $siteName }}" class="hidden h-8 w-auto max-w-[170px] object-contain dark:block">
+                    @else<span>{{ $siteName }}</span>@endif
                 </a>
 
                 @if($headerNavigation->count())
@@ -115,10 +124,12 @@
                 @endif
 
                 <div class="hidden items-center gap-3 lg:flex">
+                    @include('website.partials.theme-toggle')
                     <a href="{{ route('portal.login') }}" class="rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">Sign in</a>
                     <a href="{{ route('portal.register') }}" class="cms-button px-4 py-2.5 text-sm font-bold">Start free</a>
                 </div>
 
+                @include('website.partials.theme-toggle', ['class' => 'ml-auto lg:hidden'])
                 @if($mobileNavigation->count())
                     <details class="relative lg:hidden">
                         <summary class="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-md border border-slate-300 text-slate-600 [&::-webkit-details-marker]:hidden" aria-label="Open menu">

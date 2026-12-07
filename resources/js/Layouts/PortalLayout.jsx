@@ -1,4 +1,5 @@
 import ApplicationLogo from '@/Components/ApplicationLogo';
+import ThemeToggle from '@/Components/UI/ThemeToggle';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Bell, Building2, CreditCard, Headphones, LayoutDashboard, LogOut, Menu, Settings, Users, X } from 'lucide-react';
 import { useState } from 'react';
@@ -59,6 +60,7 @@ export default function PortalLayout({ title, children, actions }) {
                         {(portal?.accounts || []).map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
                     </select>
                     <div className="ml-auto flex items-center gap-3">
+                        <ThemeToggle />
                         <Link href={route('portal.notifications.index')} className="relative rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"><Bell className="h-4 w-4" />{portal?.unreadNotifications > 0 && <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-rose-600 px-1 text-center text-[10px] font-bold text-white">{portal.unreadNotifications}</span>}</Link>
                         <div className="hidden text-right sm:block"><p className="text-sm font-semibold text-slate-800">{auth?.user?.name}</p><p className="text-xs text-slate-500">{auth?.user?.email}</p></div>
                         <button onClick={() => router.post(route('portal.logout'))} title="Sign out" className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"><LogOut className="h-4 w-4" /></button>

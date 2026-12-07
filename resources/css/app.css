@@ -279,6 +279,14 @@
     --surface-sunken: #0d1218;
     --line: #26313b;
     --line-strong: #33414e;
+
+    /* The light-theme tokens in :root, for layouts that use them directly
+       (the super admin canvas is `bg-[var(--color-bg)]`). */
+    --color-bg: var(--surface-sunken);
+    --color-surface: var(--surface);
+    --color-border: var(--line);
+    --color-text: #e8edf0;
+    --color-text-muted: #97a3ad;
 }
 
 /*
@@ -339,6 +347,13 @@
     color: #e8edf0;
 }
 
+/* Unticked boxes only: a ticked one is filled with its accent colour. */
+.dark input[type='checkbox']:not(:checked),
+.dark input[type='radio']:not(:checked) {
+    background-color: var(--surface-sunken);
+    border-color: var(--line-strong);
+}
+
 .dark input::placeholder,
 .dark textarea::placeholder {
     color: #6e7a85;
@@ -348,3 +363,557 @@
 .dark .pb-prose { color: #c9d2da; }
 .dark .pb-prose strong { color: #e8edf0; }
 .dark .pb-prose code { background: #0d1218; border-color: var(--line-strong); color: #dbe2e8; }
+
+/*
+ * Everything below extends the remap above to the rest of the light palette:
+ * translucent and hover variants, gray, gradients, and the pale coloured tints
+ * used for badges, alerts and icon tiles. Without these, rows flash white on
+ * hover and every status badge stays a bright pastel patch on a dark card.
+ */
+
+/* --- More surfaces --- */
+.dark .bg-white\/90 { background-color: rgb(20 28 36 / 0.9); }
+.dark .bg-white\/80 { background-color: rgb(20 28 36 / 0.8); }
+.dark .bg-white\/70 { background-color: rgb(20 28 36 / 0.7); }
+.dark .bg-slate-50\/95 { background-color: rgb(27 36 46 / 0.95); }
+.dark .bg-slate-50\/60 { background-color: rgb(27 36 46 / 0.6); }
+.dark .bg-slate-50\/50 { background-color: rgb(27 36 46 / 0.5); }
+.dark .bg-slate-100\/70 { background-color: rgb(27 36 46 / 0.7); }
+.dark .bg-slate-300 { background-color: #3f4d5b; }
+.dark .bg-gray-50 { background-color: var(--surface-raised); }
+.dark .bg-gray-100 { background-color: var(--surface-raised); }
+.dark .bg-gray-200 { background-color: var(--line-strong); }
+
+/* --- Hover surfaces ---
+   One step lighter than the surface they sit on. Written with :hover so they
+   outrank the resting remap above. */
+.dark .hover\:bg-white:hover,
+.dark .hover\:bg-white\/70:hover,
+.dark .hover\:bg-slate-50:hover,
+.dark .hover\:bg-slate-50\/70:hover,
+.dark .hover\:bg-slate-50\/80:hover,
+.dark .hover\:bg-gray-50:hover { background-color: var(--surface-raised); }
+.dark .hover\:bg-slate-100:hover,
+.dark .hover\:bg-slate-100\/70:hover,
+.dark .hover\:bg-gray-100:hover { background-color: var(--line); }
+.dark .hover\:bg-slate-200:hover { background-color: var(--line-strong); }
+
+/* --- More text --- */
+.dark .text-gray-900,
+.dark .text-navy-800,
+.dark .text-navy-950 { color: #e8edf0; }
+.dark .text-gray-800 { color: #dbe2e8; }
+.dark .text-gray-700 { color: #c9d2da; }
+.dark .text-gray-600 { color: #b0bcc6; }
+.dark .text-gray-500 { color: #97a3ad; }
+
+.dark .hover\:text-slate-950:hover,
+.dark .hover\:text-slate-900:hover,
+.dark .hover\:text-slate-800:hover,
+.dark .hover\:text-navy-900:hover,
+.dark .hover\:text-navy-800:hover,
+.dark .hover\:text-gray-900:hover { color: #ffffff; }
+.dark .hover\:text-slate-700:hover,
+.dark .hover\:text-slate-600:hover { color: #dbe2e8; }
+.dark .group:hover .group-hover\:text-slate-900,
+.dark .group:hover .group-hover\:text-slate-700,
+.dark .group:hover .group-hover\:text-slate-600 { color: #dbe2e8; }
+
+/* --- More lines --- */
+/* A bare `border` takes Tailwind's default light gray. :where() keeps this at
+   zero specificity, so any explicit border colour still wins. */
+:where(.dark) *,
+:where(.dark) ::before,
+:where(.dark) ::after { border-color: var(--line); }
+.dark .border-gray-100,
+.dark .border-gray-200 { border-color: var(--line); }
+.dark .border-gray-300 { border-color: var(--line-strong); }
+.dark .border-slate-200\/80,
+.dark .border-slate-200\/70 { border-color: var(--line); }
+/* A white border usually separates an avatar or dot from a white card. */
+.dark .border-white { border-color: var(--surface); }
+.dark .hover\:border-slate-300:hover,
+.dark .hover\:border-slate-400:hover { border-color: #4a5968; }
+.dark .ring-slate-100,
+.dark .ring-slate-200 { --tw-ring-color: var(--line); }
+.dark .ring-white { --tw-ring-color: var(--surface); }
+.dark .divide-gray-100 > :not([hidden]) ~ :not([hidden]),
+.dark .divide-gray-200 > :not([hidden]) ~ :not([hidden]) { border-color: var(--line); }
+
+/* --- Gradients ---
+   Only the stop each class owns is replaced, so a paired from-/to- class
+   still sets its own end. */
+.dark .from-white,
+.dark .from-slate-50 { --tw-gradient-from: var(--surface) var(--tw-gradient-from-position); }
+.dark .via-white,
+.dark .via-slate-50 { --tw-gradient-stops: var(--tw-gradient-from), var(--surface) var(--tw-gradient-via-position), var(--tw-gradient-to); }
+.dark .to-white,
+.dark .to-slate-50 { --tw-gradient-to: var(--surface) var(--tw-gradient-to-position); }
+
+/* --- Dark buttons ---
+   Primary buttons are navy or slate-900, which is darker than a dark card and
+   would read as a hole rather than a button. Lift the ones people click;
+   dark panels and sidebars (divs) keep their colour. */
+.dark :is(button, a).bg-navy-800,
+.dark :is(button, a).bg-navy-900,
+.dark :is(button, a).bg-slate-900,
+.dark :is(button, a).bg-slate-950 { background-color: #2c3b4b; }
+.dark :is(button, a).hover\:bg-navy-800:hover,
+.dark :is(button, a).hover\:bg-navy-900:hover,
+.dark :is(button, a).hover\:bg-slate-800:hover,
+.dark :is(button, a).hover\:bg-slate-900:hover { background-color: #384b5e; }
+
+/* --- Coloured tints ---
+   Pale backgrounds become a faint wash of the same hue, and dark text in that
+   hue becomes light. The 950 shades are left alone: they are used for text
+   on solid colour (an amber banner), where they must stay dark. */
+/* emerald */
+.dark .bg-emerald-50,
+.dark .bg-emerald-50\/50,
+.dark .bg-emerald-50\/60,
+.dark .bg-emerald-50\/70,
+.dark .bg-emerald-50\/80 { background-color: rgb(16 185 129 / 0.1); }
+.dark .bg-emerald-100,
+.dark .bg-emerald-100\/70 { background-color: rgb(16 185 129 / 0.16); }
+.dark .bg-emerald-200 { background-color: rgb(16 185 129 / 0.26); }
+.dark .hover\:bg-emerald-50:hover,
+.dark .hover\:bg-emerald-100:hover { background-color: rgb(16 185 129 / 0.16); }
+.dark .text-emerald-600 { color: #34d399; }
+.dark .text-emerald-700,
+.dark .text-emerald-800,
+.dark .text-emerald-900 { color: #6ee7b7; }
+.dark .hover\:text-emerald-600:hover,
+.dark .hover\:text-emerald-700:hover,
+.dark .hover\:text-emerald-800:hover { color: #a7f3d0; }
+.dark .border-emerald-100,
+.dark .border-emerald-200,
+.dark .border-emerald-300 { border-color: rgb(16 185 129 / 0.32); }
+.dark .hover\:border-emerald-200:hover,
+.dark .hover\:border-emerald-300:hover { border-color: rgb(16 185 129 / 0.5); }
+.dark .ring-emerald-100,
+.dark .ring-emerald-200 { --tw-ring-color: rgb(16 185 129 / 0.32); }
+/* green */
+.dark .bg-green-50,
+.dark .bg-green-50\/50,
+.dark .bg-green-50\/60,
+.dark .bg-green-50\/70,
+.dark .bg-green-50\/80 { background-color: rgb(34 197 94 / 0.1); }
+.dark .bg-green-100,
+.dark .bg-green-100\/70 { background-color: rgb(34 197 94 / 0.16); }
+.dark .bg-green-200 { background-color: rgb(34 197 94 / 0.26); }
+.dark .hover\:bg-green-50:hover,
+.dark .hover\:bg-green-100:hover { background-color: rgb(34 197 94 / 0.16); }
+.dark .text-green-600 { color: #4ade80; }
+.dark .text-green-700,
+.dark .text-green-800,
+.dark .text-green-900 { color: #86efac; }
+.dark .hover\:text-green-600:hover,
+.dark .hover\:text-green-700:hover,
+.dark .hover\:text-green-800:hover { color: #bbf7d0; }
+.dark .border-green-100,
+.dark .border-green-200,
+.dark .border-green-300 { border-color: rgb(34 197 94 / 0.32); }
+.dark .hover\:border-green-200:hover,
+.dark .hover\:border-green-300:hover { border-color: rgb(34 197 94 / 0.5); }
+.dark .ring-green-100,
+.dark .ring-green-200 { --tw-ring-color: rgb(34 197 94 / 0.32); }
+/* teal */
+.dark .bg-teal-50,
+.dark .bg-teal-50\/50,
+.dark .bg-teal-50\/60,
+.dark .bg-teal-50\/70,
+.dark .bg-teal-50\/80 { background-color: rgb(20 184 166 / 0.1); }
+.dark .bg-teal-100,
+.dark .bg-teal-100\/70 { background-color: rgb(20 184 166 / 0.16); }
+.dark .bg-teal-200 { background-color: rgb(20 184 166 / 0.26); }
+.dark .hover\:bg-teal-50:hover,
+.dark .hover\:bg-teal-100:hover { background-color: rgb(20 184 166 / 0.16); }
+.dark .text-teal-600 { color: #2dd4bf; }
+.dark .text-teal-700,
+.dark .text-teal-800,
+.dark .text-teal-900 { color: #5eead4; }
+.dark .hover\:text-teal-600:hover,
+.dark .hover\:text-teal-700:hover,
+.dark .hover\:text-teal-800:hover { color: #99f6e4; }
+.dark .border-teal-100,
+.dark .border-teal-200,
+.dark .border-teal-300 { border-color: rgb(20 184 166 / 0.32); }
+.dark .hover\:border-teal-200:hover,
+.dark .hover\:border-teal-300:hover { border-color: rgb(20 184 166 / 0.5); }
+.dark .ring-teal-100,
+.dark .ring-teal-200 { --tw-ring-color: rgb(20 184 166 / 0.32); }
+/* cyan */
+.dark .bg-cyan-50,
+.dark .bg-cyan-50\/50,
+.dark .bg-cyan-50\/60,
+.dark .bg-cyan-50\/70,
+.dark .bg-cyan-50\/80 { background-color: rgb(6 182 212 / 0.1); }
+.dark .bg-cyan-100,
+.dark .bg-cyan-100\/70 { background-color: rgb(6 182 212 / 0.16); }
+.dark .bg-cyan-200 { background-color: rgb(6 182 212 / 0.26); }
+.dark .hover\:bg-cyan-50:hover,
+.dark .hover\:bg-cyan-100:hover { background-color: rgb(6 182 212 / 0.16); }
+.dark .text-cyan-600 { color: #22d3ee; }
+.dark .text-cyan-700,
+.dark .text-cyan-800,
+.dark .text-cyan-900 { color: #67e8f9; }
+.dark .hover\:text-cyan-600:hover,
+.dark .hover\:text-cyan-700:hover,
+.dark .hover\:text-cyan-800:hover { color: #a5f3fc; }
+.dark .border-cyan-100,
+.dark .border-cyan-200,
+.dark .border-cyan-300 { border-color: rgb(6 182 212 / 0.32); }
+.dark .hover\:border-cyan-200:hover,
+.dark .hover\:border-cyan-300:hover { border-color: rgb(6 182 212 / 0.5); }
+.dark .ring-cyan-100,
+.dark .ring-cyan-200 { --tw-ring-color: rgb(6 182 212 / 0.32); }
+/* sky */
+.dark .bg-sky-50,
+.dark .bg-sky-50\/50,
+.dark .bg-sky-50\/60,
+.dark .bg-sky-50\/70,
+.dark .bg-sky-50\/80 { background-color: rgb(14 165 233 / 0.1); }
+.dark .bg-sky-100,
+.dark .bg-sky-100\/70 { background-color: rgb(14 165 233 / 0.16); }
+.dark .bg-sky-200 { background-color: rgb(14 165 233 / 0.26); }
+.dark .hover\:bg-sky-50:hover,
+.dark .hover\:bg-sky-100:hover { background-color: rgb(14 165 233 / 0.16); }
+.dark .text-sky-600 { color: #38bdf8; }
+.dark .text-sky-700,
+.dark .text-sky-800,
+.dark .text-sky-900 { color: #7dd3fc; }
+.dark .hover\:text-sky-600:hover,
+.dark .hover\:text-sky-700:hover,
+.dark .hover\:text-sky-800:hover { color: #bae6fd; }
+.dark .border-sky-100,
+.dark .border-sky-200,
+.dark .border-sky-300 { border-color: rgb(14 165 233 / 0.32); }
+.dark .hover\:border-sky-200:hover,
+.dark .hover\:border-sky-300:hover { border-color: rgb(14 165 233 / 0.5); }
+.dark .ring-sky-100,
+.dark .ring-sky-200 { --tw-ring-color: rgb(14 165 233 / 0.32); }
+/* blue */
+.dark .bg-blue-50,
+.dark .bg-blue-50\/50,
+.dark .bg-blue-50\/60,
+.dark .bg-blue-50\/70,
+.dark .bg-blue-50\/80 { background-color: rgb(59 130 246 / 0.1); }
+.dark .bg-blue-100,
+.dark .bg-blue-100\/70 { background-color: rgb(59 130 246 / 0.16); }
+.dark .bg-blue-200 { background-color: rgb(59 130 246 / 0.26); }
+.dark .hover\:bg-blue-50:hover,
+.dark .hover\:bg-blue-100:hover { background-color: rgb(59 130 246 / 0.16); }
+.dark .text-blue-600 { color: #60a5fa; }
+.dark .text-blue-700,
+.dark .text-blue-800,
+.dark .text-blue-900 { color: #93c5fd; }
+.dark .hover\:text-blue-600:hover,
+.dark .hover\:text-blue-700:hover,
+.dark .hover\:text-blue-800:hover { color: #bfdbfe; }
+.dark .border-blue-100,
+.dark .border-blue-200,
+.dark .border-blue-300 { border-color: rgb(59 130 246 / 0.32); }
+.dark .hover\:border-blue-200:hover,
+.dark .hover\:border-blue-300:hover { border-color: rgb(59 130 246 / 0.5); }
+.dark .ring-blue-100,
+.dark .ring-blue-200 { --tw-ring-color: rgb(59 130 246 / 0.32); }
+/* indigo */
+.dark .bg-indigo-50,
+.dark .bg-indigo-50\/50,
+.dark .bg-indigo-50\/60,
+.dark .bg-indigo-50\/70,
+.dark .bg-indigo-50\/80 { background-color: rgb(99 102 241 / 0.1); }
+.dark .bg-indigo-100,
+.dark .bg-indigo-100\/70 { background-color: rgb(99 102 241 / 0.16); }
+.dark .bg-indigo-200 { background-color: rgb(99 102 241 / 0.26); }
+.dark .hover\:bg-indigo-50:hover,
+.dark .hover\:bg-indigo-100:hover { background-color: rgb(99 102 241 / 0.16); }
+.dark .text-indigo-600 { color: #818cf8; }
+.dark .text-indigo-700,
+.dark .text-indigo-800,
+.dark .text-indigo-900 { color: #a5b4fc; }
+.dark .hover\:text-indigo-600:hover,
+.dark .hover\:text-indigo-700:hover,
+.dark .hover\:text-indigo-800:hover { color: #c7d2fe; }
+.dark .border-indigo-100,
+.dark .border-indigo-200,
+.dark .border-indigo-300 { border-color: rgb(99 102 241 / 0.32); }
+.dark .hover\:border-indigo-200:hover,
+.dark .hover\:border-indigo-300:hover { border-color: rgb(99 102 241 / 0.5); }
+.dark .ring-indigo-100,
+.dark .ring-indigo-200 { --tw-ring-color: rgb(99 102 241 / 0.32); }
+/* violet */
+.dark .bg-violet-50,
+.dark .bg-violet-50\/50,
+.dark .bg-violet-50\/60,
+.dark .bg-violet-50\/70,
+.dark .bg-violet-50\/80 { background-color: rgb(139 92 246 / 0.1); }
+.dark .bg-violet-100,
+.dark .bg-violet-100\/70 { background-color: rgb(139 92 246 / 0.16); }
+.dark .bg-violet-200 { background-color: rgb(139 92 246 / 0.26); }
+.dark .hover\:bg-violet-50:hover,
+.dark .hover\:bg-violet-100:hover { background-color: rgb(139 92 246 / 0.16); }
+.dark .text-violet-600 { color: #a78bfa; }
+.dark .text-violet-700,
+.dark .text-violet-800,
+.dark .text-violet-900 { color: #c4b5fd; }
+.dark .hover\:text-violet-600:hover,
+.dark .hover\:text-violet-700:hover,
+.dark .hover\:text-violet-800:hover { color: #ddd6fe; }
+.dark .border-violet-100,
+.dark .border-violet-200,
+.dark .border-violet-300 { border-color: rgb(139 92 246 / 0.32); }
+.dark .hover\:border-violet-200:hover,
+.dark .hover\:border-violet-300:hover { border-color: rgb(139 92 246 / 0.5); }
+.dark .ring-violet-100,
+.dark .ring-violet-200 { --tw-ring-color: rgb(139 92 246 / 0.32); }
+/* purple */
+.dark .bg-purple-50,
+.dark .bg-purple-50\/50,
+.dark .bg-purple-50\/60,
+.dark .bg-purple-50\/70,
+.dark .bg-purple-50\/80 { background-color: rgb(168 85 247 / 0.1); }
+.dark .bg-purple-100,
+.dark .bg-purple-100\/70 { background-color: rgb(168 85 247 / 0.16); }
+.dark .bg-purple-200 { background-color: rgb(168 85 247 / 0.26); }
+.dark .hover\:bg-purple-50:hover,
+.dark .hover\:bg-purple-100:hover { background-color: rgb(168 85 247 / 0.16); }
+.dark .text-purple-600 { color: #c084fc; }
+.dark .text-purple-700,
+.dark .text-purple-800,
+.dark .text-purple-900 { color: #d8b4fe; }
+.dark .hover\:text-purple-600:hover,
+.dark .hover\:text-purple-700:hover,
+.dark .hover\:text-purple-800:hover { color: #e9d5ff; }
+.dark .border-purple-100,
+.dark .border-purple-200,
+.dark .border-purple-300 { border-color: rgb(168 85 247 / 0.32); }
+.dark .hover\:border-purple-200:hover,
+.dark .hover\:border-purple-300:hover { border-color: rgb(168 85 247 / 0.5); }
+.dark .ring-purple-100,
+.dark .ring-purple-200 { --tw-ring-color: rgb(168 85 247 / 0.32); }
+/* fuchsia */
+.dark .bg-fuchsia-50,
+.dark .bg-fuchsia-50\/50,
+.dark .bg-fuchsia-50\/60,
+.dark .bg-fuchsia-50\/70,
+.dark .bg-fuchsia-50\/80 { background-color: rgb(217 70 239 / 0.1); }
+.dark .bg-fuchsia-100,
+.dark .bg-fuchsia-100\/70 { background-color: rgb(217 70 239 / 0.16); }
+.dark .bg-fuchsia-200 { background-color: rgb(217 70 239 / 0.26); }
+.dark .hover\:bg-fuchsia-50:hover,
+.dark .hover\:bg-fuchsia-100:hover { background-color: rgb(217 70 239 / 0.16); }
+.dark .text-fuchsia-600 { color: #e879f9; }
+.dark .text-fuchsia-700,
+.dark .text-fuchsia-800,
+.dark .text-fuchsia-900 { color: #f0abfc; }
+.dark .hover\:text-fuchsia-600:hover,
+.dark .hover\:text-fuchsia-700:hover,
+.dark .hover\:text-fuchsia-800:hover { color: #f5d0fe; }
+.dark .border-fuchsia-100,
+.dark .border-fuchsia-200,
+.dark .border-fuchsia-300 { border-color: rgb(217 70 239 / 0.32); }
+.dark .hover\:border-fuchsia-200:hover,
+.dark .hover\:border-fuchsia-300:hover { border-color: rgb(217 70 239 / 0.5); }
+.dark .ring-fuchsia-100,
+.dark .ring-fuchsia-200 { --tw-ring-color: rgb(217 70 239 / 0.32); }
+/* pink */
+.dark .bg-pink-50,
+.dark .bg-pink-50\/50,
+.dark .bg-pink-50\/60,
+.dark .bg-pink-50\/70,
+.dark .bg-pink-50\/80 { background-color: rgb(236 72 153 / 0.1); }
+.dark .bg-pink-100,
+.dark .bg-pink-100\/70 { background-color: rgb(236 72 153 / 0.16); }
+.dark .bg-pink-200 { background-color: rgb(236 72 153 / 0.26); }
+.dark .hover\:bg-pink-50:hover,
+.dark .hover\:bg-pink-100:hover { background-color: rgb(236 72 153 / 0.16); }
+.dark .text-pink-600 { color: #f472b6; }
+.dark .text-pink-700,
+.dark .text-pink-800,
+.dark .text-pink-900 { color: #f9a8d4; }
+.dark .hover\:text-pink-600:hover,
+.dark .hover\:text-pink-700:hover,
+.dark .hover\:text-pink-800:hover { color: #fbcfe8; }
+.dark .border-pink-100,
+.dark .border-pink-200,
+.dark .border-pink-300 { border-color: rgb(236 72 153 / 0.32); }
+.dark .hover\:border-pink-200:hover,
+.dark .hover\:border-pink-300:hover { border-color: rgb(236 72 153 / 0.5); }
+.dark .ring-pink-100,
+.dark .ring-pink-200 { --tw-ring-color: rgb(236 72 153 / 0.32); }
+/* rose */
+.dark .bg-rose-50,
+.dark .bg-rose-50\/50,
+.dark .bg-rose-50\/60,
+.dark .bg-rose-50\/70,
+.dark .bg-rose-50\/80 { background-color: rgb(244 63 94 / 0.1); }
+.dark .bg-rose-100,
+.dark .bg-rose-100\/70 { background-color: rgb(244 63 94 / 0.16); }
+.dark .bg-rose-200 { background-color: rgb(244 63 94 / 0.26); }
+.dark .hover\:bg-rose-50:hover,
+.dark .hover\:bg-rose-100:hover { background-color: rgb(244 63 94 / 0.16); }
+.dark .text-rose-600 { color: #fb7185; }
+.dark .text-rose-700,
+.dark .text-rose-800,
+.dark .text-rose-900 { color: #fda4af; }
+.dark .hover\:text-rose-600:hover,
+.dark .hover\:text-rose-700:hover,
+.dark .hover\:text-rose-800:hover { color: #fecdd3; }
+.dark .border-rose-100,
+.dark .border-rose-200,
+.dark .border-rose-300 { border-color: rgb(244 63 94 / 0.32); }
+.dark .hover\:border-rose-200:hover,
+.dark .hover\:border-rose-300:hover { border-color: rgb(244 63 94 / 0.5); }
+.dark .ring-rose-100,
+.dark .ring-rose-200 { --tw-ring-color: rgb(244 63 94 / 0.32); }
+/* red */
+.dark .bg-red-50,
+.dark .bg-red-50\/50,
+.dark .bg-red-50\/60,
+.dark .bg-red-50\/70,
+.dark .bg-red-50\/80 { background-color: rgb(239 68 68 / 0.1); }
+.dark .bg-red-100,
+.dark .bg-red-100\/70 { background-color: rgb(239 68 68 / 0.16); }
+.dark .bg-red-200 { background-color: rgb(239 68 68 / 0.26); }
+.dark .hover\:bg-red-50:hover,
+.dark .hover\:bg-red-100:hover { background-color: rgb(239 68 68 / 0.16); }
+.dark .text-red-600 { color: #f87171; }
+.dark .text-red-700,
+.dark .text-red-800,
+.dark .text-red-900 { color: #fca5a5; }
+.dark .hover\:text-red-600:hover,
+.dark .hover\:text-red-700:hover,
+.dark .hover\:text-red-800:hover { color: #fecaca; }
+.dark .border-red-100,
+.dark .border-red-200,
+.dark .border-red-300 { border-color: rgb(239 68 68 / 0.32); }
+.dark .hover\:border-red-200:hover,
+.dark .hover\:border-red-300:hover { border-color: rgb(239 68 68 / 0.5); }
+.dark .ring-red-100,
+.dark .ring-red-200 { --tw-ring-color: rgb(239 68 68 / 0.32); }
+/* orange */
+.dark .bg-orange-50,
+.dark .bg-orange-50\/50,
+.dark .bg-orange-50\/60,
+.dark .bg-orange-50\/70,
+.dark .bg-orange-50\/80 { background-color: rgb(249 115 22 / 0.1); }
+.dark .bg-orange-100,
+.dark .bg-orange-100\/70 { background-color: rgb(249 115 22 / 0.16); }
+.dark .bg-orange-200 { background-color: rgb(249 115 22 / 0.26); }
+.dark .hover\:bg-orange-50:hover,
+.dark .hover\:bg-orange-100:hover { background-color: rgb(249 115 22 / 0.16); }
+.dark .text-orange-600 { color: #fb923c; }
+.dark .text-orange-700,
+.dark .text-orange-800,
+.dark .text-orange-900 { color: #fdba74; }
+.dark .hover\:text-orange-600:hover,
+.dark .hover\:text-orange-700:hover,
+.dark .hover\:text-orange-800:hover { color: #fed7aa; }
+.dark .border-orange-100,
+.dark .border-orange-200,
+.dark .border-orange-300 { border-color: rgb(249 115 22 / 0.32); }
+.dark .hover\:border-orange-200:hover,
+.dark .hover\:border-orange-300:hover { border-color: rgb(249 115 22 / 0.5); }
+.dark .ring-orange-100,
+.dark .ring-orange-200 { --tw-ring-color: rgb(249 115 22 / 0.32); }
+/* amber */
+.dark .bg-amber-50,
+.dark .bg-amber-50\/50,
+.dark .bg-amber-50\/60,
+.dark .bg-amber-50\/70,
+.dark .bg-amber-50\/80 { background-color: rgb(245 158 11 / 0.1); }
+.dark .bg-amber-100,
+.dark .bg-amber-100\/70 { background-color: rgb(245 158 11 / 0.16); }
+.dark .bg-amber-200 { background-color: rgb(245 158 11 / 0.26); }
+.dark .hover\:bg-amber-50:hover,
+.dark .hover\:bg-amber-100:hover { background-color: rgb(245 158 11 / 0.16); }
+.dark .text-amber-600 { color: #fbbf24; }
+.dark .text-amber-700,
+.dark .text-amber-800,
+.dark .text-amber-900 { color: #fcd34d; }
+.dark .hover\:text-amber-600:hover,
+.dark .hover\:text-amber-700:hover,
+.dark .hover\:text-amber-800:hover { color: #fde68a; }
+.dark .border-amber-100,
+.dark .border-amber-200,
+.dark .border-amber-300 { border-color: rgb(245 158 11 / 0.32); }
+.dark .hover\:border-amber-200:hover,
+.dark .hover\:border-amber-300:hover { border-color: rgb(245 158 11 / 0.5); }
+.dark .ring-amber-100,
+.dark .ring-amber-200 { --tw-ring-color: rgb(245 158 11 / 0.32); }
+/* yellow */
+.dark .bg-yellow-50,
+.dark .bg-yellow-50\/50,
+.dark .bg-yellow-50\/60,
+.dark .bg-yellow-50\/70,
+.dark .bg-yellow-50\/80 { background-color: rgb(234 179 8 / 0.1); }
+.dark .bg-yellow-100,
+.dark .bg-yellow-100\/70 { background-color: rgb(234 179 8 / 0.16); }
+.dark .bg-yellow-200 { background-color: rgb(234 179 8 / 0.26); }
+.dark .hover\:bg-yellow-50:hover,
+.dark .hover\:bg-yellow-100:hover { background-color: rgb(234 179 8 / 0.16); }
+.dark .text-yellow-600 { color: #facc15; }
+.dark .text-yellow-700,
+.dark .text-yellow-800,
+.dark .text-yellow-900 { color: #fde047; }
+.dark .hover\:text-yellow-600:hover,
+.dark .hover\:text-yellow-700:hover,
+.dark .hover\:text-yellow-800:hover { color: #fef08a; }
+.dark .border-yellow-100,
+.dark .border-yellow-200,
+.dark .border-yellow-300 { border-color: rgb(234 179 8 / 0.32); }
+.dark .hover\:border-yellow-200:hover,
+.dark .hover\:border-yellow-300:hover { border-color: rgb(234 179 8 / 0.5); }
+.dark .ring-yellow-100,
+.dark .ring-yellow-200 { --tw-ring-color: rgb(234 179 8 / 0.32); }
+/* lime */
+.dark .bg-lime-50,
+.dark .bg-lime-50\/50,
+.dark .bg-lime-50\/60,
+.dark .bg-lime-50\/70,
+.dark .bg-lime-50\/80 { background-color: rgb(132 204 22 / 0.1); }
+.dark .bg-lime-100,
+.dark .bg-lime-100\/70 { background-color: rgb(132 204 22 / 0.16); }
+.dark .bg-lime-200 { background-color: rgb(132 204 22 / 0.26); }
+.dark .hover\:bg-lime-50:hover,
+.dark .hover\:bg-lime-100:hover { background-color: rgb(132 204 22 / 0.16); }
+.dark .text-lime-600 { color: #a3e635; }
+.dark .text-lime-700,
+.dark .text-lime-800,
+.dark .text-lime-900 { color: #bef264; }
+.dark .hover\:text-lime-600:hover,
+.dark .hover\:text-lime-700:hover,
+.dark .hover\:text-lime-800:hover { color: #d9f99d; }
+.dark .border-lime-100,
+.dark .border-lime-200,
+.dark .border-lime-300 { border-color: rgb(132 204 22 / 0.32); }
+.dark .hover\:border-lime-200:hover,
+.dark .hover\:border-lime-300:hover { border-color: rgb(132 204 22 / 0.5); }
+.dark .ring-lime-100,
+.dark .ring-lime-200 { --tw-ring-color: rgb(132 204 22 / 0.32); }
+/* brand */
+.dark .bg-brand-50,
+.dark .bg-brand-50\/50,
+.dark .bg-brand-50\/60,
+.dark .bg-brand-50\/70,
+.dark .bg-brand-50\/80 { background-color: rgb(var(--brand-500) / 0.1); }
+.dark .bg-brand-100,
+.dark .bg-brand-100\/70 { background-color: rgb(var(--brand-500) / 0.16); }
+.dark .bg-brand-200 { background-color: rgb(var(--brand-500) / 0.26); }
+.dark .hover\:bg-brand-50:hover,
+.dark .hover\:bg-brand-100:hover { background-color: rgb(var(--brand-500) / 0.16); }
+.dark .text-brand-600 { color: rgb(var(--brand-400)); }
+.dark .text-brand-700,
+.dark .text-brand-800,
+.dark .text-brand-900 { color: rgb(var(--brand-300)); }
+.dark .hover\:text-brand-600:hover,
+.dark .hover\:text-brand-700:hover,
+.dark .hover\:text-brand-800:hover { color: rgb(var(--brand-200)); }
+.dark .border-brand-100,
+.dark .border-brand-200,
+.dark .border-brand-300 { border-color: rgb(var(--brand-500) / 0.32); }
+.dark .hover\:border-brand-200:hover,
+.dark .hover\:border-brand-300:hover { border-color: rgb(var(--brand-500) / 0.5); }
+.dark .ring-brand-100,
+.dark .ring-brand-200 { --tw-ring-color: rgb(var(--brand-500) / 0.32); }

@@ -1,4 +1,5 @@
 import BrandLogo from '@/Components/BrandLogo';
+import ThemeToggle from '@/Components/UI/ThemeToggle';
 import { usePage } from '@inertiajs/react';
 
 export default function GuestLayout({ children, wide = false }) {
@@ -16,6 +17,7 @@ export default function GuestLayout({ children, wide = false }) {
     return (
         <div className="auth-theme relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-slate-50 px-4 py-8" style={themeStyle}>
             <div className="pointer-events-none absolute inset-0 auth-theme-glow" aria-hidden="true" />
+            <ThemeToggle className="absolute right-4 top-4 z-20" />
             {!wide && (
                 <a href="/" target="_top" className="relative z-10 mb-6" aria-label="Go to homepage">
                     <BrandLogo className="h-9 w-auto max-w-44" />

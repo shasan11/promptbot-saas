@@ -20,23 +20,7 @@
         <link rel="shortcut icon" href="{{ $faviconUrl }}">
         <link rel="apple-touch-icon" href="{{ $faviconUrl }}">
 
-        {{--
-            Applied before first paint, so a dark-mode user never sees a white
-            flash on load. Has to be inline and synchronous for that reason —
-            deferring it to the React bundle would put the swap after the
-            browser has already painted the light theme.
-        --}}
-        <script>
-            (function () {
-                try {
-                    var stored = localStorage.getItem('promptbot_theme');
-                    var dark = stored
-                        ? stored === 'dark'
-                        : window.matchMedia('(prefers-color-scheme: dark)').matches;
-                    if (dark) document.documentElement.classList.add('dark');
-                } catch (e) {}
-            })();
-        </script>
+        @include('partials.theme-init')
 
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.bunny.net">

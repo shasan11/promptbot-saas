@@ -1,3 +1,4 @@
+import ThemeToggle from '@/Components/UI/ThemeToggle';
 import { usePage } from '@inertiajs/react';
 
 const DEFAULT_TENANT_PRIMARY = '#059669';
@@ -37,9 +38,10 @@ export default function TenantAuthLayout({ children }) {
 
     return (
         <div
-            className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 py-10"
+            className="relative flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 py-10"
             style={tenantBrandVariables(tenant.primaryColor, tenant.secondaryColor)}
         >
+            <ThemeToggle className="absolute right-4 top-4" />
             <div className="w-full max-w-sm">
                 <div className="mb-8 flex justify-center">
                     {tenant.logoUrl ? (
