@@ -346,6 +346,7 @@ Route::middleware([
 
             Route::get('data-sources', [DataSourceController::class, 'index'])->name('data-sources.index');
             Route::post('data-sources/{dataSource}/sync', [DataSourceController::class, 'sync'])->name('data-sources.sync');
+            Route::post('resources/{resource}/data-sources', [DataSourceController::class, 'store'])->name('resources.data-sources.store');
             Route::post('data-sources/{dataSource}/database-config', [DatabaseConfigController::class, 'store'])->name('data-sources.database-config.store');
 
             Route::get('api', [OperationsController::class, 'api'])->name('api.index');

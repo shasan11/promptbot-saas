@@ -51,7 +51,7 @@ Only the 5 retention settings are enforced, through `ConnectionRetentionService`
 
 **Goal:** Connections talks to real providers instead of the simulated connector.
 
-**Status (2026-12-07):** the foundation and the first three connectors are built. The five provider connectors that sign in with OAuth are next.
+**Status (2026-12-07):** the foundation and all eight connectors are built and tested against faked provider APIs. None has been checked against a real account yet.
 
 - [x] Stop silent fallback. An app with no connector shows "Coming soon" and cannot be connected; any call to it fails with `CONNECTOR_UNAVAILABLE` and moves the connection to "Needs attention" without opening its circuit breaker. `CONNECTIONS_FAKE_CONNECTOR` (`off` / `fallback` / `always`) decides when [FakeConnector.php](../app/Services/Connections/FakeConnector.php) may stand in; it is `off` by default and `always` in tests.
 - [x] Sample connections are seeded only on demo sites (`CONNECTIONS_SEED_SAMPLES`, default `DEMO_MODE`). New workspaces start with none.
@@ -62,20 +62,24 @@ Only the 5 retention settings are enforced, through `ConnectionRetentionService`
   - OAuth apps: the platform admin enters one per provider in Admin > Settings > Connection OAuth apps; a workspace can enter its own in Connection settings, which takes precedence.
   - Tokens are stored encrypted with their expiry. They are refreshed within 5 minutes of expiry, under a per-connection lock. A revoked refresh token moves the connection to "authentication required" and tells its owner once.
   - Granted scopes are compared with requested ones; missing ones are shown on the connection.
-- [ ] Real connectors (`ConnectorInterface` implementations), suggested order:
+- [x] Real connectors (`ConnectorInterface` implementations), suggested order:
   - [x] Custom REST API: base URL and credentials on the connection; "API operations" become actions (path values URL-encoded, inputs checked against their schema) and GET operations can be synced.
   - [x] MCP Server: Streamable HTTP transport only (older SSE-only servers are not supported). Discovery registers tools switched off, with a risk level from their annotations; rediscovery keeps the policy chosen for each tool.
   - [x] PostgreSQL: read-only session with the request timeout as statement timeout, one allowed schema, sensitive columns never read, incremental sync by column, and a "Look up records" action. Needs the `pdo_pgsql` PHP extension.
-  - [ ] Google Drive
-  - [ ] Notion
-  - [ ] HubSpot
-  - [ ] Slack
-  - [ ] GitHub
+  - [x] Google Drive: folders are the resources. Syncing a folder reads the files directly in it: Docs and Slides as plain text, Sheets as CSV (first sheet), and plain-text files. A file is read again only when it changes; removed files stop being used in answers.
+  - [x] Notion: shared pages and databases. Syncing reads a page and its direct child pages, or a database's entries, with blocks converted to text.
+  - [x] HubSpot (OAuth or private app token): contacts, companies, deals and tickets sync incrementally by last-modified time, 500 records per sync. Actions: search contacts, create note, update contact (needs approval).
+  - [x] Slack: channels. Syncing makes one document per channel per day (UTC); the first sync reads 30 days. The app must be invited to a channel first. Action: send message (needs approval).
+  - [x] GitHub (OAuth or personal access token): repositories. Syncing reads the documentation files (Markdown, text, reStructuredText, AsciiDoc) on the default branch. Actions: search issues, create issue (needs approval).
+- [x] Synced content reaches the knowledge base. A discovered resource becomes a data source from the connection page ("Use as data source"), with a knowledge base chosen there; Drive, Notion, GitHub and Slack text goes through the normal document pipeline ([ConnectionKnowledgeIngestionService.php](../app/Services/Connections/ConnectionKnowledgeIngestionService.php)).
 - [x] `FakeConnector` is used only in tests, or on demo sites with `CONNECTIONS_FAKE_CONNECTOR=fallback`.
 
 Known gaps after this step:
-- Synced items are recorded on the sync run (counts, hashes, a sample of fields) but not yet added to the knowledge base. That belongs with the Drive, Notion and GitHub connectors.
 - No connector has been checked against a real account yet; the tests use faked HTTP and a faked database client.
+- Google Drive does not read PDFs, images or Office files yet, and does not go into subfolders. It lists the folder on each sync rather than using Drive change tokens.
+- Notion reads nested blocks one level deep only.
+- GitHub's default OAuth scopes do not include reading private repositories; request `repo` to sync them.
+- HubSpot records are kept for search and workflows, not added to knowledge bases.
 - PostgreSQL over an SSH tunnel is not supported, so the SSH key option was removed from the app.
 
 **Done when:** each listed integration can connect, discover, sync and run actions against the real provider, and `FakeConnector` is never used outside tests.

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import Button from '@/Components/UI/Button';
 import { SectionCard } from '@/Components/UI/Card';
 import { CapabilityList, HealthBadge, StatusBadge, VISIBILITY_LABELS } from '@/Components/Tenant/Connections/ConnectionBadges';
@@ -32,7 +33,72 @@ function OAuthResult({ errors }) {
     return null;
 }
 
-export default function Show({ connection, deleteImpact }) {
+const USAGES = [
+    ['knowledge_base', 'Knowledge base'],
+    ['ai_agent_tool', 'AI agent tool'],
+    ['workflow_automation', 'Workflows'],
+    ['search', 'Search'],
+    ['analytics', 'Analytics'],
+];
+
+// A discovered resource, with a small form to start syncing it.
+function ResourceRow({ resource, inUse, canCreate, knowledgeBases, syncSchedules }) {
+    const [open, setOpen] = useState(false);
+    const form = useForm({ name: resource.name, usage: ['knowledge_base'], sync_schedule: 'daily', knowledge_base_id: knowledgeBases[0]?.id || '' });
+    const toggleUsage = (key) => form.setData('usage', form.data.usage.includes(key) ? form.data.usage.filter((item) => item !== key) : [...form.data.usage, key]);
+    const submit = (event) => {
+        event.preventDefault();
+        form.post(route('tenant.admin.connections.resources.data-sources.store', resource.id), { preserveScroll: true, onSuccess: () => setOpen(false) });
+    };
+
+    return (
+        <li className="py-3">
+            <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                    <span className="font-medium text-slate-800">{resource.name}</span>
+                    <span className="ml-2 text-xs text-slate-500">{resource.resource_type} · {resource.path}</span>
+                </div>
+                {inUse
+                    ? <span className="shrink-0 text-xs text-emerald-700">In use</span>
+                    : canCreate && <Button size="sm" variant="secondary" onClick={() => setOpen(!open)}>{open ? 'Cancel' : 'Use as data source'}</Button>}
+            </div>
+            {open && (
+                <form onSubmit={submit} className="mt-3 space-y-3 rounded-md border border-slate-200 bg-slate-50 p-3">
+                    <label className="block text-xs font-semibold text-slate-600">Name
+                        <input className="mt-1 block w-full rounded-md border-slate-300 text-sm" value={form.data.name} onChange={(event) => form.setData('name', event.target.value)} />
+                    </label>
+                    <div className="flex flex-wrap gap-3 text-xs text-slate-700">
+                        {USAGES.map(([key, label]) => (
+                            <label key={key} className="inline-flex items-center gap-1.5">
+                                <input type="checkbox" className="rounded border-slate-300" checked={form.data.usage.includes(key)} onChange={() => toggleUsage(key)} /> {label}
+                            </label>
+                        ))}
+                    </div>
+                    {form.errors.usage && <p className="text-xs text-rose-600">{form.errors.usage}</p>}
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        <label className="block text-xs font-semibold text-slate-600">Sync
+                            <select className="mt-1 block w-full rounded-md border-slate-300 text-sm" value={form.data.sync_schedule} onChange={(event) => form.setData('sync_schedule', event.target.value)}>
+                                {syncSchedules.map((item) => <option key={item} value={item}>{item.replaceAll('_', ' ')}</option>)}
+                            </select>
+                        </label>
+                        {form.data.usage.includes('knowledge_base') && (
+                            <label className="block text-xs font-semibold text-slate-600">Knowledge base
+                                <select className="mt-1 block w-full rounded-md border-slate-300 text-sm" value={form.data.knowledge_base_id} onChange={(event) => form.setData('knowledge_base_id', event.target.value)}>
+                                    <option value="">Choose…</option>
+                                    {knowledgeBases.map((base) => <option key={base.id} value={base.id}>{base.name}</option>)}
+                                </select>
+                                {form.errors.knowledge_base_id && <span className="mt-1 block text-rose-600">{form.errors.knowledge_base_id}</span>}
+                            </label>
+                        )}
+                    </div>
+                    <Button type="submit" size="sm" variant="brand" loading={form.processing}>Create data source</Button>
+                </form>
+            )}
+        </li>
+    );
+}
+
+export default function Show({ connection, deleteImpact, knowledgeBases = [], syncSchedules = ['manual'] }) {
     const { can } = useConnectionPermissions();
     const { errors } = usePage().props;
     const usesOAuth = connection.auth_type === 'oauth2';
@@ -100,7 +166,17 @@ export default function Show({ connection, deleteImpact }) {
             <div className="mt-6 grid gap-6 xl:grid-cols-2">
                 <SectionCard title="Resources">
                     <ul className="divide-y divide-slate-100 text-sm">
-                        {connection.resources.map((resource) => <li key={resource.id} className="py-3"><span className="font-medium text-slate-800">{resource.name}</span><span className="ml-2 text-xs text-slate-500">{resource.resource_type} · {resource.path}</span></li>)}
+                        {connection.resources.map((resource) => (
+                            <ResourceRow
+                                key={resource.id}
+                                resource={resource}
+                                inUse={connection.data_sources.some((source) => source.connection_resource_id === resource.id)}
+                                canCreate={can('connections.data_sources.create')}
+                                knowledgeBases={knowledgeBases}
+                                syncSchedules={syncSchedules}
+                            />
+                        ))}
+                        {connection.resources.length === 0 && <li className="py-3 text-slate-500">Nothing discovered yet. Use Discover to list what this connection can reach.</li>}
                     </ul>
                 </SectionCard>
                 <SectionCard title="Data sources">

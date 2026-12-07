@@ -138,6 +138,15 @@ class ConnectionActionInputValidator
         if (isset($schema['minLength']) && strlen($value) < (int) $schema['minLength']) {
             throw new InvalidArgumentException("Action input field {$path} is too short.");
         }
+
+        // A pattern that is not a valid regular expression is ignored.
+        if (isset($schema['pattern']) && is_string($schema['pattern'])) {
+            $matched = @preg_match('/'.str_replace('/', '\/', $schema['pattern']).'/u', $value);
+
+            if ($matched === 0) {
+                throw new InvalidArgumentException("Action input field {$path} is not in the expected format.");
+            }
+        }
     }
 
     private function validateInteger(mixed $value, array $schema, string $path): void

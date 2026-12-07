@@ -10,13 +10,14 @@ use App\Models\Connections\DataSource;
 use App\Models\Connections\SyncRun;
 use App\Models\Connections\SyncRunItem;
 use App\Models\User;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Throwable;
 
 class SyncService
 {
-    private const MAX_RECORDED_ITEMS = 200;
+    private const MAX_RECORDED_ITEMS = 500;
 
     public function __construct(
         private readonly ConnectorManager $connectors,
@@ -99,6 +100,16 @@ class SyncService
                 );
             }
 
+            // Content-bearing connectors (Drive, Notion, GitHub) also return
+            // document text, which goes into the data source's knowledge base.
+            if ($dataSource && (! empty($result['documents']) || ! empty($result['deleted_external_ids']))) {
+                $knowledge = app(ConnectionKnowledgeIngestionService::class)->ingest($dataSource, (array) ($result['documents'] ?? []), (array) ($result['deleted_external_ids'] ?? []));
+
+                if (array_sum($knowledge) > 0) {
+                    $this->audit->record('sync.knowledge_updated', $connection, $actor, message: 'Knowledge base updated from sync.', context: $knowledge, dataSource: $dataSource, syncRun: $run);
+                }
+            }
+
             if ($dataSource) {
                 $dataSource->forceFill([
                     'last_synced_at' => $completed,
@@ -116,7 +127,7 @@ class SyncService
             ])->save();
             $this->circuitBreaker->recordSuccess($connection);
 
-            $this->audit->record('sync.completed', $connection, $actor, message: 'Sync completed.', context: $result, dataSource: $dataSource, syncRun: $run);
+            $this->audit->record('sync.completed', $connection, $actor, message: 'Sync completed.', context: Arr::except($result, ['items', 'documents', 'deleted_external_ids']), dataSource: $dataSource, syncRun: $run);
 
             return $run;
             });

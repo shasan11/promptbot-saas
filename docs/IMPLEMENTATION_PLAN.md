@@ -138,7 +138,11 @@ Phases 3, 4, 5 and 6 are independent of each other and can run in parallel if mo
 **Goal:** Connections talks to real providers instead of a simulated connector.
 **Depends on:** 1.1 (timeouts, retries, rate limits and AI tool mode are read by the connectors).
 
-> **Status (2026-12-07):** 2.1, 2.2 and 2.3 are done, and 2.4 a–c (Custom REST API, MCP Server, PostgreSQL). 2.4 d–h (the five OAuth providers) are next. The "Today" notes below describe the code before this work. Decisions made while building it:
+> **Status (2026-12-07):** 2.1–2.4 are built, including all eight connectors. What is left is the manual check of each connector against a real sandbox account. The "Today" notes below describe the code before this work. Decisions made while building it:
+> - **Synced content into knowledge.** Content connectors return `documents` (and `deleted_external_ids`) from `sync()`; `ConnectionKnowledgeIngestionService` puts them in the knowledge base set on the data source, one "Integration" knowledge source per data source, and runs the normal document pipeline. Unchanged text is skipped; deleted items stop being retrievable.
+> - **Data sources from resources.** "Use as data source" on a discovered resource marks it selected, gives the workspace view and sync permission if nobody has set permissions, and creates the data source.
+> - **Drive** lists the folder on every sync and re-reads only changed files, instead of using change tokens. **Slack** message sync is in, as one document per channel per day. **HubSpot** CRM records are not put into knowledge bases.
+> - **Provider actions** are registered on discovery, switched off for agents and workflows. Actions that write (create issue, send message, update contact) start with approval required, and GitHub and Slack actions only reach repositories and channels discovered on the connection.
 > - **Simulated connector.** `CONNECTIONS_FAKE_CONNECTOR` = `off` (default), `fallback` (only for apps with no connector, for demo sites) or `always` (tests). Local development that relied on the old sample behaviour needs `fallback`.
 > - **Sample connections.** Seeded only when `CONNECTIONS_SEED_SAMPLES` is on; it defaults to `DEMO_MODE`.
 > - **Connector map.** `config('connections.connectors')`, keyed by integration key, so every workspace gets a new connector without reseeding. A `connector_class` on the integration row still wins.

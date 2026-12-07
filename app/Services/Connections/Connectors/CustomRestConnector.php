@@ -6,7 +6,6 @@ use App\Models\Connections\ApiOperation;
 use App\Models\Connections\Connection;
 use App\Models\Connections\ConnectionResource;
 use App\Models\Connections\DataSource;
-use App\Models\Connections\SyncRunItem;
 use App\Services\Connections\ConnectorRequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Arr;
@@ -74,7 +73,7 @@ class CustomRestConnector extends AbstractHttpConnector
 
         $records = $this->extractItems($response, $dataSource?->configuration['items_path'] ?? null);
         $idField = (string) ($dataSource?->configuration['id_field'] ?? 'id');
-        $previous = $dataSource ? $this->previousHashes($dataSource) : [];
+        $previous = $this->previousHashes($dataSource?->id);
         $counts = ['created' => 0, 'updated' => 0, 'skipped' => 0];
         $items = [];
 
@@ -301,25 +300,5 @@ class CustomRestConnector extends AbstractHttpConnector
 
         // A single object: one item.
         return [$json];
-    }
-
-    /**
-     * The content hash of each item at the data source's most recent sync.
-     *
-     * @return array<string, ?string>
-     */
-    private function previousHashes(DataSource $dataSource): array
-    {
-        $lastRunId = SyncRunItem::query()->where('data_source_id', $dataSource->id)->max('sync_run_id');
-
-        if (! $lastRunId) {
-            return [];
-        }
-
-        return SyncRunItem::query()
-            ->where('sync_run_id', $lastRunId)
-            ->where('data_source_id', $dataSource->id)
-            ->pluck('content_hash', 'external_id')
-            ->all();
     }
 }

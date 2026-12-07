@@ -25,6 +25,8 @@ use App\Services\Connections\ConnectionLifecycleService;
 use App\Services\Connections\ConnectionSettingsService;
 use App\Services\Connections\ConnectionVisibilityService;
 use App\Services\Connections\CredentialVault;
+use App\Services\Connections\DataSourceScheduleService;
+use App\Models\Knowledge\KnowledgeBase;
 use App\Services\Connections\SyncRecoveryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -181,6 +183,11 @@ class ConnectionController extends Controller
                 'usageRecords' => fn ($query) => $query->latest('created_at')->limit(12),
                 'owner:id,name,email',
             ])->loadCount(['dataSources', 'resources', 'syncRuns', 'healthChecks', 'actions', 'triggers', 'actionExecutions']),
+            // For "Use as data source" on a discovered resource.
+            'knowledgeBases' => $request->user('tenant')?->can('connections.data_sources.create')
+                ? KnowledgeBase::query()->orderBy('name')->get(['id', 'name'])
+                : [],
+            'syncSchedules' => ['manual', ...array_keys(DataSourceScheduleService::INTERVALS)],
         ]);
     }
 

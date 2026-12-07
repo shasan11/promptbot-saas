@@ -22,6 +22,12 @@ return [
         'mcp-server' => App\Services\Connections\Connectors\McpServerConnector::class,
         // Needs the pdo_pgsql PHP extension.
         'postgresql' => App\Services\Connections\Connectors\PostgresConnector::class,
+        // OAuth providers: need an OAuth app (platform or workspace).
+        'google-drive' => App\Services\Connections\Connectors\GoogleDriveConnector::class,
+        'notion' => App\Services\Connections\Connectors\NotionConnector::class,
+        'hubspot' => App\Services\Connections\Connectors\HubSpotConnector::class,
+        'slack' => App\Services\Connections\Connectors\SlackConnector::class,
+        'github' => App\Services\Connections\Connectors\GitHubConnector::class,
     ],
 
     /*
