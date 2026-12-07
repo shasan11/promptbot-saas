@@ -278,6 +278,20 @@ For Khalti and eSewa, the return URL handler must confirm the payment with the p
 
 **Goal:** retention policies and privacy requests actually take effect.
 
+> **Status (2026-12-07):** 4.1 and 4.2 are done, except the optional customer-portal request form. Tested in `tests/Feature/Tenant/Governance/GovernanceEnforcementTest.php`. The "Today" notes below describe the code before this work. Decisions made while building it:
+> - Retention runs from `governance:apply-retention` daily at 04:00 (`--tenant=` and `--dry-run` are available). The same run deletes privacy exports that have expired.
+> - Messages and attachments are only touched in **closed or resolved** conversations, whatever their age. Deleting a message also deletes its files.
+> - Webhook deliveries still `pending` are never touched, because they are still being retried.
+> - Anonymizing skips rows that are already anonymized, so a daily run does not recount the same rows. Each policy shows when it last ran and how many rows it changed.
+> - The **Dry run** button counts rows with the same queries the real run uses, and changes nothing.
+> - **Anonymize** and **delete** requests differ:
+>   - Both clear the contact's profile (renamed "Anonymized contact"), contact points, custom fields, list memberships, tags, portal tokens, chat visitors, activity, form submission payloads and CSAT comments.
+>   - **Delete** also replaces every message in their conversations with "[removed]", deletes the attachment files, clears ticket descriptions and metadata, and soft-deletes the contact.
+>   - Ticket and conversation rows are kept, so reports still count them.
+> - Approving an anonymize or delete request requires typing `ERASE`. Requests run on the queue (`ProcessPrivacyRequestJob`). A failure marks the request `failed`, with a general reason in the UI and the details only in the application log.
+> - Exports are ZIP files in the workspace's private storage, kept for 7 days. They are downloaded through a 30-minute signed link that also requires `privacy.manage`. Internal notes and internal ticket comments are left out.
+> - Audit entries name the request by its UUID and record only counts, never the contact's data.
+
 ### 4.1 Enforce data retention policies — Size: M
 
 **Today.** `saveRetention()` in [GovernanceController.php](../app/Http/Controllers/Tenant/Admin/Governance/GovernanceController.php) writes to `data_retention_policies` (`resource_type`, `retain_days` ≥ 30, `action` = delete or anonymize, `active`). Nothing reads this table.

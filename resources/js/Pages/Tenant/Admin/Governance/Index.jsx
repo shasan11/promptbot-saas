@@ -267,8 +267,14 @@ function UsageTab({ usage }) {
     );
 }
 
-function RetentionTab({ retention, canManage }) {
+function RetentionTab({ retention, preview, canManage }) {
     const form = useForm({ resource_type: 'api_logs', retain_days: 365, action: 'delete', active: true });
+    const [previewing, setPreviewing] = useState(false);
+    const runPreview = () => router.post(route('tenant.admin.governance.retention.preview'), {}, {
+        preserveScroll: true,
+        onStart: () => setPreviewing(true),
+        onFinish: () => setPreviewing(false),
+    });
 
     const submit = (event) => {
         event.preventDefault();
@@ -300,7 +306,20 @@ function RetentionTab({ retention, canManage }) {
                 ) : <NoPermission action="manage retention policies" />}
             </SectionCard>
 
-            <SectionCard title="Active policies" description="Applied automatically on a nightly schedule">
+            <SectionCard title="Active policies" description="Applied automatically every night at 04:00. Messages and attachments are only removed from closed or resolved conversations.">
+                {canManage && retention.length > 0 && (
+                    <div className="mb-4 flex flex-wrap items-center gap-3">
+                        <Button variant="secondary" loading={previewing} onClick={runPreview}>Dry run</Button>
+                        <span className="text-xs text-slate-500">Counts what each enabled policy would change now, without changing anything.</span>
+                    </div>
+                )}
+                {preview && (
+                    <div className="mb-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
+                        {Object.keys(preview).length === 0 ? 'No policy is enabled.' : Object.entries(preview).map(([resource, result]) => (
+                            <p key={resource}>{humanizeUnderscore(resource)}: {result.affected} record{result.affected === 1 ? '' : 's'} would be {result.action === 'delete' ? 'deleted' : 'anonymized'}.</p>
+                        ))}
+                    </div>
+                )}
                 <DataTable
                     rows={retention}
                     rowKey={(row) => row.resource_type}
@@ -312,6 +331,7 @@ function RetentionTab({ retention, canManage }) {
                         { key: 'retain_days', label: 'Retain days' },
                         { key: 'action', label: 'Action', render: (row) => humanizeUnderscore(row.action) },
                         { key: 'active', label: 'Status', render: (row) => <Badge tone={row.active ? 'brand' : 'neutral'}>{row.active ? 'Enabled' : 'Disabled'}</Badge> },
+                        { key: 'last_applied_at', label: 'Last run', render: (row) => row.last_applied_at ? `${formatDate(row.last_applied_at)} (${row.last_affected ?? 0})` : 'Not yet' },
                     ]}
                 />
             </SectionCard>
@@ -321,6 +341,7 @@ function RetentionTab({ retention, canManage }) {
 
 function PrivacyTab({ privacy, canManage }) {
     const form = useForm({ contact_id: '', type: 'export', notes: '' });
+    const { errors: pageErrors } = usePage().props;
 
     const submit = (event) => {
         event.preventDefault();
@@ -345,26 +366,67 @@ function PrivacyTab({ privacy, canManage }) {
                         <FormField label="Notes" optional>
                             <Input value={form.data.notes} onChange={(event) => form.setData('notes', event.target.value)} />
                         </FormField>
-                        <Button type="submit" variant="brand" loading={form.processing} disabled={!form.data.contact_id}>Queue for review</Button>
-                        <p className="text-xs text-slate-500">Destructive requests are deliberately reviewed, never executed at creation.</p>
+                        <Button type="submit" variant="brand" loading={form.processing} disabled={!form.data.contact_id}>Create request</Button>
+                        <p className="text-xs text-slate-500">Nothing happens until the request is approved. Anonymize removes the contact's details; delete also removes their messages, files and ticket descriptions. Conversations and tickets stay, so reports still count them.</p>
                     </form>
                 ) : <NoPermission action="create privacy requests" />}
             </SectionCard>
 
             <SectionCard title="Privacy requests" description="Pending and completed data requests">
+                {pageErrors?.confirmation && <p className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{pageErrors.confirmation}</p>}
                 <DataTable
                     rows={privacy}
+                    rowKey={(row) => row.public_uuid}
                     emptyIcon={ShieldCheck}
                     emptyTitle="No privacy requests"
                     emptyDescription="Export, anonymize, and delete requests will appear here."
                     columns={[
                         { key: 'display_name', label: 'Contact', render: (row) => row.display_name || `#${row.contact_id}` },
                         { key: 'type', label: 'Type', render: (row) => humanizeUnderscore(row.type) },
-                        { key: 'status', label: 'Status', render: (row) => <Badge tone={row.status === 'completed' ? 'brand' : row.status === 'rejected' ? 'danger' : 'warning'}>{humanizeUnderscore(row.status)}</Badge> },
+                        { key: 'status', label: 'Status', render: (row) => <Badge tone={row.status === 'completed' ? 'brand' : ['rejected', 'failed'].includes(row.status) ? 'danger' : 'warning'}>{humanizeUnderscore(row.status)}</Badge> },
                         { key: 'requested_at', label: 'Requested', render: (row) => formatDate(row.requested_at) },
+                        { key: 'actions', label: '', render: (row) => <PrivacyActions row={row} canManage={canManage} /> },
                     ]}
                 />
             </SectionCard>
+        </div>
+    );
+}
+
+function PrivacyActions({ row, canManage }) {
+    const erasure = row.type !== 'export';
+
+    const approve = () => {
+        let data = {};
+        if (erasure) {
+            const typed = window.prompt(`This permanently ${row.type === 'delete' ? 'deletes' : 'anonymizes'} the contact's data and cannot be undone. Type ERASE to continue.`);
+            if (typed === null) return;
+            data = { confirmation: typed };
+        }
+        router.post(route('tenant.admin.governance.privacy.approve', row.public_uuid), data, { preserveScroll: true });
+    };
+    const reject = () => {
+        const reason = window.prompt('Reason for rejecting (optional)');
+        if (reason === null) return;
+        router.post(route('tenant.admin.governance.privacy.reject', row.public_uuid), { reason }, { preserveScroll: true });
+    };
+
+    if (row.download_url) {
+        return <a href={row.download_url} className="text-sm font-semibold text-brand-600 hover:underline">Download</a>;
+    }
+
+    if (row.status === 'failed') {
+        return <span className="text-xs text-rose-600">{row.failure_reason}</span>;
+    }
+
+    if (row.status !== 'pending' || !canManage) {
+        return row.status === 'completed' && row.type === 'export' ? <span className="text-xs text-slate-500">Expired</span> : null;
+    }
+
+    return (
+        <div className="flex gap-2">
+            <Button size="sm" variant={erasure ? 'danger' : 'brand'} onClick={approve}>Approve</Button>
+            <Button size="sm" variant="secondary" onClick={reject}>Reject</Button>
         </div>
     );
 }
@@ -394,7 +456,7 @@ function humanizeUnderscore(value) {
     return String(value).replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-export default function Index({ apiKeys, apiLogs, webhooks, deliveries, retention, privacy, usage, audit }) {
+export default function Index({ apiKeys, apiLogs, webhooks, deliveries, retention, retentionPreview, privacy, usage, audit }) {
     const { flash } = usePage().props;
     const { can } = useConnectionPermissions();
     const [tab, setTab] = useState('api-keys');
@@ -420,7 +482,7 @@ export default function Index({ apiKeys, apiLogs, webhooks, deliveries, retentio
                 {tab === 'api-keys' && <ApiKeysTab apiKeys={apiKeys} apiLogs={apiLogs} canManage={can('developer.manage')} />}
                 {tab === 'webhooks' && <WebhooksTab webhooks={webhooks} deliveries={deliveries} canManage={can('developer.manage')} />}
                 {tab === 'usage' && <UsageTab usage={usage} />}
-                {tab === 'retention' && <RetentionTab retention={retention} canManage={can('security.update')} />}
+                {tab === 'retention' && <RetentionTab retention={retention} preview={retentionPreview} canManage={can('security.update')} />}
                 {tab === 'privacy' && <PrivacyTab privacy={privacy} canManage={can('privacy.manage')} />}
                 {tab === 'audit' && <AuditTab audit={audit} />}
             </div>

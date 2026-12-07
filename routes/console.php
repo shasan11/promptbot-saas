@@ -98,6 +98,8 @@ Schedule::command('billing:reconcile-payments')->everyTenMinutes()->withoutOverl
 // production — the command only ever ran if someone invoked it by hand.
 Schedule::command('ai:maintain')->dailyAt('03:30')->withoutOverlapping(50)->runInBackground();
 Schedule::command('connections:maintain')->dailyAt('03:45')->withoutOverlapping(50)->runInBackground();
+// Retention policies for every workspace, and expired privacy exports.
+Schedule::command('governance:apply-retention')->dailyAt('04:00')->withoutOverlapping(120)->runInBackground();
 // Data sources with an automatic schedule (Connection settings > Default sync interval).
 Schedule::command('connections:run-due-syncs')->everyFiveMinutes()->withoutOverlapping(10)->runInBackground();
 

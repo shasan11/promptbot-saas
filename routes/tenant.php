@@ -282,6 +282,10 @@ Route::middleware([
         Route::post('developer/webhooks', [GovernanceController::class, 'createWebhook'])->name('governance.webhooks.store');
         Route::post('developer/retention', [GovernanceController::class, 'saveRetention'])->name('governance.retention.store');
         Route::post('developer/privacy', [GovernanceController::class, 'createPrivacy'])->name('governance.privacy.store');
+        Route::post('developer/retention/preview', [GovernanceController::class, 'previewRetention'])->middleware('throttle:10,1')->name('governance.retention.preview');
+        Route::post('developer/privacy/{privacy}/approve', [GovernanceController::class, 'approvePrivacy'])->name('governance.privacy.approve');
+        Route::post('developer/privacy/{privacy}/reject', [GovernanceController::class, 'rejectPrivacy'])->name('governance.privacy.reject');
+        Route::get('developer/privacy/{privacy}/download', [GovernanceController::class, 'downloadPrivacy'])->middleware('signed')->name('governance.privacy.download');
         Route::get('quality', [QualityWorkforceController::class, 'quality'])->name('quality.index');
         Route::post('quality/scorecards', [QualityWorkforceController::class, 'storeScorecard'])->name('quality.scorecards.store');
         Route::post('quality/reviews', [QualityWorkforceController::class, 'storeReview'])->name('quality.reviews.store');

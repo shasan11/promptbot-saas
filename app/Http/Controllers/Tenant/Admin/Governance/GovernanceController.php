@@ -4,11 +4,18 @@ namespace App\Http\Controllers\Tenant\Admin\Governance;
 
 use App\Http\Controllers\Controller;
 use App\Models\Customer\Contact;
+use App\Models\Governance\PrivacyRequest;
+use App\Services\Governance\DataRetentionService;
+use App\Services\Governance\PrivacyRequestService;
+use App\Services\Tenant\TenantAuditLogService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -35,11 +42,19 @@ class GovernanceController extends Controller
                 }),
             'deliveries' => DB::table('outbound_webhook_deliveries')->latest()->limit(100)->get(),
             'retention' => DB::table('data_retention_policies')->orderBy('resource_type')->get(),
-            'privacy' => DB::table('privacy_requests')
+            'retentionPreview' => $request->session()->get('retention_preview'),
+            'privacy' => PrivacyRequest::query()
                 ->leftJoin('contacts', 'contacts.id', '=', 'privacy_requests.contact_id')
                 ->select('privacy_requests.*', 'contacts.display_name')
                 ->latest('requested_at')
-                ->get(),
+                ->get()
+                ->map(fn (PrivacyRequest $privacy) => [
+                    ...$privacy->only(['public_uuid', 'contact_id', 'display_name', 'type', 'status', 'notes', 'requested_at', 'completed_at', 'result', 'failure_reason']),
+                    'download_url' => $privacy->type === 'export' && $privacy->export_path && $privacy->export_expires_at?->isFuture() && $request->user('tenant')?->can('privacy.manage')
+                        ? URL::temporarySignedRoute('tenant.admin.governance.privacy.download', now()->addMinutes(30), $privacy)
+                        : null,
+                    'export_expires_at' => $privacy->export_path ? $privacy->export_expires_at : null,
+                ]),
             'usage' => [
                 'contacts' => Contact::count(),
                 'storage_bytes' => $this->directorySize(storage_path('app')),
@@ -139,7 +154,7 @@ class GovernanceController extends Controller
         return back()->with('status', 'Retention policy saved.');
     }
 
-    public function createPrivacy(Request $request): RedirectResponse
+    public function createPrivacy(Request $request, TenantAuditLogService $audit): RedirectResponse
     {
         $this->access($request, 'privacy.manage');
 
@@ -149,18 +164,71 @@ class GovernanceController extends Controller
             'notes' => ['nullable', 'string', 'max:5000'],
         ]);
 
-        DB::table('privacy_requests')->insert([
+        $privacy = PrivacyRequest::create([
             'public_uuid' => (string) Str::uuid(),
             'contact_id' => $data['contact_id'],
             'type' => $data['type'],
             'status' => 'pending',
             'notes' => $data['notes'] ?? null,
             'requested_at' => now(),
-            'created_at' => now(),
-            'updated_at' => now(),
         ]);
+        $audit->record('privacy.request_created', $request->user('tenant'), "Privacy request {$privacy->public_uuid} ({$privacy->type}).", $privacy, subjectLabel: "Privacy request {$privacy->public_uuid}");
 
-        return back()->with('status', 'Privacy request queued for reviewed processing.');
+        return back()->with('status', 'Privacy request created. Approve it to process it.');
+    }
+
+    /**
+     * Approves a pending request; it is then processed in the background.
+     * Anonymize and delete cannot be undone, so they need the word ERASE.
+     */
+    public function approvePrivacy(Request $request, PrivacyRequest $privacy, PrivacyRequestService $service): RedirectResponse
+    {
+        $this->access($request, 'privacy.manage');
+
+        if ($privacy->isErasure()) {
+            $request->validate(['confirmation' => ['required', 'in:ERASE']], ['confirmation.in' => 'Type ERASE to confirm. This cannot be undone.']);
+        }
+
+        try {
+            $service->approve($privacy, $request->user('tenant'));
+        } catch (\InvalidArgumentException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
+
+        return back()->with('status', $privacy->type === 'export' ? 'Export started. The download appears here when it is ready.' : 'Erasure started.');
+    }
+
+    public function rejectPrivacy(Request $request, PrivacyRequest $privacy, PrivacyRequestService $service): RedirectResponse
+    {
+        $this->access($request, 'privacy.manage');
+        $data = $request->validate(['reason' => ['nullable', 'string', 'max:2000']]);
+
+        try {
+            $service->reject($privacy, $request->user('tenant'), $data['reason'] ?? null);
+        } catch (\InvalidArgumentException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
+
+        return back()->with('status', 'Privacy request rejected.');
+    }
+
+    public function downloadPrivacy(Request $request, PrivacyRequest $privacy, TenantAuditLogService $audit): BinaryFileResponse
+    {
+        $this->access($request, 'privacy.manage');
+        abort_unless($privacy->type === 'export' && $privacy->status === 'completed' && $privacy->export_path && $privacy->export_expires_at?->isFuture() && File::isFile($privacy->export_path), 404);
+        $audit->record('privacy.export_downloaded', $request->user('tenant'), "Privacy export {$privacy->public_uuid} downloaded.", $privacy, subjectLabel: "Privacy request {$privacy->public_uuid}");
+
+        return response()->download($privacy->export_path, "contact-data-{$privacy->public_uuid}.zip", ['Content-Type' => 'application/zip']);
+    }
+
+    /**
+     * Shows how many records each active retention policy would change now.
+     */
+    public function previewRetention(Request $request, DataRetentionService $retention): RedirectResponse
+    {
+        $this->access($request, 'security.update');
+
+        return back()->with('retention_preview', $retention->apply(dryRun: true));
     }
 
     private function access(Request $request, string $permission = 'governance.view'): void

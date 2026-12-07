@@ -114,11 +114,14 @@ Known gaps after this step:
 
 **Goal:** retention and privacy controls actually take effect.
 
-- [ ] **Retention enforcement:** a scheduled job that applies `data_retention_policies` (delete or anonymise messages, attachments, API logs, webhook logs and audit logs).
-- [ ] **Privacy requests (GDPR):** process `privacy_requests`:
-  - [ ] Export: produce a downloadable bundle of the contact's data.
-  - [ ] Erasure: delete or anonymise across contacts, conversations, tickets and attachments.
-  - [ ] Status tracking (pending, processing, completed, rejected) with audit entries.
+**Status (2026-12-07):** done. See the Phase 4 decisions in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md#phase-4-compliance-and-data-governance).
+
+- [x] **Retention enforcement:** `governance:apply-retention` runs daily at 04:00 and applies `data_retention_policies` (delete or anonymise messages, attachments, API logs, webhook logs and audit logs). Messages and attachments are only touched in closed or resolved conversations. A **Dry run** button on the Retention tab shows the counts first.
+- [x] **Privacy requests (GDPR):** process `privacy_requests`:
+  - [x] Export: a ZIP of the contact's data and files, downloaded through a signed link and deleted after 7 days.
+  - [x] Erasure: anonymise or delete across contacts, conversations, tickets and attachments. Ticket and conversation rows are kept for reporting. Approving requires typing `ERASE`.
+  - [x] Status tracking (pending, processing, completed, rejected, failed) with audit entries that hold no personal data.
+- [ ] Optional: customers submit privacy requests from the customer portal.
 
 **Done when:** a retention policy removes old data on schedule, and an export or erasure request completes end to end.
 
