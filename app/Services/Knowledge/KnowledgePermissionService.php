@@ -118,6 +118,19 @@ class KnowledgePermissionService
         );
     }
 
+    /** @return array<int, array<int, int>> Collection restrictions keyed by base ID. */
+    public function collectionScopesForUser(User $user, array $baseIds): array
+    {
+        if ($user->can('knowledge.manage') || $baseIds === []) {
+            return [];
+        }
+
+        $privateBaseIds = KnowledgeBase::query()->whereIn('id', $baseIds)
+            ->where('visibility', '!=', KnowledgeVisibility::Workspace->value)->pluck('id')->all();
+
+        return $this->collectionScopes($privateBaseIds, $this->grantsForUser($user));
+    }
+
     /**
      * Knowledge access for an AI agent.
      *
@@ -127,7 +140,7 @@ class KnowledgePermissionService
      * talks to customers" are different decisions, and conflating them is how
      * HR documents end up quoted in a support chat.
      *
-     * @return array{knowledge_base_ids: array<int, int>, collection_ids: array<int, int>|null}
+     * @return array{knowledge_base_ids: array<int, int>, collection_scopes: array<int, array<int, int>>}
      */
     public function allowedForAgent(string $agentKey): array
     {
@@ -137,19 +150,32 @@ class KnowledgePermissionService
             ->get();
 
         if ($grants->isEmpty()) {
-            return ['knowledge_base_ids' => [], 'collection_ids' => []];
+            return ['knowledge_base_ids' => [], 'collection_scopes' => []];
         }
 
         $baseIds = $grants->pluck('knowledge_base_id')->unique()->values()->all();
 
-        $hasUnscoped = $grants->contains(fn (KnowledgeAccessGrant $g) => $g->knowledge_collection_id === null);
-
         return [
             'knowledge_base_ids' => $baseIds,
-            'collection_ids' => $hasUnscoped
-                ? null
-                : $this->expandCollectionSubtrees($grants->pluck('knowledge_collection_id')->filter()->unique()->all()),
+            'collection_scopes' => $this->collectionScopes($baseIds, $grants),
         ];
+    }
+
+    /** @return array<int, array<int, int>> */
+    private function collectionScopes(array $baseIds, Collection $grants): array
+    {
+        $scopes = [];
+        $byBase = $grants->groupBy('knowledge_base_id');
+
+        foreach ($baseIds as $baseId) {
+            $baseGrants = $byBase->get($baseId, collect());
+
+            if (! $baseGrants->contains(fn (KnowledgeAccessGrant $grant) => $grant->knowledge_collection_id === null)) {
+                $scopes[$baseId] = $this->expandCollectionSubtrees($baseGrants->pluck('knowledge_collection_id')->unique()->all());
+            }
+        }
+
+        return $scopes;
     }
 
     public function userCanAccessBase(User $user, KnowledgeBase $base, AccessLevel $level = AccessLevel::Read): bool

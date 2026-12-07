@@ -5,8 +5,8 @@ namespace App\Services\Knowledge;
 use App\Enums\Knowledge\RetrievalMode;
 use App\Models\Knowledge\KnowledgeBase;
 use App\Models\Knowledge\KnowledgeRetrievalLog;
-use App\Services\Knowledge\Data\RetrievalQuery;
 use App\Services\Knowledge\Data\RetrievalOutcome;
+use App\Services\Knowledge\Data\RetrievalQuery;
 
 class AgentKnowledgeRetrievalService
 {
@@ -19,12 +19,12 @@ class AgentKnowledgeRetrievalService
     {
         $scope = $this->permissions->allowedForAgent($agentKey);
         $baseIds = $scope['knowledge_base_ids'];
-        $primary = $baseIds ? KnowledgeBase::find($baseIds[0]) : null;
+        $bases = KnowledgeBase::query()->whereIn('id', $baseIds)->get()->keyBy('id');
+        $primary = $bases->get($baseIds[0] ?? 0);
 
         $query = new RetrievalQuery(
             query: $question,
             knowledgeBaseIds: $baseIds,
-            allowedCollectionIds: $scope['collection_ids'],
             sourceIds: array_map('intval', $options['source_ids'] ?? []),
             tags: $options['tags'] ?? [],
             language: $options['language'] ?? null,
@@ -38,6 +38,8 @@ class AgentKnowledgeRetrievalService
             maxContextTokens: (int) ($options['max_context_tokens'] ?? ($primary?->max_context_tokens ?? 8000)),
             channel: KnowledgeRetrievalLog::CHANNEL_AGENT,
             agentKey: $agentKey,
+            collectionScopes: $scope['collection_scopes'],
+            similarityThresholds: isset($options['similarity_threshold']) ? [] : $bases->map(fn (KnowledgeBase $base) => (float) $base->similarity_threshold)->all(),
         );
 
         return $this->retrieval->retrieve($query, $primary);

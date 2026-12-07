@@ -8,6 +8,7 @@ use App\Enums\Connections\ConnectionStatus;
 use App\Enums\Connections\ConnectionType;
 use App\Enums\Connections\CredentialStatus;
 use App\Enums\Connections\Environment;
+use App\Enums\Knowledge\DocumentStatus;
 use App\Enums\Knowledge\KnowledgeBaseStatus;
 use App\Enums\Knowledge\KnowledgeVisibility;
 use App\Jobs\Knowledge\ProcessKnowledgeDocumentJob;
@@ -21,6 +22,7 @@ use App\Models\Knowledge\KnowledgeDocument;
 use App\Models\User;
 use App\Services\Connections\ConnectionActionExecutionService;
 use App\Services\Connections\ConnectionHealthService;
+use App\Services\Connections\ConnectionKnowledgeIngestionService;
 use App\Services\Connections\CredentialVault;
 use App\Services\Connections\CustomApiSafetyService;
 use App\Services\Connections\ResourceDiscoveryService;
@@ -165,6 +167,29 @@ class ProviderConnectorsTest extends TestCase
         $text = $this->documentText($dataSource, self::PAGE);
         $this->assertStringContainsString("# Guide\n\n# Intro\nHello team\n## Sub page\n- Details\nHidden detail", $text);
         $this->assertStringContainsString('Sub content', $this->documentText($dataSource, self::CHILD));
+
+        $document = KnowledgeDocument::query()->where('structure->connection_item->external_id', self::PAGE)->sole();
+        app()->call([new ProcessKnowledgeDocumentJob($document->id), 'handle']);
+        $document->refresh();
+        $this->assertSame(DocumentStatus::Ready, $document->status);
+        $this->assertSame(self::PAGE, $document->structure['connection_item']['external_id']);
+        $this->assertSame('https://www.notion.so/'.self::PAGE, $document->chunks()->firstOrFail()->citation()['url']);
+
+        $item = [
+            'external_id' => self::PAGE,
+            'title' => $document->title,
+            'text' => $text,
+            'url' => $document->structure['connection_item']['url'],
+        ];
+        $ingestion = app(ConnectionKnowledgeIngestionService::class);
+        $this->assertSame(1, $ingestion->ingest($dataSource, [$item])['unchanged']);
+        $this->assertSame(1, $ingestion->ingest($dataSource, [], [self::PAGE])['withdrawn']);
+        $this->assertSame(DocumentStatus::Archived, $document->fresh()->status);
+        $this->assertFalse($document->chunks()->where('is_retrievable', true)->exists());
+        $this->assertSame(1, $ingestion->ingest($dataSource, [$item])['updated']);
+        app()->call([new ProcessKnowledgeDocumentJob($document->id), 'handle']);
+        $this->assertSame(DocumentStatus::Ready, $document->fresh()->status);
+        $this->assertTrue($document->chunks()->where('is_retrievable', true)->exists());
 
         $second = app(SyncService::class)->run($connection->fresh(), $dataSource->fresh(), $admin);
         $this->assertSame([2, 0, 2], [$second->items_discovered, $second->items_created, $second->items_skipped]);

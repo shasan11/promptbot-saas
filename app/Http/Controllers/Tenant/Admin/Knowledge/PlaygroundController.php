@@ -7,6 +7,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Tenant\Admin\Knowledge\Concerns\ResolvesKnowledgeScope;
 use App\Http\Requests\Tenant\Knowledge\RetrievalTestRequest;
 use App\Models\Knowledge\KnowledgeBase;
+use App\Models\Knowledge\KnowledgeCollection;
+use App\Models\Knowledge\KnowledgeRetrievalLog;
 use App\Services\Knowledge\Data\RetrievalHit;
 use App\Services\Knowledge\Data\RetrievalQuery;
 use App\Services\Knowledge\KnowledgeAnswerService;
@@ -34,7 +36,7 @@ class PlaygroundController extends Controller
 
         return Inertia::render('Tenant/Admin/Knowledge/Playground/Index', [
             'bases' => $bases,
-            'collections' => \App\Models\Knowledge\KnowledgeCollection::query()
+            'collections' => KnowledgeCollection::query()
                 ->whereIn('knowledge_base_id', $bases->pluck('id'))
                 ->orderBy('name')
                 ->get(['id', 'name', 'knowledge_base_id']),
@@ -87,24 +89,16 @@ class PlaygroundController extends Controller
             $allowedBaseIds = array_values(array_intersect($allowedBaseIds, $requestedIds));
         }
 
-        $primary = $allowedBaseIds ? KnowledgeBase::find($allowedBaseIds[0]) : null;
-
-        $collectionScope = $this->permissions()->allowedCollectionIds($actor, $allowedBaseIds);
-
-        // A collection filter chosen in the UI narrows the permitted set; it
-        // can never widen it.
-        if ($requested = $request->input('collection_ids', [])) {
-            $collectionScope = $collectionScope === null
-                ? array_map('intval', $requested)
-                : array_values(array_intersect($collectionScope, array_map('intval', $requested)));
-        }
+        $bases = KnowledgeBase::query()->whereIn('id', $allowedBaseIds)->get()->keyBy('id');
+        $primary = $bases->get($allowedBaseIds[0] ?? 0);
+        $requestedCollections = array_map('intval', $request->input('collection_ids', []));
 
         $canDebug = $actor->can('knowledge.manage');
 
         $query = new RetrievalQuery(
             query: $request->string('query')->toString(),
             knowledgeBaseIds: $allowedBaseIds,
-            allowedCollectionIds: $collectionScope,
+            allowedCollectionIds: $requestedCollections ?: null,
             sourceIds: array_map('intval', $request->input('source_ids', [])),
             tags: $request->input('tags', []),
             language: $request->string('language')->toString() ?: null,
@@ -118,8 +112,10 @@ class PlaygroundController extends Controller
             preferRecent: (bool) ($primary?->prefer_recent_content ?? false),
             excludeExpired: (bool) ($primary?->exclude_expired_content ?? true),
             maxContextTokens: $primary?->max_context_tokens ?? 8000,
-            channel: \App\Models\Knowledge\KnowledgeRetrievalLog::CHANNEL_PLAYGROUND,
+            channel: KnowledgeRetrievalLog::CHANNEL_PLAYGROUND,
             debug: $canDebug && $request->boolean('debug'),
+            collectionScopes: $this->permissions()->collectionScopesForUser($actor, $allowedBaseIds),
+            similarityThresholds: $request->has('similarity_threshold') ? [] : $bases->map(fn (KnowledgeBase $base) => (float) $base->similarity_threshold)->all(),
         );
 
         $outcome = $retrieval->retrieve($query, $primary);

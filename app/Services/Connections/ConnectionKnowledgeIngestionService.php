@@ -12,6 +12,7 @@ use App\Models\Knowledge\KnowledgeChunk;
 use App\Models\Knowledge\KnowledgeDocument;
 use App\Models\Knowledge\KnowledgeSource;
 use App\Services\Knowledge\Support\ContentNormaliser;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -26,7 +27,7 @@ use Illuminate\Support\Str;
  */
 class ConnectionKnowledgeIngestionService
 {
-    public const KIND = 'connection_item';
+    public const KIND = KnowledgeDocument::KIND_CONNECTION_ITEM;
 
     /** Text beyond this is cut, so one huge file cannot fill the knowledge base. */
     private const MAX_TEXT_BYTES = 2_000_000;
@@ -57,8 +58,12 @@ class ConnectionKnowledgeIngestionService
             $externalId = (string) $item['external_id'];
             $hash = ContentNormaliser::hash($text);
             $document = $this->find($source, $externalId);
+            $title = Str::limit((string) ($item['title'] ?? $externalId), 200, '');
+            $url = $item['url'] ?? null;
+            $previous = $document?->structure['connection_item'] ?? [];
 
-            if ($document && ($document->structure['connection_item']['text_hash'] ?? null) === $hash) {
+            if ($document && ($previous['text_hash'] ?? null) === $hash && ($previous['url'] ?? null) === $url
+                && $document->title === $title && $document->status !== DocumentStatus::Archived) {
                 $counts['unchanged']++;
 
                 continue;
@@ -72,7 +77,7 @@ class ConnectionKnowledgeIngestionService
                 'knowledge_source_id' => $source->id,
                 'knowledge_collection_id' => $source->knowledge_collection_id,
                 'kind' => self::KIND,
-                'title' => Str::limit((string) ($item['title'] ?? $externalId), 200, ''),
+                'title' => $title,
                 'extracted_text' => $text,
                 // Cleared so the pipeline re-chunks the changed text.
                 'content_hash' => null,
@@ -81,7 +86,7 @@ class ConnectionKnowledgeIngestionService
                         'connection_id' => $dataSource->connection_id,
                         'data_source_id' => $dataSource->id,
                         'external_id' => $externalId,
-                        'url' => $item['url'] ?? null,
+                        'url' => $url,
                         'text_hash' => $hash,
                     ],
                 ],
@@ -100,7 +105,10 @@ class ConnectionKnowledgeIngestionService
 
         foreach ($deletedExternalIds as $externalId) {
             if ($document = $this->find($source, (string) $externalId)) {
-                KnowledgeChunk::query()->where('owner_key', 'document:'.$document->id)->update(['is_retrievable' => false]);
+                DB::transaction(function () use ($document): void {
+                    $document->forceFill(['status' => DocumentStatus::Archived])->save();
+                    KnowledgeChunk::query()->where('owner_key', $document->chunkOwnerKey())->update(['is_retrievable' => false]);
+                });
                 $counts['withdrawn']++;
             }
         }

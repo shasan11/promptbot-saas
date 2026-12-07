@@ -2,7 +2,10 @@
 
 namespace Tests\Feature\Tenant\Knowledge;
 
+use App\Contracts\Knowledge\EmbeddingProviderInterface;
+use App\Enums\Knowledge\AccessLevel;
 use App\Enums\Knowledge\DocumentStatus;
+use App\Enums\Knowledge\GranteeType;
 use App\Enums\Knowledge\KnowledgeBaseStatus;
 use App\Enums\Knowledge\KnowledgeVisibility;
 use App\Enums\Knowledge\ProcessingJobStatus;
@@ -10,13 +13,18 @@ use App\Enums\Knowledge\RetrievalMode;
 use App\Enums\Knowledge\SourceStatus;
 use App\Enums\Knowledge\SourceType;
 use App\Jobs\Knowledge\ProcessKnowledgeDocumentJob;
+use App\Models\Knowledge\KnowledgeAccessGrant;
 use App\Models\Knowledge\KnowledgeBase;
+use App\Models\Knowledge\KnowledgeChunk;
+use App\Models\Knowledge\KnowledgeCollection;
 use App\Models\Knowledge\KnowledgeDocument;
 use App\Models\Knowledge\KnowledgeProcessingJob;
 use App\Models\Knowledge\KnowledgeSource;
+use App\Services\Knowledge\AgentKnowledgeRetrievalService;
 use App\Services\Knowledge\Data\RetrievalHit;
 use App\Services\Knowledge\Data\RetrievalQuery;
 use App\Services\Knowledge\Embedding\EmbeddingProviderFactory;
+use App\Services\Knowledge\Embedding\LocalHashEmbeddingProvider;
 use App\Services\Knowledge\KnowledgeRetrievalService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -141,13 +149,93 @@ class KnowledgeRetrievalAdmissionTest extends TestCase
 
         // Threshold 0 so the hits come back and can be inspected; this test is
         // about the shape of the score, not about admission.
-        $outcome = $this->retrieve($base, 'refund policy', 0.0, mode: RetrievalMode::Keyword);
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            $outcome = $this->retrieve($base, 'refund policy for an order', 0.0, mode: RetrievalMode::Keyword);
 
-        $this->assertNotEmpty($outcome->hits, 'Full-text found nothing — the corpus or the index is not what this test assumes.');
+            $this->assertNotEmpty($outcome->hits, 'Keyword search found nothing for an answerable question.');
 
-        foreach ($outcome->hits as $hit) {
-            $this->assertGreaterThan(0.0, $hit->keywordScore);
-            $this->assertLessThan(1.0, $hit->keywordScore, 'A keyword score of exactly 1.0 is the self-normalisation bug.');
+            foreach ($outcome->hits as $hit) {
+                $this->assertTrue(is_finite($hit->keywordScore));
+                $this->assertGreaterThan(0.0, $hit->keywordScore);
+                $this->assertLessThan(1.0, $hit->keywordScore, 'A keyword score of exactly 1.0 is the self-normalisation bug.');
+            }
+        }
+
+        tenancy()->end();
+    }
+
+    public function test_agent_searches_each_embedding_space_with_its_own_collection_scope(): void
+    {
+        [$tenant] = $this->createTenantWithDomain();
+        $admin = $this->createTenantUser($tenant);
+        tenancy()->initialize($tenant);
+
+        $firstProvider = new LocalHashEmbeddingProvider(128, 'local-128');
+        $secondProvider = new LocalHashEmbeddingProvider(256, 'local-256');
+        $question = 'How many working days does mainland shipping take? Is courier tracking available for parcels?';
+        $first = $this->seedCorpus($admin->id, $firstProvider);
+        $second = $this->seedCorpus($admin->id, $secondProvider, [self::REFUND_TEXT, 'Courier tracking is available for all parcels. Mainland shipping takes two to four working days.']);
+        $first->update(['similarity_threshold' => 0.99]);
+        $second->update(['similarity_threshold' => 0.05]);
+        app()->forgetInstance(EmbeddingProviderFactory::class);
+
+        [$stale] = $first->chunks()->orderBy('id')->pluck('id')->all();
+        [$restricted, $visible] = $second->chunks()->orderBy('id')->get()->all();
+
+        KnowledgeChunk::query()->whereKey($stale)->update([
+            'embedding' => KnowledgeChunk::packVector($firstProvider->embed($question)->vectors[0]),
+            'embedding_version' => 2,
+        ]);
+        KnowledgeChunk::query()->whereKey($restricted->id)->update([
+            'embedding' => KnowledgeChunk::packVector($secondProvider->embed($question)->vectors[0]),
+        ]);
+
+        $collection = KnowledgeCollection::create(['knowledge_base_id' => $second->id, 'name' => 'Delivery', 'slug' => 'delivery']);
+        $visible->update(['knowledge_collection_id' => $collection->id]);
+
+        foreach ([$first->id => null, $second->id => $collection->id] as $baseId => $collectionId) {
+            KnowledgeAccessGrant::create([
+                'knowledge_base_id' => $baseId,
+                'knowledge_collection_id' => $collectionId,
+                'grantee_type' => GranteeType::Agent,
+                'grantee_key' => 'test-agent',
+                'access_level' => AccessLevel::Read,
+            ]);
+        }
+
+        $outcome = app(AgentKnowledgeRetrievalService::class)->retrieve('test-agent', $question, ['mode' => 'semantic']);
+        $candidateIds = array_map(fn (RetrievalHit $hit) => $hit->chunk->id, [...$outcome->hits, ...$outcome->discarded]);
+
+        $this->assertSame(2, $outcome->semanticCandidates);
+        $this->assertSame([$visible->id], array_map(fn (RetrievalHit $hit) => $hit->chunk->id, $outcome->hits));
+        $this->assertNotContains($restricted->id, $candidateIds);
+        $this->assertNotContains($stale, $candidateIds);
+
+        tenancy()->end();
+    }
+
+    public function test_keyword_and_semantic_search_respect_document_tags(): void
+    {
+        [$tenant] = $this->createTenantWithDomain();
+        $admin = $this->createTenantUser($tenant);
+        tenancy()->initialize($tenant);
+
+        $base = $this->seedCorpus($admin->id);
+        $refund = KnowledgeDocument::query()->where('knowledge_base_id', $base->id)->orderBy('id')->firstOrFail();
+        $refund->syncTagNames(['refund-policy']);
+
+        foreach ([RetrievalMode::Keyword, RetrievalMode::Semantic] as $mode) {
+            $outcome = app(KnowledgeRetrievalService::class)->retrieve(new RetrievalQuery(
+                query: 'refunds policy shipping delivery',
+                knowledgeBaseIds: [$base->id],
+                tags: ['refund-policy'],
+                mode: $mode,
+                similarityThreshold: 0,
+                rerank: false,
+            ), $base);
+
+            $this->assertCount(1, $outcome->hits);
+            $this->assertSame($refund->id, $outcome->hits[0]->chunk->knowledge_document_id);
         }
 
         tenancy()->end();
@@ -178,9 +266,11 @@ class KnowledgeRetrievalAdmissionTest extends TestCase
      * the chunks under test are stored, embedded and marked retrievable
      * exactly as production chunks are.
      */
-    private function seedCorpus(int $actorId): KnowledgeBase
+    /** @param  array<int, string>  $texts */
+    private function seedCorpus(int $actorId, ?EmbeddingProviderInterface $provider = null, array $texts = [self::REFUND_TEXT, self::SHIPPING_TEXT]): KnowledgeBase
     {
-        app()->instance(EmbeddingProviderFactory::class, new FakeEmbeddingProviderFactory(new TopicEmbeddingProvider));
+        $provider ??= new TopicEmbeddingProvider;
+        app()->instance(EmbeddingProviderFactory::class, new FakeEmbeddingProviderFactory($provider));
 
         $base = KnowledgeBase::create([
             'name' => 'Retrieval Admission Base',
@@ -189,9 +279,9 @@ class KnowledgeRetrievalAdmissionTest extends TestCase
             'visibility' => KnowledgeVisibility::Workspace->value,
             'default_language' => 'en',
             'supported_languages' => ['en'],
-            'embedding_provider' => 'topic-test',
-            'embedding_model' => 'topic-test-model',
-            'embedding_dimensions' => (new TopicEmbeddingProvider)->dimensions(),
+            'embedding_provider' => $provider->name(),
+            'embedding_model' => $provider->model(),
+            'embedding_dimensions' => $provider->dimensions(),
             'embedding_version' => 1,
             'chunking_strategy' => 'paragraph',
             'chunk_size' => 800,
@@ -217,7 +307,7 @@ class KnowledgeRetrievalAdmissionTest extends TestCase
             'created_by' => $actorId,
         ]);
 
-        foreach ([self::REFUND_TEXT, self::SHIPPING_TEXT] as $index => $text) {
+        foreach ($texts as $index => $text) {
             $document = KnowledgeDocument::create([
                 'knowledge_base_id' => $base->id,
                 'knowledge_source_id' => $source->id,

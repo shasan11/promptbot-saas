@@ -3,10 +3,10 @@
 namespace App\Services\Knowledge\Retrieval;
 
 use App\Contracts\Knowledge\VectorStoreInterface;
+use App\Models\Knowledge\KnowledgeBase;
 use App\Models\Knowledge\KnowledgeChunk;
 use App\Services\Knowledge\Data\RetrievalQuery;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Exact nearest-neighbour search over vectors stored in the tenant's own MySQL
@@ -32,13 +32,14 @@ use Illuminate\Support\Facades\DB;
  */
 class DatabaseVectorStore implements VectorStoreInterface
 {
-    public function search(RetrievalQuery $query, array $queryVector, int $limit): array
+    public function search(RetrievalQuery $query, array $queryVector, int $limit, KnowledgeBase $embeddingBase): array
     {
         if ($queryVector === [] || $query->isEmptyScope()) {
             return [];
         }
 
         $dimensions = count($queryVector);
+        $candidates = $this->candidateQuery($query, $embeddingBase);
         // Cosine similarity reduces to a dot product once both sides are unit
         // length, so the query vector is normalised once here rather than
         // dividing by its magnitude for every candidate.
@@ -52,11 +53,11 @@ class DatabaseVectorStore implements VectorStoreInterface
         $lastId = 0;
 
         while ($scanned < $maxCandidates) {
-            $rows = $this->candidateQuery($query)
+            $rows = (clone $candidates)
                 ->where('knowledge_chunks.id', '>', $lastId)
                 ->orderBy('knowledge_chunks.id')
                 ->limit(min($scanSize, $maxCandidates - $scanned))
-                ->get(['knowledge_chunks.id', 'knowledge_chunks.embedding', 'knowledge_chunks.embedding_dimensions']);
+                ->get(['knowledge_chunks.id', 'knowledge_chunks.embedding']);
 
             if ($rows->isEmpty()) {
                 break;
@@ -65,13 +66,6 @@ class DatabaseVectorStore implements VectorStoreInterface
             foreach ($rows as $row) {
                 $lastId = (int) $row->id;
                 $scanned++;
-
-                // Width mismatch means this chunk was embedded under a different
-                // model. Comparing them would produce a plausible number from
-                // incomparable spaces, so it is skipped and left for re-indexing.
-                if ((int) $row->embedding_dimensions !== $dimensions) {
-                    continue;
-                }
 
                 $vector = KnowledgeChunk::unpackVector($this->readBlob($row->embedding));
 
@@ -97,48 +91,13 @@ class DatabaseVectorStore implements VectorStoreInterface
      * The candidate set: everything the actor may read, that is live, embedded,
      * and in its effective window. Every restriction is expressed here.
      */
-    private function candidateQuery(RetrievalQuery $query): Builder
+    private function candidateQuery(RetrievalQuery $query, KnowledgeBase $embeddingBase): Builder
     {
-        $builder = DB::table('knowledge_chunks')
-            ->join('knowledge_bases', 'knowledge_bases.id', '=', 'knowledge_chunks.knowledge_base_id')
-            ->whereIn('knowledge_chunks.knowledge_base_id', $query->knowledgeBaseIds)
-            ->where('knowledge_chunks.is_retrievable', true)
-            ->where('knowledge_chunks.embedding_status', KnowledgeChunk::EMBEDDING_READY)
-            ->whereNotNull('knowledge_chunks.embedding')
-            // A soft-deleted or disabled base must stop answering immediately,
-            // even though its chunk rows still exist.
-            ->whereNull('knowledge_bases.deleted_at')
-            ->whereIn('knowledge_bases.status', ['active', 'processing', 'warning']);
+        $builder = ChunkSearchScope::candidates($query)->whereNotNull('knowledge_chunks.embedding');
 
-        // null = unrestricted; [] would have been rejected by isEmptyScope().
-        if ($query->allowedCollectionIds !== null) {
-            $builder->whereIn('knowledge_chunks.knowledge_collection_id', $query->allowedCollectionIds);
-        }
-
-        if ($query->sourceIds) {
-            $builder->whereIn('knowledge_chunks.knowledge_source_id', $query->sourceIds);
-        }
-
-        if ($query->language) {
-            $builder->where(fn (Builder $q) => $q
-                ->where('knowledge_chunks.language', $query->language)
-                ->orWhereNull('knowledge_chunks.language'));
-        }
-
-        if ($query->excludeExpired) {
-            $now = now();
-            $builder
-                ->where(fn (Builder $q) => $q->whereNull('knowledge_chunks.effective_from')->orWhere('knowledge_chunks.effective_from', '<=', $now))
-                ->where(fn (Builder $q) => $q->whereNull('knowledge_chunks.effective_until')->orWhere('knowledge_chunks.effective_until', '>=', $now));
-        }
-
-        if ($query->tags) {
-            $builder->whereExists(fn (Builder $q) => $q
-                ->from('knowledge_taggables')
-                ->join('knowledge_tags', 'knowledge_tags.id', '=', 'knowledge_taggables.knowledge_tag_id')
-                ->whereColumn('knowledge_taggables.taggable_id', 'knowledge_chunks.knowledge_source_id')
-                ->where('knowledge_taggables.taggable_type', \App\Models\Knowledge\KnowledgeSource::class)
-                ->whereIn('knowledge_tags.slug', $query->tags));
+        foreach (['embedding_provider', 'embedding_model', 'embedding_dimensions', 'embedding_version'] as $field) {
+            $builder->where("knowledge_bases.{$field}", $embeddingBase->{$field})
+                ->whereColumn("knowledge_chunks.{$field}", "knowledge_bases.{$field}");
         }
 
         return $builder;

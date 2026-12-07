@@ -24,6 +24,8 @@ final class RetrievalQuery
      * @param  array<int, int>|null  $allowedCollectionIds
      * @param  array<int, int>  $sourceIds
      * @param  array<int, string>  $tags
+     * @param  array<int, array<int, int>>  $collectionScopes  Restricted collection IDs keyed by base ID.
+     * @param  array<int, float>  $similarityThresholds  Per-base defaults keyed by base ID.
      */
     public function __construct(
         public readonly string $query,
@@ -43,6 +45,8 @@ final class RetrievalQuery
         public readonly string $channel = 'playground',
         public readonly ?string $agentKey = null,
         public readonly bool $debug = false,
+        public readonly array $collectionScopes = [],
+        public readonly array $similarityThresholds = [],
     ) {}
 
     /** True when the actor is permitted nothing at all — short-circuit, do not search. */

@@ -63,7 +63,7 @@ class DocumentProcessingService
 
         // Losing this transition means another worker already owns the document
         // — the correct response is to stand down, not to compete.
-        if (! $this->states->begin($document)) {
+        if ($document->status === DocumentStatus::Archived || ! $this->states->begin($document)) {
             return ['status' => 'skipped_not_owned', 'chunks' => 0, 'reused' => 0];
         }
 
@@ -150,7 +150,8 @@ class DocumentProcessingService
             $document->forceFill([
                 'extracted_text' => $text,
                 'content_hash' => $contentHash,
-                'structure' => $this->summariseStructure($content),
+                'structure' => array_intersect_key($document->structure ?? [], ['connection_item' => true])
+                    + $this->summariseStructure($content),
                 'language' => $language,
                 'character_count' => mb_strlen($text),
                 'word_count' => $content->wordCount(),

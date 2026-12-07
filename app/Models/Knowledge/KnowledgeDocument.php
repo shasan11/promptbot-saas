@@ -36,6 +36,8 @@ class KnowledgeDocument extends Model
 
     public const KIND_WEBSITE_PAGE = 'website_page';
 
+    public const KIND_CONNECTION_ITEM = 'connection_item';
+
     protected $fillable = [
         'knowledge_base_id', 'knowledge_source_id', 'knowledge_collection_id',
         'title', 'kind', 'original_filename', 'storage_disk', 'storage_path',

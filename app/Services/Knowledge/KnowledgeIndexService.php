@@ -67,6 +67,8 @@ class KnowledgeIndexService
 
         if ($document->kind === KnowledgeDocument::KIND_WEBSITE_PAGE) {
             $metadata['url'] = $document->websitePage?->canonical_url ?? $document->websitePage?->url;
+        } elseif ($document->kind === KnowledgeDocument::KIND_CONNECTION_ITEM) {
+            $metadata['url'] = $document->structure['connection_item']['url'] ?? null;
         }
 
         return $this->sync(

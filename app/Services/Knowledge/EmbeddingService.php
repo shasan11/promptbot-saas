@@ -179,7 +179,7 @@ class EmbeddingService
             return $this->computeQueryEmbedding($base, $query);
         }
 
-        $key = 'knowledge:qvec:'.(tenant('id') ?? 'central').':'.$base->id.':'
+        $key = 'knowledge:qvec:v2:'.(tenant('id') ?? 'central').':'.$base->id.':'
             .hash('sha256', $base->embeddingSignature().'|'.$query);
 
         $cached = Cache::get($key);
@@ -203,8 +203,19 @@ class EmbeddingService
     private function computeQueryEmbedding(KnowledgeBase $base, string $query): array
     {
         $result = $this->providers->forKnowledgeBase($base)->embed($query);
+        $vector = $result->vectors[0] ?? [];
 
-        return $result->vectors[0] ?? [];
+        if ($result->provider !== $base->embedding_provider || $result->model !== $base->embedding_model) {
+            throw EmbeddingException::providerFailed($result->provider, 'The query was embedded with a different model than the knowledge base.');
+        }
+
+        $dimensions = (int) $base->embedding_dimensions;
+
+        if (count($vector) !== $dimensions) {
+            throw EmbeddingException::dimensionMismatch($dimensions, count($vector));
+        }
+
+        return $vector;
     }
 
     public function pendingCount(KnowledgeBase $base): int
