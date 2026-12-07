@@ -28,6 +28,18 @@ class OutboundDeliveryService
 {
     public function __construct(private readonly ChannelManager $channels) {}
 
+    public function enqueue(string $key, Channel $channel, OutboundMessage $payload, ?Message $message = null): OutboundDelivery
+    {
+        return OutboundDelivery::query()->firstOrCreate(['idempotency_key' => $key], [
+            'message_id' => $message?->id,
+            'channel_id' => $channel->id,
+            'provider' => $channel->type,
+            'status' => OutboundDeliveryStatus::Queued,
+            'max_attempts' => 5,
+            'payload' => $this->serialize($payload),
+        ]);
+    }
+
     /**
      * First attempt for a message that has never been sent before.
      */

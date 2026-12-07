@@ -97,11 +97,15 @@ class CmsPublishingTest extends TestCase
             ['name' => 'message', 'type' => 'textarea', 'required' => true],
         ]]);
 
-        $this->withHeader('referer', 'https://example.test/pricing?utm_source=search')->post(route('website.forms.submit', $form), [
-            'name' => 'Buyer', 'email' => 'buyer@example.test', 'message' => 'Please call me', 'utm_source' => 'search',
-        ])->assertRedirect();
+        $path = route('website.forms.submit', $form, false);
+        foreach (config('tenancy.central_domains') as $domain) {
+            $this->withHeader('referer', 'https://example.test/pricing?utm_source=search')->post("http://{$domain}{$path}", [
+                'name' => 'Buyer', 'email' => 'buyer@example.test', 'message' => 'Please call me', 'utm_source' => 'search',
+            ])->assertRedirect();
+        }
 
         $this->assertDatabaseHas('website_form_submissions', ['website_form_id' => $form->id, 'email' => 'buyer@example.test', 'status' => 'new']);
+        $this->assertSame(count(config('tenancy.central_domains')), $form->submissions()->count());
         $this->assertNotEmpty($form->submissions()->firstOrFail()->getRawOriginal('ip_hash'));
     }
 

@@ -33,6 +33,20 @@ class UrlSafetyGuard
     /** @throws UnsafeUrlException */
     public function assertSafe(string $url): void
     {
+        $host = $this->host($url);
+        if (! config('knowledge.crawler.security.allow_private_networks')) {
+            $this->assertPublicAddresses($host);
+        }
+    }
+
+    /** @return list<string> */
+    public function publicAddresses(string $url): array
+    {
+        return $this->assertPublicAddresses($this->host($url));
+    }
+
+    private function host(string $url): string
+    {
         $parts = parse_url($url);
 
         if ($parts === false || empty($parts['host'])) {
@@ -64,18 +78,21 @@ class UrlSafetyGuard
             throw UnsafeUrlException::blocked($url, 'host is not a public domain name');
         }
 
-        if (config('knowledge.crawler.security.allow_private_networks')) {
-            return;
-        }
+        return $host;
+    }
 
-        foreach ($this->resolve($host) as $ip) {
+    private function assertPublicAddresses(string $host): array
+    {
+        $addresses = $this->resolve($host);
+        foreach ($addresses as $ip) {
             if ($this->isBlockedAddress($ip)) {
                 // The offending IP is deliberately not echoed back: reporting
                 // it would turn crawl-source validation into an internal network
                 // scanner with a friendly UI.
-                throw UnsafeUrlException::blocked($url, 'host resolves to a non-public address');
+                throw UnsafeUrlException::blocked($host, 'host resolves to a non-public address');
             }
         }
+        return array_values(array_unique($addresses));
     }
 
     public function isSafe(string $url): bool

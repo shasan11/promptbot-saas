@@ -51,7 +51,21 @@ Route::middleware('central.domain')->group(function (): void {
     Route::get('/website-preview/{page}', [PublicWebsiteController::class, 'preview'])->middleware('signed')->name('website.preview');
     Route::get('/blog', [PublicWebsiteController::class, 'blog'])->name('website.blog');
     Route::get('/blog/{slug}', [PublicWebsiteController::class, 'post'])->name('website.blog.show');
-    Route::post('/forms/{form}', [PublicWebsiteController::class, 'submitForm'])->middleware('throttle:10,1')->name('website.forms.submit');
+    $centralDomains = array_values(array_unique(array_filter((array) config('tenancy.central_domains'))));
+    $appHost = parse_url(config('app.url'), PHP_URL_HOST);
+    $defaultDomain = in_array($appHost, $centralDomains, true) ? $appHost : ($centralDomains[0] ?? null);
+
+    // Tenant support forms share the same path. Match the host before binding the website form.
+    foreach ($centralDomains ?: [null] as $domain) {
+        $action = [PublicWebsiteController::class, 'submitForm'];
+        $submission = $domain === null
+            ? Route::post('/forms/{form}', $action)
+            : Route::domain($domain)->post('/forms/{form}', $action);
+        $submission->middleware('throttle:10,1');
+        if ($domain === $defaultDomain) {
+            $submission->name('website.forms.submit');
+        }
+    }
 
     // Catch-all for published CMS pages.
     //
@@ -66,8 +80,6 @@ Route::middleware('central.domain')->group(function (): void {
     // central domains, so it should never have been reachable from a tenant
     // host in the first place. The exclusion list is kept as a second line of
     // defence for central routes, where order alone already protects them.
-    $centralDomains = array_filter((array) config('tenancy.central_domains'));
-
     $registerCmsCatchAll = function (?string $domain) {
         $route = Route::get('/{slug}', [PublicWebsiteController::class, 'show'])
             ->where('slug', '^(?!(admin|administration|automation|bot-profiles|channels|connections|csat|customers|dashboard|developer|experience|forms|help|inbox|install|invitation|knowledge|login|logout|notifications|operations|portal|profile|quality|reports|search|settings|superadmin|tasks|templates|tenant|tickets|users|webhooks|workforce)$)[A-Za-z0-9_-]+$');

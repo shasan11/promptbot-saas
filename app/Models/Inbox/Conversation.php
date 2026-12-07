@@ -18,11 +18,14 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use App\Enums\Inbox\ControlState;
 use App\Models\AI\ConversationInsight;
 use App\Models\AI\Suggestion;
+use App\Observers\CsatResolutionObserver;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 
+#[ObservedBy([CsatResolutionObserver::class])]
 class Conversation extends Model
 {
     use HasPublicUuid;
-    protected $fillable = ['contact_id', 'company_id', 'channel_id', 'team_id', 'assignee_id', 'status', 'control_state', 'control_changed_at', 'ai_failure_count', 'priority', 'subject', 'first_message_at', 'last_message_at', 'first_response_at', 'resolved_at', 'closed_at', 'snoozed_until', 'message_count', 'unread_count', 'external_reference', 'metadata'];
+    protected $fillable = ['contact_id', 'company_id', 'channel_id', 'team_id', 'support_queue_id', 'assignee_id', 'status', 'control_state', 'control_changed_at', 'ai_failure_count', 'priority', 'subject', 'first_message_at', 'last_message_at', 'first_response_at', 'resolved_at', 'closed_at', 'snoozed_until', 'message_count', 'unread_count', 'external_reference', 'metadata'];
     protected function casts(): array { return ['first_message_at' => 'datetime', 'last_message_at' => 'datetime', 'first_response_at' => 'datetime', 'resolved_at' => 'datetime', 'closed_at' => 'datetime', 'snoozed_until' => 'datetime', 'control_changed_at' => 'datetime', 'control_state' => ControlState::class, 'metadata' => 'array']; }
 
     /**

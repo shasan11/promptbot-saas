@@ -41,6 +41,9 @@ class RecoverPendingDeliveriesCommand extends Command
                 try {
                     $due = OutboundDelivery::query()
                         ->where(function ($query) use ($stuckAfter) {
+                            $query->where('status', OutboundDeliveryStatus::Queued)->where('created_at', '<=', now()->subMinutes($stuckAfter));
+                        })
+                        ->orWhere(function ($query) use ($stuckAfter) {
                             $query->where('status', OutboundDeliveryStatus::Processing)->where('started_at', '<=', now()->subMinutes($stuckAfter));
                         })
                         ->orWhere(function ($query) {

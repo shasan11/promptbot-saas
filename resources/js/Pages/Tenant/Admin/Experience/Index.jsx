@@ -1,3 +1,5 @@
+import ModuleActions from '@/Components/Tenant/ModuleActions';
+import SegmentRules, { newGroup } from '@/Components/Tenant/Customers/SegmentRules';
 import EngagementShell from '@/Components/Tenant/Engagement/EngagementShell';
 import Badge from '@/Components/UI/Badge';
 import Button from '@/Components/UI/Button';
@@ -8,7 +10,7 @@ import Modal from '@/Components/UI/Modal';
 import Select from '@/Components/UI/Select';
 import Switch from '@/Components/UI/Switch';
 import Textarea from '@/Components/UI/Textarea';
-import { Head, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import {
     BarChart3, CheckCircle2, ClipboardList, ExternalLink, FileText, Globe2,
     ListFilter, ListPlus, MessageSquareText, Plus, Save, UsersRound,
@@ -111,12 +113,14 @@ function TabNavigation({ active, onChange, counts }) {
     );
 }
 
-export default function Index({ segments = [], lists = [], forms = [], submissions = [], helpCenter, surveys = [], csat = {} }) {
-    const canManage = usePage().props.auth?.permissions?.includes('experience.manage');
-    const [tab, setTab] = useState('forms');
+export default function Index({ segments = [], segmentRuleOptions = {}, lists = [], forms = [], submissions = [], helpCenter, surveys = [], csat = {} }) {
+    const { url, props } = usePage();
+    const permissions = props.auth?.permissions ?? [];
+    const canManage = permissions.includes('experience.manage');
+    const [tab, setTab] = useState(() => { const initial = new URLSearchParams(url.split('?')[1]).get('tab'); return tabs.some((item) => item.value === initial) ? initial : 'forms'; });
     const [createOpen, setCreateOpen] = useState(false);
 
-    const segment = useForm({ name: '', description: '', field: 'status', operator: 'equals', value: 'active' });
+    const segment = useForm({ name: '', description: '', conditions: newGroup() });
     const list = useForm({ name: '', description: '' });
     const supportForm = useForm({ name: '', slug: '', description: '' });
     const survey = useForm({ name: 'Standard CSAT', question: 'How satisfied are you with the support you received?', resource_type: 'conversation', scale: 5 });
@@ -197,14 +201,16 @@ export default function Index({ segments = [], lists = [], forms = [], submissio
                             badge={item.active ? 'Active' : 'Disabled'}
                             badgeTone={item.active ? 'brand' : 'neutral'}
                         >
-                            <a
-                                className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 transition-colors hover:text-brand-800"
-                                href={route('tenant.forms.show', item.slug)}
-                                target="_blank"
-                                rel="noreferrer"
-                            >
-                                Open public form <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                            </a>
+                            <div className="flex flex-wrap gap-3 text-sm font-semibold text-brand-700">
+                                {canManage && <Link href={route('tenant.admin.experience.forms.edit', item.public_uuid)}>Edit form</Link>}
+                                {permissions.includes('customers.view') && permissions.includes('tickets.view') && <Link href={route('tenant.admin.experience.forms.submissions', item.public_uuid)}>Submissions</Link>}
+                                {Boolean(item.active) && <a className="inline-flex items-center gap-1" href={route('tenant.forms.show', item.slug)} target="_blank" rel="noreferrer">
+                                    Open public form <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                                </a>}
+                            </div>
+                            {canManage && <ModuleActions record={item} routeBase="tenant.admin.experience.forms" label="form"
+                                hasSubmissions={Number(item.submissions_count) > 0}
+                                deleteMessage={Number(item.submissions_count) ? 'This form has submissions. Pausing keeps them available to staff.' : undefined} />}
                         </ResourceCard>
                     ))}
                     empty={<EmptyState icon={FileText} title="No forms yet" description="A public form lets someone send you a structured request without signing in. Handy for bug reports or refund requests." action={canManage && <Button variant="brand" icon={Plus} onClick={() => setCreateOpen(true)}>Create form</Button>} />}
@@ -283,7 +289,9 @@ export default function Index({ segments = [], lists = [], forms = [], submissio
 
                     <ResourceGrid
                         items={surveys.map((item) => (
-                            <ResourceCard key={item.public_uuid} icon={MessageSquareText} title={item.name} description={item.question} badge={`${item.scale}-point scale`} />
+                            <ResourceCard key={item.public_uuid} icon={MessageSquareText} title={item.name} description={item.question} badge={item.active ? `${item.scale}-point scale` : 'Disabled'}>
+                                {canManage && <ModuleActions record={item} routeBase="tenant.admin.experience.csat" label="survey" editUrl={route('tenant.admin.experience.csat.edit', item.public_uuid)} deleteMessage="This will remove the survey and its responses from reporting." />}
+                            </ResourceCard>
                         ))}
                         empty={<EmptyState icon={MessageSquareText} title="No surveys yet" description="Ask customers how a conversation went once it wraps up. It is the cheapest quality signal you will get." action={canManage && <Button variant="brand" icon={Plus} onClick={() => setCreateOpen(true)}>Create survey</Button>} />}
                     />
@@ -301,7 +309,8 @@ export default function Index({ segments = [], lists = [], forms = [], submissio
                             badge={`${item.cached_count || 0} contacts`}
                             badgeTone="neutral"
                         >
-                            <p className="truncate rounded-md bg-slate-50 px-2 py-1.5 font-mono text-[11px] text-slate-500">{item.conditions}</p>
+                            {permissions.includes('customers.view') && <Link className="text-sm font-semibold text-brand-700" href={route('tenant.admin.experience.segments.show', item.public_uuid)}>{canManage ? 'View and edit segment' : 'View segment'}</Link>}
+                            {canManage && <ModuleActions record={item} routeBase="tenant.admin.experience.segments" label="segment" />}
                         </ResourceCard>
                     ))}
                     empty={<EmptyState icon={ListFilter} title="No segments yet" description="A segment is a saved rule (everyone in Germany, everyone on a trial) that keeps itself up to date." action={canManage && <Button variant="brand" icon={Plus} onClick={() => setCreateOpen(true)}>Create segment</Button>} />}
@@ -318,7 +327,10 @@ export default function Index({ segments = [], lists = [], forms = [], submissio
                             description={item.description || 'A fixed group of contacts you picked by hand'}
                             badge={item.active ? 'Active' : 'Disabled'}
                             badgeTone={item.active ? 'brand' : 'neutral'}
-                        />
+                        >
+                            {permissions.includes('customers.view') && <Link className="text-sm font-semibold text-brand-700" href={route('tenant.admin.experience.lists.show', item.public_uuid)}>View members</Link>}
+                            {canManage && <ModuleActions record={item} routeBase="tenant.admin.experience.lists" label="contact list" edit={{ initial: { name: item.name, description: item.description ?? '' }, fields: [{ name: 'name', label: 'Name', required: true }, { name: 'description', label: 'Description', type: 'textarea' }] }} />}
+                        </ResourceCard>
                     ))}
                     empty={<EmptyState icon={ListPlus} title="No lists yet" description="Use a list when you want to hand-pick the audience instead of describing it with a rule." action={canManage && <Button variant="brand" icon={Plus} onClick={() => setCreateOpen(true)}>Create list</Button>} />}
                 />
@@ -350,7 +362,7 @@ export default function Index({ segments = [], lists = [], forms = [], submissio
                     </div>
                 ) : (
                     <div className="flex min-h-[280px] items-center justify-center">
-                        <EmptyState icon={ClipboardList} title="Nothing submitted yet" description="Anything sent through your public forms lands here first, before it becomes a conversation." />
+                        <EmptyState icon={ClipboardList} title="Nothing submitted yet" description="Public form submissions will appear here." />
                     </div>
                 )
             )}
@@ -359,7 +371,11 @@ export default function Index({ segments = [], lists = [], forms = [], submissio
                 <form id="experience-create-form" onSubmit={submitCreate} className="space-y-4">
                     {tab === 'forms' && <><FormField label="Form name" required error={supportForm.errors.name}><Input autoFocus value={supportForm.data.name} onChange={(event) => supportForm.setData('name', event.target.value)} placeholder="Contact support" /></FormField><FormField label="Public URL slug" required error={supportForm.errors.slug} hint="Letters, numbers, dashes, and underscores only."><Input value={supportForm.data.slug} onChange={(event) => supportForm.setData('slug', event.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '-'))} placeholder="contact-support" /></FormField><FormField label="Description" error={supportForm.errors.description}><Textarea rows={3} value={supportForm.data.description} onChange={(event) => supportForm.setData('description', event.target.value)} placeholder="Tell customers when to use this form." /></FormField></>}
                     {tab === 'csat' && <><FormField label="Survey name" required error={survey.errors.name}><Input autoFocus value={survey.data.name} onChange={(event) => survey.setData('name', event.target.value)} /></FormField><FormField label="Question" required error={survey.errors.question}><Textarea rows={3} value={survey.data.question} onChange={(event) => survey.setData('question', event.target.value)} /></FormField><div className="grid gap-4 sm:grid-cols-2"><FormField label="Measure after" required error={survey.errors.resource_type}><Select value={survey.data.resource_type} onChange={(event) => survey.setData('resource_type', event.target.value)}><option value="conversation">Conversation</option><option value="ticket">Ticket</option></Select></FormField><FormField label="Rating scale" required error={survey.errors.scale}><Select value={survey.data.scale} onChange={(event) => survey.setData('scale', Number(event.target.value))}>{[3, 5, 10].map((value) => <option key={value} value={value}>{value} points</option>)}</Select></FormField></div></>}
-                    {tab === 'segments' && <><FormField label="Segment name" required error={segment.errors.name}><Input autoFocus value={segment.data.name} onChange={(event) => segment.setData('name', event.target.value)} placeholder="Active customers" /></FormField><FormField label="Description" error={segment.errors.description}><Textarea rows={2} value={segment.data.description} onChange={(event) => segment.setData('description', event.target.value)} /></FormField><div className="grid gap-4 sm:grid-cols-2"><FormField label="Contact field" required error={segment.errors.field}><Select value={segment.data.field} onChange={(event) => segment.setData('field', event.target.value)}>{['status', 'preferred_language', 'country', 'company_id'].map((value) => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</Select></FormField><FormField label="Operator" required error={segment.errors.operator}><Select value={segment.data.operator} onChange={(event) => segment.setData('operator', event.target.value)}>{['equals', 'not_equals', 'contains'].map((value) => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</Select></FormField></div><FormField label="Value" required error={segment.errors.value}><Input value={segment.data.value} onChange={(event) => segment.setData('value', event.target.value)} /></FormField></>}
+                    {tab === 'segments' && <>
+                        <FormField label="Segment name" required error={segment.errors.name}><Input autoFocus value={segment.data.name} onChange={(event) => segment.setData('name', event.target.value)} /></FormField>
+                        <FormField label="Description" error={segment.errors.description}><Textarea rows={2} value={segment.data.description} onChange={(event) => segment.setData('description', event.target.value)} /></FormField>
+                        <SegmentRules group={segment.data.conditions} onChange={(value) => segment.setData('conditions', value)} options={segmentRuleOptions} errors={segment.errors} />
+                    </>}
                     {tab === 'lists' && <><FormField label="List name" required error={list.errors.name}><Input autoFocus value={list.data.name} onChange={(event) => list.setData('name', event.target.value)} placeholder="Product launch audience" /></FormField><FormField label="Description" error={list.errors.description}><Textarea rows={3} value={list.data.description} onChange={(event) => list.setData('description', event.target.value)} placeholder="Explain who belongs in this list." /></FormField></>}
                 </form>
             </Modal>

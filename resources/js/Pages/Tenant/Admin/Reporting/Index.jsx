@@ -3,7 +3,11 @@ import Button from '@/Components/UI/Button';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, router } from '@inertiajs/react';
 import { Sparkles } from 'lucide-react';
-export default function Index({ filters, metrics, byChannel, byStatus, agents, ai }) {
+import { useState } from 'react';
+import SavedReports, { SavedReportEditor } from './SavedReports';
+
+export default function Index({ filters, metrics, byChannel, byStatus, agents, ai, savedReports, reportColumns, reportTimezone, canSaveReports }) {
+    const [saveOpen, setSaveOpen] = useState(false);
     const cards = [
         ['Conversations', metrics.conversations],
         ['Tickets', metrics.tickets],
@@ -25,13 +29,16 @@ export default function Index({ filters, metrics, byChannel, byStatus, agents, a
             heading="Reporting"
             description="Operational metrics from first-party support data."
             actions={
-                <a href={route('tenant.admin.reports.export', filters)}>
-                    <Button variant="brand">Export CSV</Button>
-                </a>
+                <div className="flex flex-wrap gap-2">
+                    {canSaveReports && <Button variant="secondary" onClick={() => setSaveOpen(true)}>Save this view</Button>}
+                    <a href={route('tenant.admin.reports.export', filters)}><Button variant="brand">Export CSV</Button></a>
+                </div>
             }
         >
             <Head title="Reports" />
+            {saveOpen && <SavedReportEditor filters={filters} columns={reportColumns} timezone={reportTimezone} close={() => setSaveOpen(false)} />}
             <form
+                key={`${filters.from}:${filters.to}`}
                 className="mb-5 flex flex-wrap gap-3"
                 onSubmit={(e) => {
                     e.preventDefault();
@@ -93,6 +100,7 @@ export default function Index({ filters, metrics, byChannel, byStatus, agents, a
                     rows={agents.map((x) => ({ label: x.name, total: x.assigned }))}
                 />
             </div>
+            {canSaveReports && <SavedReports reports={savedReports} columns={reportColumns} timezone={reportTimezone} />}
         </AuthenticatedLayout>
     );
 }

@@ -131,10 +131,14 @@ Known gaps after this step:
 
 **Goal:** CSAT, segments, lists and forms work as features, not just saved records.
 
-- [ ] **CSAT:** generate the signed survey link (`tenant.csat.submit`) and send it automatically when a conversation or ticket is resolved, through the customer's channel.
-- [ ] **Segments:** evaluate segment conditions to produce member contacts, and support more than one rule.
-- [ ] **Contact lists:** add, remove and import contacts (`contact_list_members` is never written to).
-- [ ] **Forms:** a field editor (add, reorder, remove fields and set required); forms currently use fixed default fields.
+**Status (2026-12-07):** Implemented all four items.
+
+- [x] **CSAT:** Send one seven-day signed survey link per resolved resource through its channel. Edit channel eligibility and send delay, accept one response, and preserve the `csat.received` webhook.
+- [x] **Segments:** Evaluate nested rules against contacts, tags and custom fields. Show and export matches, use live membership in automation and routing, and refresh cached counts at 04:30.
+- [x] **Contact lists:** Add and remove members individually or in bulk, import via the contact CSV queue, copy matching contacts from a segment, and export the resulting list.
+- [x] **Forms:** Add, remove, reorder and map fields. Validate and record each submission, create the mapped ticket, and keep uploaded files private.
+
+The first eligible active survey sends for each resource. Segment-to-list adds copy membership at the time of the action. Forms match by mapped email or phone and use ticket routing when no receiving team is set.
 
 **Done when:** a resolved ticket triggers a CSAT survey that collects a response, segments show their matching contacts, and lists can hold contacts.
 
@@ -144,20 +148,16 @@ Known gaps after this step:
 
 **Goal:** everything that can be created can also be managed.
 
-No edit, delete or pause routes exist in [routes/tenant.php](../routes/tenant.php) for these:
+**Status (2026-12-07):** Implemented 6.1–6.3. See the decisions in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md#phase-6-module-management-and-workforce).
 
-- [ ] **Operations:** queues, routing rules, SLA policies, escalations
-- [ ] **Experience:** segments, lists, forms, CSAT surveys
-- [ ] **Quality:** scorecards, reviews
-- [ ] **Workforce:** shifts
-- [ ] **Developer:** outbound webhooks (edit, pause, delete, rotate secret)
-- [ ] **Automation:** edit and delete rules (currently only on/off)
-
-Workforce and quality features:
-- [ ] Use shifts (`workforce_shifts`) in routing and availability.
-- [ ] Approve or reject time-off requests.
-- [ ] Create coaching sessions (currently display only).
-- [ ] Saved reports: use the `saved_reports` table or drop it.
+- [x] **Operations:** Manage queues, routing rules, SLA policies and escalations. Reassign open work or pause before deleting an in-use queue or SLA policy.
+- [x] **Experience:** Manage segments, lists, forms and CSAT surveys. Permanent deletion of a form with submissions requires explicit confirmation.
+- [x] **Quality:** Manage scorecards and reviews. Review criteria stay tied to the original scorecard version.
+- [x] **Workforce:** Edit, cancel and copy shifts. Opt in to shift-aware routing, approve or reject time off, and notify the requester.
+- [x] **Developer:** Manage outbound webhooks, rotate signing secrets, and send signed test events through the guarded delivery queue.
+- [x] **Automation:** Edit groups of conditions and actions, pause or resume rules, and delete rules.
+- [x] **Coaching:** Create sessions from reviews, add action items, and mark sessions completed.
+- [x] **Saved reports:** Save filters and columns and email the CSV daily or weekly at 08:00 in the workspace timezone.
 
 **Done when:** every module above supports full create, edit, delete and pause, and shifts and time-off affect who gets assigned work.
 

@@ -334,6 +334,20 @@ For Khalti and eSewa, the return URL handler must confirm the payment with the p
 
 **Goal:** CSAT, segments, lists and forms work as features, not just stored records.
 
+> **Status (2026-12-07):** Implemented all four items. Verified by [CSAT](../tests/Feature/Tenant/Experience/CsatExperienceTest.php), [segments, contact lists and forms](../tests/Feature/Tenant/Experience/CustomerExperienceTest.php), and the production frontend build. The “Today” notes below describe the code before this work.
+>
+> - CSAT sends the first eligible active survey on resolution. Survey editors can enable individual channels and set a delay in minutes. Links use public UUIDs and expire seven days after generation. The tenant records one invitation and accepts one response per resource. Web chat uses the ticket's linked conversation so the survey reaches the right visitor session.
+> - Signed survey responses contribute to reporting. Bot performance combines them with widget ratings on a five-point scale.
+> - Segments support nested all/any rules, contact fields, tags and custom fields. Results, exports, automation and routing use live membership. The dashboard count refreshes on save and at 04:30 through `customers:refresh-segments`, which accepts `--tenant=`.
+> - Adding a segment to a list copies its current matches. List CSV uploads use the contact import queue and show their results in import history. Individual and bulk removals require confirmation.
+> - Forms match an existing contact by mapped email, or by phone when email is absent. Submissions without a mapped identity create a separate contact. Each submission creates a ticket in the selected team or uses normal ticket routing when a team is absent. Attachments stay in tenant-private storage and are included in privacy exports and erasure.
+> - Tenant support forms and central website forms keep their existing URLs. The central submission route matches only configured central domains.
+
+- [x] 5.1 Send and collect CSAT surveys
+- [x] 5.2 Resolve segments to contacts and use them in automation and routing
+- [x] 5.3 Manage, import and export contact list members
+- [x] 5.4 Edit public forms and map submissions to contacts and tickets
+
 ### 5.1 CSAT surveys sent and collected — Size: M
 
 **Today.**
@@ -401,6 +415,19 @@ For Khalti and eSewa, the return URL handler must confirm the payment with the p
 
 **Goal:** everything that can be created can also be edited, paused and deleted, and workforce data affects who gets work.
 
+> **Status (2026-12-07):** Implemented 6.1–6.3. The “Today” notes below describe the code before this work.
+>
+> - Routing now records the queue on the conversation or ticket. The delete guard also checks open team assignments without a queue ID because older assignments only stored the team. Reassignment moves open work to an active queue and clears the assignee. SLA reassignment preserves existing deadlines and evaluation settings.
+> - SLA policy edits change new SLA instances. Existing instances retain their deadlines, pause statuses and approaching threshold. Removing a policy after open work has been moved preserves historical SLA instances.
+> - Deleting a form with submissions pauses it unless permanent deletion is explicitly selected. Confirmed deletion removes its submissions and private uploads. Editing a scorecard creates a new version and keeps the original available to reviews that reference it.
+> - Webhook test events share the regular delivery queue and signing path. Delivery checks public HTTPS addresses, pins the validated DNS address and rejects redirects. Secret rotation shows the new secret on the next page load.
+> - Shift routing is off by default. When enabled, both queue routing and explicit assignment rules check shift coverage and approved leave using the shift's local date. Copy-week keeps local shift times. Approving leave can cancel overlapping shifts, and either decision notifies the requester in-app.
+> - Saved report emails are due at 08:00 in the workspace timezone, with Monday as the weekly send day. Recipients are tracked individually for each period to support retries. Saved filters can use fixed dates or a rolling date window.
+
+- [x] 6.1 Manage Operations, Experience, Quality, Developer and Automation records
+- [x] 6.2 Use shifts and leave in routing, and manage time off and coaching
+- [x] 6.3 Save report views and schedule CSV email delivery
+
 ### 6.1 Edit, pause and delete for create-only modules — Size: L in total
 
 **Today.** [routes/tenant.php](../routes/tenant.php) has only `store` routes for these modules. The one exception is `automation.rules.toggle`.
@@ -434,13 +461,11 @@ Consider moving the long one-line controllers (`QualityWorkforceController`, `Ex
 
 **Done when:** with the setting on, routing never assigns work to an agent who is off shift or on approved leave, and time off and coaching each have a full workflow.
 
-### 6.3 Saved reports — Size: S–M, or remove
+### 6.3 Saved reports — Size: S–M
 
 **Today.** The `saved_reports` table (filters, columns, `schedule`, `recipients`) is never used.
 
-**Build** (choose one):
-- **Use it:** "Save this view" on the Reports page, plus a scheduled email of the report as CSV to the recipients (daily or weekly).
-- **Remove it:** add a migration that drops the table.
+**Build.** "Save this view" on the Reports page, plus a scheduled email of the report as CSV to the recipients (daily or weekly).
 
 ---
 

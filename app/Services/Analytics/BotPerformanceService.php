@@ -188,12 +188,20 @@ class BotPerformanceService
             ->selectRaw('COUNT(*) AS responses, AVG(score) AS average, SUM(score >= 4) AS positive')
             ->first();
 
-        $responses = (int) ($row->responses ?? 0);
+        $surveys = DB::table('csat_responses')
+            ->join('csat_surveys', 'csat_surveys.id', '=', 'csat_responses.csat_survey_id')
+            ->whereBetween('csat_responses.submitted_at', [$from, $to])
+            ->selectRaw('COUNT(*) AS responses, SUM(5.0 * rating / COALESCE(csat_responses.scale, csat_surveys.scale)) AS total')
+            ->selectRaw('SUM(CASE WHEN 5.0 * rating / COALESCE(csat_responses.scale, csat_surveys.scale) >= 4 THEN 1 ELSE 0 END) AS positive')
+            ->first();
+
+        $widgetResponses = (int) ($row->responses ?? 0);
+        $responses = $widgetResponses + (int) ($surveys->responses ?? 0);
 
         return [
             'responses' => $responses,
-            'average' => $responses ? round((float) $row->average, 2) : null,
-            'positive_rate' => $this->rate((int) ($row->positive ?? 0), $responses),
+            'average' => $responses ? round(((float) $row->average * $widgetResponses + (float) $surveys->total) / $responses, 2) : null,
+            'positive_rate' => $this->rate((int) $row->positive + (int) $surveys->positive, $responses),
         ];
     }
 

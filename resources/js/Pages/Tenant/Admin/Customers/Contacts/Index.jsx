@@ -17,12 +17,28 @@ function Metric({ icon: Icon, label, value, tone = 'brand' }) {
     return <div className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-soft"><span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${styles[tone]}`}><Icon className="h-4 w-4" /></span><div className="min-w-0"><p className="truncate text-[11px] font-semibold text-slate-500">{label}</p><p className="mt-0.5 text-lg font-bold tracking-tight text-slate-950">{Number(value || 0).toLocaleString()}</p></div></div>;
 }
 
-export default function Index({ contacts, filters = {}, companies = [], owners = [], tags = [], summary = {} }) {
+export default function Index({ contacts, filters = {}, companies = [], owners = [], tags = [], summary = {}, contactLists = [] }) {
     const permissions = usePage().props.auth?.permissions || [];
     const [search, setSearch] = useState(filters.search || '');
+    const [selection, setSelection] = useState([]);
+    const [list, setList] = useState('');
+    const [busy, setBusy] = useState(false);
+    const visibleIds = contacts.data.map((contact) => contact.public_uuid);
+    const selected = selection.filter((id) => visibleIds.includes(id));
+    const canSelect = contactLists.length > 0 && !filters.archived;
     const activeFilters = ['search', 'status', 'company', 'owner', 'tag'].filter((key) => filters[key]).length;
     const apply = (next = {}) => router.get(route('tenant.admin.customers.contacts.index'), { ...filters, search, ...next }, { preserveState: true, preserveScroll: true, replace: true });
     const clearFilters = () => { setSearch(''); router.get(route('tenant.admin.customers.contacts.index'), {}, { replace: true, preserveScroll: true }); };
+
+    function changeMembership(action) {
+        if (action === 'remove_list' && !window.confirm(`Remove ${selected.length} selected contacts from this list?`)) return;
+        router.post(route('tenant.admin.customers.contacts.bulk'), { ids: selected, action, value: list }, {
+            preserveScroll: true,
+            onStart: () => setBusy(true),
+            onFinish: () => setBusy(false),
+            onSuccess: () => setSelection([]),
+        });
+    }
 
     return (
         <CustomersShell title="Contacts" flush>
@@ -52,11 +68,21 @@ export default function Index({ contacts, filters = {}, companies = [], owners =
                 </section>
 
                 <section className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-soft">
+                    {canSelect && selected.length > 0 && <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
+                        <span className="text-sm font-medium">{selected.length} selected</span>
+                        <Select aria-label="Contact list" className="w-auto" value={list} onChange={(event) => setList(event.target.value)}>
+                            <option value="">Choose contact list</option>
+                            {contactLists.map((item) => <option key={item.public_uuid} value={item.public_uuid}>{item.name}</option>)}
+                        </Select>
+                        <Button size="sm" variant="brand" disabled={busy || !contactLists.find((item) => item.public_uuid === list)?.active} onClick={() => changeMembership('add_list')}>Add to list</Button>
+                        <Button size="sm" variant="secondary" disabled={busy || !list} onClick={() => changeMembership('remove_list')}>Remove from list</Button>
+                    </div>}
                     <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3"><div><h2 className="text-sm font-bold text-slate-900">Contact directory</h2><p className="mt-0.5 text-xs text-slate-500">Identity, company, ownership and relationship status</p></div><span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600"><SlidersHorizontal className="h-3.5 w-3.5" />{contacts.total ?? contacts.data.length}</span></div>
                     {contacts.data.length ? (
                         <div className="overflow-x-auto"><table className="w-full min-w-[920px] table-fixed text-sm">
-                            <thead className="border-b border-slate-200 bg-slate-50/80"><tr>{[['Contact', '28%'], ['Company', '18%'], ['Owner', '16%'], ['Tags', '18%'], ['Status', '10%'], ['Activity', '10%']].map(([heading, width]) => <th key={heading} style={{ width }} className={`px-4 py-3 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400 ${heading === 'Activity' ? 'text-right' : 'text-left'}`}>{heading}</th>)}</tr></thead>
+                            <thead className="border-b border-slate-200 bg-slate-50/80"><tr>{canSelect && <th scope="col" className="w-10 pl-4"><input type="checkbox" aria-label="Select all contacts on this page" checked={selected.length === visibleIds.length} onChange={(event) => setSelection(event.target.checked ? visibleIds : [])} /></th>}{[['Contact', '28%'], ['Company', '18%'], ['Owner', '16%'], ['Tags', '18%'], ['Status', '10%'], ['Activity', '10%']].map(([heading, width]) => <th key={heading} style={{ width }} className={`px-4 py-3 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400 ${heading === 'Activity' ? 'text-right' : 'text-left'}`}>{heading}</th>)}</tr></thead>
                             <tbody className="divide-y divide-slate-100">{contacts.data.map((contact) => <tr key={contact.public_uuid} className="group transition-colors hover:bg-brand-50/30">
+                                {canSelect && <td className="pl-4"><input type="checkbox" aria-label={`Select ${contact.display_name}`} checked={selected.includes(contact.public_uuid)} onChange={(event) => setSelection(event.target.checked ? [...selected, contact.public_uuid] : selected.filter((id) => id !== contact.public_uuid))} /></td>}
                                 <td className="px-4 py-3.5"><Link href={route('tenant.admin.customers.contacts.show', contact.public_uuid)} className="flex min-w-0 items-center gap-3"><Avatar name={contact.display_name} size="md" /><span className="min-w-0"><span className="block truncate font-bold text-slate-900 group-hover:text-brand-700">{contact.display_name}</span><span className="mt-0.5 block truncate text-xs text-slate-500">{contact.email || contact.phone || 'No contact point'}</span></span></Link></td>
                                 <td className="px-4 py-3.5"><span className="block truncate font-medium text-slate-700">{contact.company?.name || '—'}</span></td>
                                 <td className="px-4 py-3.5"><span className={`block truncate ${contact.owner?.name ? 'font-medium text-slate-700' : 'text-slate-400'}`}>{contact.owner?.name || 'Unassigned'}</span></td>

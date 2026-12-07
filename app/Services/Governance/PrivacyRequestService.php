@@ -190,6 +190,12 @@ class PrivacyRequestService
                 $added++;
             }
         }
+        foreach ($this->formAttachments($contact)->get() as $attachment) {
+            if ($this->isStoredFile($attachment->storage_path)) {
+                $zip->addFile($attachment->storage_path, 'form-attachments/'.$attachment->public_uuid.'-'.basename($attachment->original_filename));
+                $added++;
+            }
+        }
 
         $zip->close();
 
@@ -226,6 +232,13 @@ class PrivacyRequestService
             $counts['sessions'] = DB::table('customer_portal_tokens')->where('contact_id', $contact->id)->delete()
                 + DB::table('web_chat_visitors')->where('contact_id', $contact->id)->delete();
             $counts['timeline'] = DB::table('customer_activities')->where('contact_id', $contact->id)->delete();
+            $formAttachments = $this->formAttachments($contact);
+            foreach ((clone $formAttachments)->get(['storage_path']) as $attachment) {
+                if ($this->isStoredFile($attachment->storage_path)) {
+                    File::delete($attachment->storage_path);
+                }
+            }
+            $counts['form_attachments'] = $formAttachments->delete();
             $counts['form_submissions'] = DB::table('support_form_submissions')->where('contact_id', $contact->id)->update(['payload' => '{}', 'ip_hash' => null, 'updated_at' => now()]);
             $counts['csat_comments'] = DB::table('csat_responses')->where('contact_id', $contact->id)->whereNotNull('comment')->update(['comment' => null, 'updated_at' => now()]);
         });
@@ -247,6 +260,14 @@ class PrivacyRequestService
         });
 
         return $counts;
+    }
+
+    private function formAttachments(Contact $contact): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('support_form_attachments')->whereIn(
+            'support_form_submission_id',
+            DB::table('support_form_submissions')->where('contact_id', $contact->id)->select('id'),
+        );
     }
 
     private function deleteAttachments(Collection $attachments): int

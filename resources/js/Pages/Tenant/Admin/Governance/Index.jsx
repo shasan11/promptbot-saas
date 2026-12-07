@@ -10,6 +10,8 @@ import Switch from '@/Components/UI/Switch';
 import Tabs from '@/Components/UI/Tabs';
 import { SectionCard } from '@/Components/UI/Card';
 import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';
+import ModuleActions from '@/Components/Tenant/ModuleActions';
+import Modal from '@/Components/UI/Modal';
 import useConnectionPermissions from '@/Hooks/useConnectionPermissions';
 import useConfirm from '@/Lib/useConfirm';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
@@ -177,6 +179,28 @@ function ApiKeysTab({ apiKeys, apiLogs, canManage }) {
     );
 }
 
+function EditWebhook({ hook, close, url }) {
+    const form = useForm({ name: hook.name, url: hook.url, events: hook.events });
+    return <Modal open onClose={close} title="Edit outbound webhook">
+        <form className="space-y-3" onSubmit={(event) => {
+            event.preventDefault();
+            form.put(url, { preserveScroll: true, onSuccess: close });
+        }}>
+            <FormField label="Name" error={form.errors.name}><Input required value={form.data.name} onChange={(event) => form.setData('name', event.target.value)} /></FormField>
+            <FormField label="HTTPS endpoint" error={form.errors.url}><Input required type="url" value={form.data.url} onChange={(event) => form.setData('url', event.target.value)} /></FormField>
+            <fieldset className="space-y-2">
+                <legend className="text-sm font-medium">Events</legend>
+                {WEBHOOK_EVENTS.map((name) => <label key={name} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={form.data.events.includes(name)} onChange={(event) => form.setData('events', event.target.checked ? [...form.data.events, name] : form.data.events.filter((item) => item !== name))} />
+                    {name}
+                </label>)}
+                {form.errors.events && <p role="alert" className="text-sm text-rose-700">{form.errors.events}</p>}
+            </fieldset>
+            <Button type="submit" variant="brand" loading={form.processing}>Save webhook</Button>
+        </form>
+    </Modal>;
+}
+
 function WebhooksTab({ webhooks, deliveries, canManage }) {
     const form = useForm({ name: '', url: '', events: ['ticket.created'] });
 
@@ -230,6 +254,15 @@ function WebhooksTab({ webhooks, deliveries, canManage }) {
                                     <div className="mt-2 flex flex-wrap gap-1">
                                         {(hook.events || []).map((eventName) => <Badge key={eventName} tone="neutral">{eventName}</Badge>)}
                                     </div>
+                                    {canManage && <ModuleActions record={hook} routeBase="tenant.admin.governance.webhooks" label="webhook"
+                                        edit={(close, url) => <EditWebhook hook={hook} close={close} url={url} />}>
+                                        <Button size="sm" variant="secondary" disabled={!hook.active} onClick={() => router.post(route('tenant.admin.governance.webhooks.test', hook.public_uuid), {}, { preserveScroll: true })}>Send test event</Button>
+                                        <Button size="sm" variant="secondary" onClick={() => {
+                                            if (window.confirm('Rotate this webhook’s signing secret? Update the receiving endpoint with the new secret.')) {
+                                                router.put(route('tenant.admin.governance.webhooks.rotate', hook.public_uuid), {}, { preserveScroll: false });
+                                            }
+                                        }}>Rotate secret</Button>
+                                    </ModuleActions>}
                                 </article>
                             ))}
                         </div>

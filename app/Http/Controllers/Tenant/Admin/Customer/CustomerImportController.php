@@ -3,14 +3,11 @@
 namespace App\Http\Controllers\Tenant\Admin\Customer;
 
 use App\Http\Controllers\Controller;
-use App\Jobs\Customer\ProcessContactImportJob;
 use App\Models\Customer\Contact;
 use App\Models\Customer\CustomerImport;
-use App\Services\Tenancy\TenantStorageService;
+use App\Services\Customer\ContactCsvImport;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\File;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -23,15 +20,11 @@ class CustomerImportController extends Controller
         return Inertia::render('Tenant/Admin/Customers/Imports/Index', ['imports' => CustomerImport::query()->with('creator:id,name')->latest()->paginate(20)]);
     }
 
-    public function store(Request $request, TenantStorageService $storage): RedirectResponse
+    public function store(Request $request, ContactCsvImport $csv): RedirectResponse
     {
         abort_unless($request->user('tenant')->can('customers.import'), 403);
         $request->validate(['file' => ['required', 'file', 'mimes:csv,txt', 'max:10240']]);
-        $directory = $storage->path('customer-imports'); File::ensureDirectoryExists($directory);
-        $originalFilename = $request->file('file')->getClientOriginalName();
-        $filename = Str::uuid().'.csv'; $request->file('file')->move($directory, $filename);
-        $import = CustomerImport::create(['resource_type' => 'contact', 'original_filename' => $originalFilename, 'storage_path' => $directory.DIRECTORY_SEPARATOR.$filename, 'created_by' => $request->user('tenant')->id]);
-        ProcessContactImportJob::dispatch($import->id);
+        $csv->queue($request->file('file'), $request->user('tenant'));
         return back()->with('status', 'Import queued for processing.');
     }
 

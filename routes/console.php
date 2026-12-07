@@ -87,6 +87,7 @@ Schedule::command('sla:evaluate')
     ->runInBackground();
 
 Schedule::command('webhooks:deliver')->everyMinute()->withoutOverlapping(5)->runInBackground();
+Schedule::command('reports:send-saved')->everyFifteenMinutes()->withoutOverlapping(30)->runInBackground();
 Schedule::command('cms:publish-scheduled')->everyMinute()->withoutOverlapping(5)->runInBackground();
 Schedule::command('portal:send-subscription-reminders')->dailyAt('09:00')->withoutOverlapping(30)->runInBackground();
 Schedule::command('subscriptions:process-lifecycle')->hourly()->withoutOverlapping(55)->runInBackground();
@@ -100,6 +101,7 @@ Schedule::command('ai:maintain')->dailyAt('03:30')->withoutOverlapping(50)->runI
 Schedule::command('connections:maintain')->dailyAt('03:45')->withoutOverlapping(50)->runInBackground();
 // Retention policies for every workspace, and expired privacy exports.
 Schedule::command('governance:apply-retention')->dailyAt('04:00')->withoutOverlapping(120)->runInBackground();
+Schedule::command('customers:refresh-segments')->dailyAt('04:30')->withoutOverlapping(120)->runInBackground();
 // Data sources with an automatic schedule (Connection settings > Default sync interval).
 Schedule::command('connections:run-due-syncs')->everyFiveMinutes()->withoutOverlapping(10)->runInBackground();
 

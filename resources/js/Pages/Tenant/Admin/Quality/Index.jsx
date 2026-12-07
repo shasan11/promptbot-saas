@@ -1,11 +1,13 @@
 import Badge from '@/Components/UI/Badge';
+import ModuleActions, { choices } from '@/Components/Tenant/ModuleActions';
 import Button from '@/Components/UI/Button';
 import FormField from '@/Components/UI/FormField';
 import Input from '@/Components/UI/Input';
 import Select from '@/Components/UI/Select';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, useForm, usePage } from '@inertiajs/react';
-export default function Index({ mode, scorecards, reviews, coaching, shifts, timeOff, users }) {
+import Coaching, { StartCoaching } from './Coaching';
+export default function Index({ scorecards, reviews, coaching, users }) {
     const permissions = usePage().props.auth?.permissions || [],
         card = useForm({
             name: 'Support quality',
@@ -20,102 +22,7 @@ export default function Index({ mode, scorecards, reviews, coaching, shifts, tim
             agent_id: '',
             total_score: 80,
             feedback: '',
-        }),
-        shift = useForm({
-            user_id: '',
-            starts_at: '',
-            ends_at: '',
-            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-            notes: '',
-        }),
-        leave = useForm({ starts_on: '', ends_on: '', type: 'vacation', reason: '' });
-    if (mode === 'workforce')
-        return (
-            <AuthenticatedLayout
-                title="Workforce"
-                heading="Workforce basics"
-                description="Schedules, coverage, availability, and time-off without invasive monitoring."
-            >
-                <Head title="Workforce" />
-                <div className="grid gap-5 lg:grid-cols-2">
-                    {permissions.includes('workforce.manage') && (
-                        <form
-                            className="space-y-3 rounded-lg border bg-white p-5"
-                            onSubmit={(e) => {
-                                e.preventDefault();
-                                shift.post(route('tenant.admin.workforce.shifts.store'));
-                            }}
-                        >
-                            <h2 className="font-semibold">Schedule shift</h2>
-                            <UserSelect form={shift} field="user_id" users={users} />
-                            <FormField label="Starts">
-                                <Input
-                                    type="datetime-local"
-                                    value={shift.data.starts_at}
-                                    onChange={(e) => shift.setData('starts_at', e.target.value)}
-                                />
-                            </FormField>
-                            <FormField label="Ends">
-                                <Input
-                                    type="datetime-local"
-                                    value={shift.data.ends_at}
-                                    onChange={(e) => shift.setData('ends_at', e.target.value)}
-                                />
-                            </FormField>
-                            <Button type="submit" variant="brand">
-                                Schedule
-                            </Button>
-                        </form>
-                    )}
-                    <form
-                        className="space-y-3 rounded-lg border bg-white p-5"
-                        onSubmit={(e) => {
-                            e.preventDefault();
-                            leave.post(route('tenant.admin.workforce.time-off.store'));
-                        }}
-                    >
-                        <h2 className="font-semibold">Request time off</h2>
-                        <FormField label="From">
-                            <Input
-                                type="date"
-                                value={leave.data.starts_on}
-                                onChange={(e) => leave.setData('starts_on', e.target.value)}
-                            />
-                        </FormField>
-                        <FormField label="To">
-                            <Input
-                                type="date"
-                                value={leave.data.ends_on}
-                                onChange={(e) => leave.setData('ends_on', e.target.value)}
-                            />
-                        </FormField>
-                        <FormField label="Type">
-                            <Select
-                                value={leave.data.type}
-                                onChange={(e) => leave.setData('type', e.target.value)}
-                            >
-                                {['vacation', 'sick', 'personal', 'other'].map((x) => (
-                                    <option key={x}>{x}</option>
-                                ))}
-                            </Select>
-                        </FormField>
-                        <Button type="submit" variant="brand">
-                            Submit request
-                        </Button>
-                    </form>
-                </div>
-                <h2 className="mb-3 mt-6 font-semibold">Upcoming shifts</h2>
-                <Table
-                    rows={shifts}
-                    columns={['user_name', 'starts_at', 'ends_at', 'timezone', 'status']}
-                />
-                <h2 className="mb-3 mt-6 font-semibold">Time off</h2>
-                <Table
-                    rows={timeOff}
-                    columns={['user_name', 'starts_on', 'ends_on', 'type', 'status']}
-                />
-            </AuthenticatedLayout>
-        );
+        });
     return (
         <AuthenticatedLayout
             title="Quality"
@@ -166,7 +73,7 @@ export default function Index({ mode, scorecards, reviews, coaching, shifts, tim
                                 onChange={(e) => review.setData('qa_scorecard_id', e.target.value)}
                             >
                                 <option value="">Select</option>
-                                {scorecards.map((x) => (
+                                {scorecards.filter((x) => x.active).map((x) => (
                                     <option key={x.id} value={x.id}>
                                         {x.name}
                                     </option>
@@ -211,18 +118,41 @@ export default function Index({ mode, scorecards, reviews, coaching, shifts, tim
                     </form>
                 )}
             </div>
+            <h2 className="mb-3 mt-6 font-semibold">Scorecards</h2>
+            <div className="grid gap-3 md:grid-cols-2">
+                {scorecards.map((scorecard) => <article className="rounded-lg border bg-white p-4" key={scorecard.public_uuid}>
+                    <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-semibold">{scorecard.name}</h3>
+                        <Badge tone={scorecard.active ? 'brand' : 'neutral'}>{scorecard.active ? 'Active' : 'Paused'}</Badge>
+                    </div>
+                    <p className="mt-1 text-sm text-slate-600">Version {scorecard.version} · Pass at {scorecard.passing_score}%</p>
+                    {permissions.includes('quality.manage') && <ModuleActions label="scorecard" record={scorecard} routeBase="tenant.admin.quality.scorecards" edit={{
+                        initial: { name: scorecard.name, criteria: scorecard.criteria.map((criterion) => criterion.name).join('\n'), passing_score: scorecard.passing_score },
+                        fields: [{ name: 'name', label: 'Name', required: true }, { name: 'criteria', label: 'Criteria (one per line)', type: 'textarea', required: true }, { name: 'passing_score', label: 'Passing score', type: 'number', required: true }],
+                    }} deleteMessage="This will remove the scorecard from use. Existing reviews will keep their original version." />}
+                </article>)}
+            </div>
             <h2 className="mb-3 mt-6 font-semibold">Completed reviews</h2>
             <Table
                 rows={reviews}
+                actions={permissions.includes('quality.manage') ? (record) => <ModuleActions label="review" record={record} routeBase="tenant.admin.quality.reviews" toggle={false} edit={{
+                    initial: { agent_id: record.agent_id, resource_type: record.resource_type, resource_id: record.resource_id, total_score: record.total_score, feedback: record.feedback ?? '' },
+                    fields: [{ name: 'agent_id', label: 'Agent', options: choices(users, 'Choose agent') }, { name: 'resource_type', label: 'Resource type', options: ['conversation', 'ticket'] },
+                        { name: 'resource_id', label: 'Resource reference', required: true }, { name: 'total_score', label: 'Score / 100', type: 'number', required: true },
+                        { name: 'feedback', label: 'Feedback', type: 'textarea' }],
+                }}><StartCoaching review={record} /></ModuleActions> : undefined}
                 columns={[
                     'agent_name',
                     'reviewer_name',
+                    'scorecard_name',
+                    'scorecard_version',
                     'resource_type',
                     'resource_id',
                     'total_score',
                     'reviewed_at',
                 ]}
             />
+            <Coaching sessions={coaching} canManage={permissions.includes('quality.manage')} />
         </AuthenticatedLayout>
     );
 }
@@ -240,7 +170,7 @@ function UserSelect({ form, field, users }) {
         </FormField>
     );
 }
-function Table({ rows, columns }) {
+function Table({ rows, columns, actions }) {
     return (
         <div className="overflow-x-auto rounded-lg border bg-white">
             <table className="min-w-full divide-y text-sm">
@@ -251,6 +181,7 @@ function Table({ rows, columns }) {
                                 {x.replaceAll('_', ' ')}
                             </th>
                         ))}
+                        {actions && <th scope="col" className="px-4 py-3 text-left">Actions</th>}
                     </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -265,6 +196,7 @@ function Table({ rows, columns }) {
                                     )}
                                 </td>
                             ))}
+                            {actions && <td className="px-4 py-3">{actions(r)}</td>}
                         </tr>
                     ))}
                 </tbody>

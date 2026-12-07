@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Tenant\Customer\ContactRequest;
 use App\Models\Customer\Company;
 use App\Models\Customer\Contact;
+use App\Services\Customer\ContactListMembership;
 use App\Models\Customer\CustomField;
 use App\Models\Customer\Tag;
 use App\Models\AI\Suggestion;
@@ -71,6 +72,8 @@ class ContactController extends Controller
             'companies' => Company::query()->orderBy('name')->get(['id', 'name']),
             'owners' => User::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']),
             'tags' => Tag::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']),
+            'contactLists' => $request->user('tenant')->can('experience.manage') && $request->user('tenant')->can('customers.update')
+                ? app(ContactListMembership::class)->options() : [],
         ]);
     }
 
@@ -105,6 +108,8 @@ class ContactController extends Controller
         $brief = $aiEnabled ? Suggestion::query()->where('resource_type', Contact::class)->where('resource_id', $contact->id)->latest()->first() : null;
         return Inertia::render('Tenant/Admin/Customers/Contacts/Show', [
             'contact' => $contact,
+            'contactLists' => request()->user('tenant')->can('experience.manage') && Gate::allows('update', $contact)
+                ? app(ContactListMembership::class)->options($contact) : [],
             'ai' => $aiEnabled ? ['brief' => $brief ? ['text' => $brief->text, 'created_at' => $brief->created_at] : null] : null,
         ]);
     }
@@ -151,7 +156,19 @@ class ContactController extends Controller
 
     public function bulk(Request $request): RedirectResponse
     {
-        $data = $request->validate(['ids' => ['required', 'array', 'max:100'], 'ids.*' => ['uuid'], 'action' => ['required', 'in:archive,status,assign_owner,add_tag,remove_tag'], 'value' => ['nullable']]);
+        $data = $request->validate(['ids' => ['required', 'array', 'max:100'], 'ids.*' => ['uuid'], 'action' => ['required', 'in:archive,status,assign_owner,add_tag,remove_tag,add_list,remove_list'], 'value' => ['nullable']]);
+        if (in_array($data['action'], ['add_list', 'remove_list'], true)) {
+            $actor = $request->user('tenant');
+            abort_unless($actor->can('experience.manage') && $actor->can('customers.update'), 403);
+            $listUuid = $request->validate(['value' => ['required', 'uuid']])['value'];
+            $memberships = app(ContactListMembership::class);
+            $list = $memberships->find($listUuid);
+            $adding = $data['action'] === 'add_list';
+            abort_if($adding && ! $list->active, 422);
+            $count = $memberships->change($list, Contact::whereIn('public_uuid', $data['ids']), $adding, $actor);
+
+            return back()->with('status', $adding ? "{$count} contacts added to list." : "{$count} contacts removed from list.");
+        }
         $contacts = Contact::query()->whereIn('public_uuid', $data['ids'])->get();
         foreach ($contacts as $contact) {
             Gate::authorize($data['action'] === 'archive' ? 'delete' : 'update', $contact);

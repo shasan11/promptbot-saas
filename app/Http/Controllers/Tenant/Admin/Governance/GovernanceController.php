@@ -103,33 +103,6 @@ class GovernanceController extends Controller
         return back()->with('status', 'API key revoked.');
     }
 
-    public function createWebhook(Request $request): RedirectResponse
-    {
-        $this->access($request, 'developer.manage');
-
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'url' => ['required', 'url', 'max:2048'],
-            'events' => ['required', 'array', 'min:1'],
-            'events.*' => ['in:conversation.created,message.received,message.sent,ticket.created,ticket.updated,csat.received'],
-        ]);
-
-        $secret = Str::random(48);
-
-        DB::table('outbound_webhooks')->insert([
-            'public_uuid' => (string) Str::uuid(),
-            'name' => $data['name'],
-            'url' => $data['url'],
-            'events' => json_encode($data['events']),
-            'secret_encrypted' => Crypt::encryptString($secret),
-            'active' => true,
-            'created_by' => $request->user('tenant')->id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        return back()->with('webhook_secret', $secret)->with('status', 'Webhook created. Copy its signing secret now.');
-    }
 
     public function saveRetention(Request $request): RedirectResponse
     {
