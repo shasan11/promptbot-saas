@@ -137,7 +137,23 @@ export default function Show({ channel, adapter, embedUrl, inboundWebhookUrl }) 
                             <Field label="Inbox">{channel.email_settings.inbox_address}</Field>
                             <Field label="Incoming">{humanize(channel.email_settings.incoming_provider)}</Field>
                             <Field label="Outgoing">{humanize(channel.email_settings.outgoing_provider)}</Field>
+                            {channel.email_settings.incoming_provider === 'imap' && (
+                                <Field label="Mailbox last checked">
+                                    {channel.email_settings.imap_last_synced_at ? new Date(channel.email_settings.imap_last_synced_at).toLocaleString() : 'Not checked yet'}
+                                </Field>
+                            )}
                         </dl>
+
+                        {channel.email_settings.incoming_provider === 'imap' && channel.email_settings.imap_last_error && (
+                            <div role="alert" className="mt-4 flex gap-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+                                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                                <div className="min-w-0">
+                                    <p className="font-semibold">The last mailbox check failed</p>
+                                    <p className="mt-0.5 break-words text-rose-700">{channel.email_settings.imap_last_error}</p>
+                                    <p className="mt-1 text-xs text-rose-700">New email will not arrive until this is fixed. Check the IMAP host, port, username and password.</p>
+                                </div>
+                            </div>
+                        )}
 
                         <div className="mt-5">
                             <CopyField label="Inbound webhook" value={inboundWebhookUrl} />

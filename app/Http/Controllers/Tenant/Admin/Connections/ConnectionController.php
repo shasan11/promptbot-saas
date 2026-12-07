@@ -21,6 +21,8 @@ use App\Models\Connections\ConnectionIntegration;
 use App\Services\Connections\ConnectionActionExecutionService;
 use App\Services\Connections\ConnectionAuditService;
 use App\Services\Connections\ConnectionLifecycleService;
+use App\Services\Connections\ConnectionSettingsService;
+use App\Services\Connections\ConnectionVisibilityService;
 use App\Services\Connections\CredentialVault;
 use App\Services\Connections\SyncRecoveryService;
 use Illuminate\Http\RedirectResponse;
@@ -31,11 +33,11 @@ use InvalidArgumentException;
 
 class ConnectionController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, ConnectionVisibilityService $visibility): Response
     {
         abort_unless($request->user('tenant')?->can('connections.view'), 403);
 
-        $query = Connection::query()
+        $query = $visibility->applyScope(Connection::query(), $request->user('tenant'))
             ->with(['integration:id,key,name,provider,category,capabilities', 'owner:id,name,email'])
             ->withCount(['dataSources', 'resources'])
             ->latest();
@@ -50,7 +52,7 @@ class ConnectionController extends Controller
             }
         }
 
-        $summaryQuery = Connection::query();
+        $summaryQuery = $visibility->applyScope(Connection::query(), $request->user('tenant'));
 
         return Inertia::render('Tenant/Admin/Connections/Connections/Index', [
             'connections' => $query->paginate(15)->withQueryString(),
@@ -74,11 +76,13 @@ class ConnectionController extends Controller
         ]);
     }
 
-    public function create(Request $request): Response
+    public function create(Request $request, ConnectionSettingsService $settings): Response
     {
         abort_unless($request->user('tenant')?->can('connections.create'), 403);
 
         return Inertia::render('Tenant/Admin/Connections/Connections/Create', [
+            'defaultVisibility' => $settings->value('default_visibility'),
+            'visibilityOptions' => ConnectionVisibilityService::OPTIONS,
             'integrations' => ConnectionIntegration::query()->orderBy('category')->orderBy('name')->get(),
             'selectedIntegration' => $request->integer('integration') ? ConnectionIntegration::find($request->integer('integration')) : null,
             'authTypes' => array_map(fn ($case) => $case->value, AuthenticationType::cases()),
@@ -87,13 +91,14 @@ class ConnectionController extends Controller
         ]);
     }
 
-    public function store(ConnectionStoreRequest $request, CredentialVault $vault, ConnectionAuditService $audit): RedirectResponse
+    public function store(ConnectionStoreRequest $request, CredentialVault $vault, ConnectionAuditService $audit, ConnectionSettingsService $settings): RedirectResponse
     {
         $data = $request->validated();
         $actor = $request->user('tenant');
 
         $connection = Connection::create([
             ...collect($data)->except('credential')->all(),
+            'visibility' => $data['visibility'] ?? $settings->value('default_visibility'),
             'tenant_id' => tenant('id'),
             'status' => empty($data['credential']) && $data['auth_type'] !== AuthenticationType::None->value ? ConnectionStatus::Draft : ConnectionStatus::Active,
             'health_status' => ConnectionHealth::Unknown,
@@ -119,19 +124,33 @@ class ConnectionController extends Controller
 
         return Inertia::render('Tenant/Admin/Connections/Connections/Edit', [
             'connection' => $connection->load('integration:id,name,key,provider'),
+            'visibilityOptions' => ConnectionVisibilityService::OPTIONS,
+            'canChangeVisibility' => app(ConnectionVisibilityService::class)->canChangeVisibility($connection, $request->user('tenant')),
             'connectionTypes' => array_map(fn ($case) => $case->value, ConnectionType::cases()),
             'environments' => array_map(fn ($case) => $case->value, Environment::cases()),
         ]);
     }
 
-    public function update(ConnectionUpdateRequest $request, Connection $connection, ConnectionAuditService $audit): RedirectResponse
+    public function update(ConnectionUpdateRequest $request, Connection $connection, ConnectionAuditService $audit, ConnectionVisibilityService $visibility): RedirectResponse
     {
+        $data = $request->validated();
+        $actor = $request->user('tenant');
+        $previousVisibility = $connection->visibility;
+
+        // Only the owner or a permissions manager may widen or narrow who can
+        // see a connection; everyone else's edits leave visibility unchanged.
+        if (! array_key_exists('visibility', $data) || $data['visibility'] === null || ! $visibility->canChangeVisibility($connection, $actor)) {
+            unset($data['visibility']);
+        }
+
         $connection->forceFill([
-            ...$request->validated(),
-            'updated_by' => $request->user('tenant')?->id,
+            ...$data,
+            'updated_by' => $actor?->id,
         ])->save();
 
-        $audit->record('connection.updated', $connection, $request->user('tenant'), message: 'Connection settings updated.');
+        $audit->record('connection.updated', $connection, $actor, message: 'Connection settings updated.', context: $previousVisibility !== $connection->visibility
+            ? ['visibility' => ['from' => $previousVisibility, 'to' => $connection->visibility]]
+            : []);
 
         return redirect()->route('tenant.admin.connections.show', $connection)->with('status', 'Connection updated.');
     }

@@ -4,7 +4,9 @@ namespace App\Http\Requests\Tenant\Connections;
 
 use App\Enums\Connections\ConnectionType;
 use App\Enums\Connections\Environment;
+use App\Services\Connections\ConnectionVisibilityService;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Enum;
 
 class ConnectionUpdateRequest extends FormRequest
@@ -25,6 +27,7 @@ class ConnectionUpdateRequest extends FormRequest
             'usage' => ['nullable', 'array'],
             'usage.*' => ['string', 'max:80'],
             'configuration' => ['nullable', 'array'],
+            'visibility' => ['nullable', Rule::in(ConnectionVisibilityService::OPTIONS)],
         ];
     }
 }

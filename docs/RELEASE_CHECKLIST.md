@@ -10,4 +10,4 @@
 - [ ] Demo is allow-listed; real secrets and destructive demo actions are disabled.
 - [ ] `.env`, logs, caches, test artifacts, node modules, IDE files, maps, and dumps are excluded.
 - [ ] Empty/error/loading states and mobile layouts are smoke-tested.
-- [ ] No AI support feature, call, prompt, generated reply, classification, summary, routing, or sentiment behavior is enabled.
+- [ ] AI features are off unless a provider is configured, and autonomous sending is off by default at every layer.

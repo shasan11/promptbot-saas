@@ -73,7 +73,7 @@ This endpoint is for administrator testing. Production agent calls should create
 
 ## Agent Retrieval Integration
 
-Use `App\Services\Knowledge\AgentKnowledgeRetrievalService` from the future Agents module:
+AI agents retrieve knowledge through `App\Services\Knowledge\AgentKnowledgeRetrievalService`. `App\Services\AI\TenantAgentRuntime` calls it for every agent reply. To call it from your own code:
 
 ```php
 $outcome = app(AgentKnowledgeRetrievalService::class)->retrieve(

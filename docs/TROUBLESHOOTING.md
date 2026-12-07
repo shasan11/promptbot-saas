@@ -18,7 +18,8 @@ php artisan messages:recover-pending --tenant=<slug> --stuck-after=0
 
 - Confirm the channel's incoming provider is set to IMAP and both host/port/username/password are saved (the edit form shows a green "Set" badge per field group once they are).
 - Confirm the scheduler is running — `email:fetch-imap` runs every 2 minutes via `schedule:run`, not on its own.
-- Check `email_channel_settings.imap_last_error` for the channel (surfaced nowhere in the UI yet — query it directly, or via `promptbot:health` in a future revision). A wrong password or an unreachable host fails there, not silently.
+- Open the channel's page (Channels → the email channel). It shows when the mailbox was last checked and, if the last check failed, a red "The last mailbox check failed" box with the error. A wrong password or an unreachable host shows up there, not silently. The box clears itself after the next successful check.
+- Run `php artisan promptbot:health`. The `imap_mailboxes` row for each workspace lists IMAP channels whose last check failed (by name), and any that have not been checked in the last 15 minutes. That usually means the scheduler has stopped. The error text itself only appears on the channel page, because it can include host names and usernames.
 - The poller uses `webklex/php-imap`, a pure-PHP client — it does not need the native `ext-imap` PHP extension, which is commonly missing on shared hosting.
 
 ## "A channel's details page says credentials are required, but they're saved"

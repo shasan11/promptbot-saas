@@ -38,8 +38,16 @@ class SyncRecoveryService
         $category = $this->retryPolicy->classify(errorCode: $syncRun->error_code);
         $attempt = $syncRun->retry_count + 1;
 
-        if (! $this->retryPolicy->shouldRetry($category, $attempt)) {
+        if (! $this->retryPolicy->isRetryable($category)) {
             throw new InvalidArgumentException('This sync failure requires manual repair before retrying.');
+        }
+
+        if ($this->retryPolicy->limitReached($attempt)) {
+            $limit = $this->retryPolicy->retryLimit();
+
+            throw new InvalidArgumentException($limit === 0
+                ? 'Automatic retries are switched off in Connection settings (Max retries is 0).'
+                : "This sync has reached the retry limit of {$limit} set in Connection settings.");
         }
 
         return DB::transaction(function () use ($syncRun, $actor, $category, $attempt): SyncRun {

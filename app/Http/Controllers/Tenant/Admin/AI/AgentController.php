@@ -11,6 +11,8 @@ use App\Models\Connections\ConnectionAction;
 use App\Models\Channel\Channel;
 use App\Services\Tenant\TenantAuditLogService;
 use App\Services\AI\AgentConfigurationService;
+use App\Services\Connections\ConnectionVisibilityService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -26,7 +28,7 @@ class AgentController extends Controller
             'providers' => ProviderConfig::query()->where('enabled', true)->get()->map(fn (ProviderConfig $provider) => ['id' => $provider->id, 'public_uuid' => $provider->public_uuid, 'name' => $provider->name, 'status' => $provider->status->value, 'default_chat_model' => $provider->default_chat_model, 'capabilities' => $provider->capabilities ?? []]),
             'canManage' => $request->user('tenant')->can('ai.agents.manage'),
             'canDeploy' => $request->user('tenant')->can('ai.agents.deploy'),
-            'tools' => ConnectionAction::query()->with('connection:id,name')->where('enabled_for_ai', true)->where('status', 'active')->orderBy('name')->get()->map(fn (ConnectionAction $action) => ['id' => $action->id, 'name' => $action->name, 'key' => $action->key, 'connection' => $action->connection?->name, 'risk_level' => $action->risk_level?->value, 'requires_approval' => $action->requires_approval]),
+            'tools' => $this->visibleActions($request)->with('connection:id,name')->where('enabled_for_ai', true)->where('status', 'active')->orderBy('name')->get()->map(fn (ConnectionAction $action) => ['id' => $action->id, 'name' => $action->name, 'key' => $action->key, 'connection' => $action->connection?->name, 'risk_level' => $action->risk_level?->value, 'requires_approval' => $action->requires_approval]),
             'channels' => Channel::query()->where('status', 'active')->orderBy('name')->get(['id','public_uuid','name','type']),
             'limits' => ['max_context_tokens' => config('ai.runtime.max_context_tokens'), 'max_tool_calls' => config('ai.runtime.max_tool_calls'), 'max_steps' => config('ai.runtime.max_steps'), 'max_timeout' => config('ai.runtime.maximum_timeout_seconds')],
         ]);
@@ -69,7 +71,13 @@ class AgentController extends Controller
     {
         abort_unless($request->user('tenant')->can('ai.agents.manage'), 403);
         $data = $request->validate(['action_ids' => ['array','max:50'], 'action_ids.*' => ['integer','distinct','exists:connection_actions,id']]);
-        $allowed = ConnectionAction::query()->whereIn('id', $data['action_ids'] ?? [])->where('enabled_for_ai', true)->pluck('id');
+        $allowed = $this->visibleActions($request)->whereIn('id', $data['action_ids'] ?? [])->where('enabled_for_ai', true)->pluck('id');
+        // Tools on owner-only connections this user cannot see were not in the
+        // picker, so their absence from the request is not a removal: keep them.
+        $hiddenAttached = $agent->connectionActions()
+            ->whereNotIn('connection_actions.id', $this->visibleActions($request)->select('connection_actions.id'))
+            ->pluck('connection_actions.id');
+        $allowed = $allowed->merge($hiddenAttached)->unique()->values();
         $agent->connectionActions()->sync($allowed->mapWithKeys(fn ($id) => [$id => ['enabled' => true, 'approval_policy' => 'inherit']])->all());
         $agent->forceFill(['status' => 'draft', 'updated_by' => $request->user('tenant')->id])->save();
         $audit->record('ai.agent_tools_updated', $request->user('tenant'), 'Updated AI agent tools', $agent, newValues: ['action_ids' => $allowed->all()], subjectLabel: $agent->name);
@@ -84,6 +92,12 @@ class AgentController extends Controller
         $agent->forceFill(['status' => 'draft', 'updated_by' => $request->user('tenant')->id])->save();
         $audit->record('ai.agent_channels_updated', $request->user('tenant'), 'Updated AI agent channel deployment', $agent, newValues: ['channel_ids' => $data['channel_ids'] ?? []], subjectLabel: $agent->name);
         return back()->with('status', 'Agent channels updated. Redeploy the agent to activate the change.');
+    }
+
+    /** Connection actions on connections the current user can see. */
+    private function visibleActions(Request $request): Builder
+    {
+        return app(ConnectionVisibilityService::class)->applyRelatedScope(ConnectionAction::query(), $request->user('tenant'));
     }
 
     private function payload(Agent $agent): array

@@ -39,6 +39,17 @@ export function HealthBadge({ value }) {
     return <Badge tone={healthTones[value] || 'neutral'}>{humanize(value)}</Badge>;
 }
 
+export const VISIBILITY_LABELS = {
+    workspace: 'Everyone in the workspace',
+    owner_only: 'Only the owner and people granted access',
+};
+
+/** Shown only for owner-only connections; workspace visibility is the norm. */
+export function VisibilityBadge({ value }) {
+    if (value !== 'owner_only') return null;
+    return <Badge tone="info">Owner only</Badge>;
+}
+
 export function CapabilityList({ capabilities = [], limit = 4 }) {
     const visible = capabilities.slice(0, limit);
     const remaining = Math.max(0, capabilities.length - visible.length);

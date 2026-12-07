@@ -15,6 +15,7 @@ use App\Services\Connections\ConnectionActionPolicyService;
 use App\Services\Connections\SecretRedactor;
 use Illuminate\Support\Str;
 use App\Notifications\AIApprovalRequested;
+use RuntimeException;
 
 class AIToolExecutionService
 {
@@ -62,17 +63,30 @@ class AIToolExecutionService
     /** @param array<string, mixed> $arguments */
     public function executeApproved(ApprovalRequest $approval, User $actor): string
     {
+        // The connection layer is told this call is already approved, so the
+        // approval must really be recorded first.
+        if ($approval->status !== ApprovalStatus::Approved) {
+            throw new RuntimeException('Only an approved request can be executed.');
+        }
+
         $payload = json_decode((string) $approval->resume_token_encrypted, true) ?: [];
         $toolCall = ToolCall::query()->findOrFail($approval->tool_call_id);
         $action = $approval->action()->with('connection')->firstOrFail();
-        return $this->execute($toolCall, $approval->agent, $action, (array) ($payload['arguments'] ?? []), $actor);
+        $result = $this->execute($toolCall, $approval->agent, $action, (array) ($payload['arguments'] ?? []), $actor, approved: true);
+
+        // Lets ApprovalService mark the request failed instead of executed.
+        if ($toolCall->status !== 'completed') {
+            throw new RuntimeException('The approved action did not complete.');
+        }
+
+        return $result;
     }
 
     /** @param array<string, mixed> $arguments */
-    private function execute(ToolCall $toolCall, Agent $agent, ConnectionAction $action, array $arguments, ?User $actor): string
+    private function execute(ToolCall $toolCall, Agent $agent, ConnectionAction $action, array $arguments, ?User $actor, bool $approved = false): string
     {
         $started = now();
-        $execution = $this->actions->execute($action->connection, $action, $arguments, $actor, $agent->agent_key, idempotencyKey: $toolCall->idempotency_key_hash);
+        $execution = $this->actions->execute($action->connection, $action, $arguments, $actor, $agent->agent_key, idempotencyKey: $toolCall->idempotency_key_hash, approved: $approved);
         $status = $execution->status === 'completed' ? 'completed' : ($execution->status === 'waiting_for_approval' ? 'waiting_approval' : 'failed');
         $result = $status === 'completed' ? json_encode($this->redactor->redact((array) $execution->output), JSON_UNESCAPED_SLASHES) : null;
         $excerpt = $result ? Str::limit($result, 2000) : null;

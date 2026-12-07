@@ -4,6 +4,7 @@ import Input from '@/Components/UI/Input';
 import Textarea from '@/Components/UI/Textarea';
 import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';
 import IntegrationSelect from '@/Components/Tenant/Connections/IntegrationSelect';
+import { VISIBILITY_LABELS } from '@/Components/Tenant/Connections/ConnectionBadges';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { Check, KeyRound, LockKeyhole, PlugZap, ShieldCheck, Sparkles } from 'lucide-react';
 
@@ -11,7 +12,7 @@ function uniqueValues(values) {
     return [...new Set(values.filter(Boolean))];
 }
 
-export default function Create({ integrations, selectedIntegration, connectionTypes, authTypes, environments }) {
+export default function Create({ integrations, selectedIntegration, connectionTypes, authTypes, environments, defaultVisibility = 'workspace', visibilityOptions = ['workspace', 'owner_only'] }) {
     const { flash } = usePage().props;
     const form = useForm({
         connection_integration_id: selectedIntegration?.id || integrations[0]?.id || '',
@@ -20,6 +21,7 @@ export default function Create({ integrations, selectedIntegration, connectionTy
         connection_type: 'application',
         auth_type: selectedIntegration?.auth_methods?.[0] || integrations[0]?.auth_methods?.[0] || 'none',
         environment: 'sandbox',
+        visibility: defaultVisibility,
         provider_account_name: '',
         usage: ['knowledge_base'],
         configuration: { read_only: true },
@@ -92,6 +94,11 @@ export default function Create({ integrations, selectedIntegration, connectionTy
                         <label>
                             <span className="text-xs font-bold text-slate-700">Environment</span>
                             <Select value={form.data.environment} onChange={(event) => form.setData('environment', event.target.value)} className="mt-2">{environments.map((item) => <option key={item} value={item}>{item}</option>)}</Select>
+                        </label>
+                        <label>
+                            <span className="text-xs font-bold text-slate-700">Who can see it</span>
+                            <Select value={form.data.visibility} onChange={(event) => form.setData('visibility', event.target.value)} className="mt-2">{visibilityOptions.map((item) => <option key={item} value={item}>{VISIBILITY_LABELS[item] || item}</option>)}</Select>
+                            {form.errors.visibility && <p className="mt-1.5 text-xs text-rose-600">{form.errors.visibility}</p>}
                         </label>
                         <label className="md:col-span-2">
                             <span className="text-xs font-bold text-slate-700">Description <span className="font-normal text-slate-400">(optional)</span></span>

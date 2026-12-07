@@ -7,7 +7,7 @@ import Textarea from '@/Components/UI/Textarea';
 import { HealthBadge, StatusBadge } from '@/Components/Tenant/Connections/ConnectionBadges';
 import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';
 import useConnectionPermissions from '@/Hooks/useConnectionPermissions';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { Database } from 'lucide-react';
 import { useState } from 'react';
 
@@ -16,6 +16,7 @@ const splitCsv = (value) => String(value || '').split(',').map((item) => item.tr
 
 function DatabaseConfigForm({ source }) {
     const config = source.database_config || {};
+    const { readOnlyDefault } = usePage().props;
     const [filtersError, setFiltersError] = useState('');
     const form = useForm({
         schema_name: config.schema_name || '',
@@ -26,7 +27,7 @@ function DatabaseConfigForm({ source }) {
         excluded_columns_text: csv(config.excluded_columns),
         filters_text: JSON.stringify(config.filters || [], null, 2),
         row_limit: config.row_limit || 10000,
-        read_only: config.read_only ?? true,
+        read_only: config.read_only ?? readOnlyDefault ?? true,
         raw_sql: config.raw_sql || '',
     });
 

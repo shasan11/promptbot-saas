@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Jobs\Connections\RunConnectionSyncJob;
 use App\Models\Connections\DataSource;
 use App\Services\Connections\ConnectionResourcePermissionService;
+use App\Services\Connections\ConnectionVisibilityService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -13,11 +14,11 @@ use Inertia\Response;
 
 class DataSourceController extends Controller
 {
-    public function index(Request $request, ConnectionResourcePermissionService $resourcePermissions): Response
+    public function index(Request $request, ConnectionResourcePermissionService $resourcePermissions, ConnectionVisibilityService $visibility): Response
     {
         abort_unless($request->user('tenant')?->can('connections.data_sources.view'), 403);
 
-        $query = DataSource::query()
+        $query = $visibility->applyRelatedScope(DataSource::query(), $request->user('tenant'))
             ->with(['connection.integration:id,name,key,provider'])
             ->latest();
 

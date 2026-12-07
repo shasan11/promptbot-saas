@@ -11,6 +11,7 @@ use App\Enums\Connections\Environment;
 use App\Enums\Connections\SyncStatus;
 use App\Models\Connections\Concerns\BelongsToTenant;
 use App\Models\Connections\Concerns\HasUuid;
+use App\Models\Connections\Concerns\RespectsConnectionVisibility;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
@@ -21,7 +22,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Connection extends Model
 {
-    use BelongsToTenant, HasUuid, SoftDeletes;
+    use BelongsToTenant, HasUuid, SoftDeletes, RespectsConnectionVisibility;
 
     protected $fillable = [
         'tenant_id',
@@ -42,6 +43,7 @@ class Connection extends Model
         'updated_by',
         'owner_user_id',
         'owner_team_id',
+        'visibility',
         'technical_contact',
         'business_contact',
         'connected_at',

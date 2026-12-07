@@ -6,13 +6,14 @@ use App\Enums\Connections\AuthenticationType;
 use App\Enums\Connections\CredentialStatus;
 use App\Models\Connections\Concerns\BelongsToTenant;
 use App\Models\Connections\Concerns\HasUuid;
+use App\Models\Connections\Concerns\RespectsConnectionVisibility;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ConnectionCredential extends Model
 {
-    use BelongsToTenant, HasUuid;
+    use BelongsToTenant, HasUuid, RespectsConnectionVisibility;
 
     protected $fillable = [
         'tenant_id',

@@ -3,15 +3,17 @@ import Input from '@/Components/UI/Input';
 import Select from '@/Components/UI/Select';
 import Textarea from '@/Components/UI/Textarea';
 import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';
+import { VISIBILITY_LABELS } from '@/Components/Tenant/Connections/ConnectionBadges';
 import { Head, useForm } from '@inertiajs/react';
 import { Save } from 'lucide-react';
 
-export default function Edit({ connection, connectionTypes, environments }) {
+export default function Edit({ connection, connectionTypes, environments, visibilityOptions = ['workspace', 'owner_only'], canChangeVisibility = false }) {
     const form = useForm({
         name: connection.name || '',
         description: connection.description || '',
         connection_type: connection.connection_type || 'application',
         environment: connection.environment || 'production',
+        visibility: connection.visibility || 'workspace',
         provider_account_name: connection.provider_account_name || '',
         usage: connection.usage || [],
         configuration: connection.configuration || {},
@@ -48,6 +50,14 @@ export default function Edit({ connection, connectionTypes, environments }) {
                         <Select value={form.data.environment} onChange={(event) => form.setData('environment', event.target.value)} className="mt-1">
                             {environments.map((item) => <option key={item} value={item}>{item}</option>)}
                         </Select>
+                    </label>
+                    <label className="md:col-span-2">
+                        <span className="text-sm font-semibold text-slate-700">Who can see it</span>
+                        <Select value={form.data.visibility} onChange={(event) => form.setData('visibility', event.target.value)} className="mt-1" disabled={!canChangeVisibility}>
+                            {visibilityOptions.map((item) => <option key={item} value={item}>{VISIBILITY_LABELS[item] || item}</option>)}
+                        </Select>
+                        {!canChangeVisibility && <p className="mt-1 text-xs text-slate-500">Only the owner or someone who manages connection permissions can change this.</p>}
+                        {form.errors.visibility && <p className="mt-1 text-xs text-rose-600">{form.errors.visibility}</p>}
                     </label>
                     <label className="md:col-span-2">
                         <span className="text-sm font-semibold text-slate-700">Description</span>

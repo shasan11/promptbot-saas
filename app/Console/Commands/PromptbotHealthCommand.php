@@ -7,6 +7,7 @@ use App\Enums\Inbox\OutboundDeliveryStatus;
 use App\Enums\Knowledge\ProcessingJobStatus;
 use App\Enums\TenantStatus;
 use App\Models\AI\ProviderConfig;
+use App\Models\Channel\EmailChannelSetting;
 use App\Models\Inbox\OutboundDelivery;
 use App\Models\Knowledge\KnowledgeProcessingJob;
 use App\Models\Tenant;
@@ -39,6 +40,10 @@ class PromptbotHealthCommand extends Command
     private const STALE_KNOWLEDGE_JOB_MINUTES = 60;
 
     private const HEARTBEAT_STALE_MINUTES = 5;
+
+    // email:fetch-imap runs every two minutes, so a mailbox not checked for
+    // this long means the schedule has stopped or keeps skipping it.
+    private const STALE_IMAP_MINUTES = 15;
 
     public function handle(): int
     {
@@ -139,6 +144,7 @@ class PromptbotHealthCommand extends Command
                         'ai_provider_circuits' => $this->providerCircuitCheck(),
                         'outbound_deliveries' => $this->staleDeliveryCheck(),
                         'knowledge_processing' => $this->staleKnowledgeJobCheck(),
+                        'imap_mailboxes' => $this->imapCheck(),
                     ];
                 } catch (Throwable) {
                     $report[$tenant->id] = ['database' => ['ok' => false, 'detail' => 'unreachable — database missing or misconfigured']];
@@ -214,6 +220,39 @@ class PromptbotHealthCommand extends Command
             ->count();
 
         return ['ok' => $stuck === 0, 'detail' => "stuck={$stuck} (recoverable via knowledge:release-stale-jobs)"];
+    }
+
+    /**
+     * Active IMAP email channels whose last mailbox check failed, or that
+     * have not been checked recently. Only counts and channel names are
+     * reported: the stored error can name hosts and usernames, so it stays
+     * on the channel page, where workspace admins can see it.
+     *
+     * @return array{ok: bool, detail: mixed}
+     */
+    private function imapCheck(): array
+    {
+        $settings = EmailChannelSetting::query()
+            ->where('incoming_provider', 'imap')
+            ->whereHas('channel', fn ($query) => $query->where('type', 'email')->where('status', 'active'))
+            ->with('channel:id,name')
+            ->get();
+
+        if ($settings->isEmpty()) {
+            return ['ok' => true, 'detail' => 'no active IMAP channels'];
+        }
+
+        $failing = $settings->filter(fn (EmailChannelSetting $row) => filled($row->imap_last_error));
+        $stale = $settings->filter(fn (EmailChannelSetting $row) => blank($row->imap_last_error)
+            && (! $row->imap_last_synced_at || $row->imap_last_synced_at->lte(now()->subMinutes(self::STALE_IMAP_MINUTES))));
+
+        $detail = "channels={$settings->count()} failing={$failing->count()} not_checked_recently={$stale->count()}";
+
+        if ($failing->isNotEmpty()) {
+            $detail .= ' (failing: '.$failing->map(fn (EmailChannelSetting $row) => $row->channel?->name)->filter()->implode(', ').'; the error is shown on the channel page)';
+        }
+
+        return ['ok' => $failing->isEmpty() && $stale->isEmpty(), 'detail' => $detail];
     }
 
     /** @param  array<string, mixed>  $report */

@@ -6,20 +6,31 @@ use App\Models\AI\Agent;
 use App\Models\AI\Run;
 use App\Models\Connections\ConnectionAction;
 use App\Models\User;
+use App\Services\Connections\ConnectionActionPolicyService;
 use NeuronAI\Tools\PropertyType;
 use NeuronAI\Tools\Tool;
 use NeuronAI\Tools\ToolProperty;
 
 class NeuronToolFactory
 {
-    public function __construct(private readonly AIToolExecutionService $execution) {}
+    public function __construct(
+        private readonly AIToolExecutionService $execution,
+        private readonly ConnectionActionPolicyService $policy,
+    ) {}
 
-    /** @return array<int, Tool> */
+    /**
+     * Tools the workspace "AI tool mode" rules out are left out entirely, so
+     * the model never sees an action it would only be refused at run time.
+     *
+     * @return array<int, Tool>
+     */
     public function forAgent(Agent $agent, Run $run, ?User $actor): array
     {
         return $agent->connectionActions()->with('connection')->wherePivot('enabled', true)
             ->where('connection_actions.enabled_for_ai', true)->where('connection_actions.status', 'active')
-            ->get()->map(fn (ConnectionAction $action) => $this->make($agent, $run, $action, $actor))->all();
+            ->get()
+            ->filter(fn (ConnectionAction $action) => $this->policy->aiModeAllows($action))
+            ->map(fn (ConnectionAction $action) => $this->make($agent, $run, $action, $actor))->values()->all();
     }
 
     private function make(Agent $agent, Run $run, ConnectionAction $action, ?User $actor): Tool

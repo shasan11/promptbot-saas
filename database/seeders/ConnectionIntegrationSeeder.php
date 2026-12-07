@@ -504,7 +504,11 @@ class ConnectionIntegrationSeeder extends Seeder
                     'requires_approval' => $approval,
                     'enabled_for_ai' => $ai,
                     'enabled_for_workflows' => $workflow,
-                    'input_schema' => ['type' => 'object', 'additionalProperties' => false],
+                    // Search actions need a query; with no properties declared,
+                    // the strict schema would reject every input.
+                    'input_schema' => str_starts_with($key, 'search_')
+                        ? ['type' => 'object', 'additionalProperties' => false, 'properties' => ['query' => ['type' => 'string', 'maxLength' => 500]]]
+                        : ['type' => 'object', 'additionalProperties' => false],
                     'output_schema' => ['type' => 'object'],
                     'capabilities' => ['actions.execute'],
                     'configuration' => ['idempotent' => true],

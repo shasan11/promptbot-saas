@@ -4,12 +4,21 @@ namespace App\Services\Connections;
 
 use App\Enums\Connections\ConnectionHealth;
 use App\Enums\Connections\ConnectionStatus;
+use App\Enums\Tenant\UserStatus;
 use App\Models\Connections\Connection;
 use App\Models\Connections\ProviderRateLimit;
+use App\Models\User;
+use App\Notifications\Tenant\ConnectionQuotaWarning;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 
 class ProviderRateLimitService
 {
+    public function __construct(
+        private readonly ConnectionSettingsService $settings,
+        private readonly ConnectionAuditService $audit,
+    ) {}
+
     public function record(Connection $connection, array $headers, string $bucket = 'default'): ProviderRateLimit
     {
         $limit = $this->headerInt($headers, ['x-ratelimit-limit', 'x-rate-limit-limit']);
@@ -41,7 +50,54 @@ class ProviderRateLimitService
             ])->save();
         }
 
+        $this->warnIfNearQuota($connection, $bucket, $limit, $remaining, $reset);
+
         return $rateLimit;
+    }
+
+    /**
+     * Logs a warning and notifies the owner once the share of quota used
+     * reaches the workspace "Quota warning %" setting. One warning per
+     * provider window: the cache key includes the window's reset time.
+     */
+    private function warnIfNearQuota(Connection $connection, string $bucket, ?int $limit, ?int $remaining, ?Carbon $resetsAt): void
+    {
+        if (! $limit || $limit <= 0 || $remaining === null) {
+            return;
+        }
+
+        $usedPercent = (int) floor((($limit - max(0, $remaining)) / $limit) * 100);
+
+        if ($usedPercent < (int) $this->settings->value('provider_quota_warning_percent')) {
+            return;
+        }
+
+        $window = $resetsAt && $resetsAt->isFuture() ? $resetsAt : now()->addHour();
+        $key = 'connections:quota-warning:'.tenant('id').':'.$connection->id.':'.$bucket.':'.($resetsAt?->timestamp ?? now()->format('YmdH'));
+
+        if (! Cache::add($key, true, $window)) {
+            return;
+        }
+
+        $this->audit->record('provider.quota_warning', $connection, status: 'warning', message: "Provider quota {$usedPercent}% used ({$remaining} of {$limit} requests left).", context: [
+            'bucket' => $bucket,
+            'limit' => $limit,
+            'remaining' => $remaining,
+            'used_percent' => $usedPercent,
+            'resets_at' => $resetsAt?->toIso8601String(),
+        ], level: 'warning');
+
+        $notification = new ConnectionQuotaWarning($connection, $usedPercent, $limit, max(0, $remaining), $resetsAt);
+        $owner = $connection->owner()->where('status', UserStatus::Active)->first();
+
+        if ($owner) {
+            $owner->notify($notification);
+
+            return;
+        }
+
+        User::query()->where('status', UserStatus::Active)->permission('connections.settings.manage')
+            ->each(fn (User $user) => $user->notify($notification));
     }
 
     public function activeBackoff(Connection $connection, string $bucket = 'default'): ?ProviderRateLimit

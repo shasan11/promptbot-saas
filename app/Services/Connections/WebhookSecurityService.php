@@ -11,6 +11,8 @@ class WebhookSecurityService
     private const MAX_PAYLOAD_BYTES = 1048576;
     private const DEFAULT_REPLAY_WINDOW_SECONDS = 300;
 
+    public function __construct(private readonly ?ConnectionSettingsService $settings = null) {}
+
     public function validate(Request $request, WebhookEndpoint $endpoint): array
     {
         $payload = $request->getContent();
@@ -22,6 +24,10 @@ class WebhookSecurityService
         $timestamp = $request->header('X-PromptBot-Timestamp') ?? $request->header('X-Timestamp');
         $secret = $endpoint->encrypted_secret;
         $signature = $request->header('X-PromptBot-Signature') ?? $request->header('X-Signature');
+
+        if (! $secret && $this->signaturesRequired()) {
+            throw new InvalidArgumentException('This endpoint has no signing secret, and signed webhooks are required in Connection settings.');
+        }
 
         if ($secret) {
             $this->validateTimestamp($timestamp, (int) data_get($endpoint->configuration, 'replay_window_seconds', self::DEFAULT_REPLAY_WINDOW_SECONDS));
@@ -53,6 +59,15 @@ class WebhookSecurityService
             'event_type' => $eventType,
             'timestamp' => $timestamp,
         ];
+    }
+
+    private function signaturesRequired(): bool
+    {
+        if (! tenancy()->initialized) {
+            return ConnectionSettingsService::DEFAULTS['webhook_signature_required'];
+        }
+
+        return (bool) ($this->settings ?? app(ConnectionSettingsService::class))->value('webhook_signature_required');
     }
 
     private function validateTimestamp(?string $timestamp, int $windowSeconds): void

@@ -5,7 +5,9 @@ namespace App\Http\Requests\Tenant\Connections;
 use App\Enums\Connections\AuthenticationType;
 use App\Enums\Connections\ConnectionType;
 use App\Enums\Connections\Environment;
+use App\Services\Connections\ConnectionVisibilityService;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Enum;
 
 class ConnectionStoreRequest extends FormRequest
@@ -29,6 +31,8 @@ class ConnectionStoreRequest extends FormRequest
             'usage.*' => ['string', 'max:80'],
             'configuration' => ['nullable', 'array'],
             'credential' => ['nullable', 'array'],
+            // Omitted means the workspace default from Connection settings.
+            'visibility' => ['nullable', Rule::in(ConnectionVisibilityService::OPTIONS)],
         ];
     }
 }

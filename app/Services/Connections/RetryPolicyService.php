@@ -6,6 +6,12 @@ use App\Enums\Connections\ConnectionErrorCategory;
 
 class RetryPolicyService
 {
+    /**
+     * Settings are optional so the policy can be built without a tenant
+     * (unit tests, the circuit breaker); it then uses the workspace default.
+     */
+    public function __construct(private readonly ?ConnectionSettingsService $settings = null) {}
+
     public function classify(?int $httpStatus = null, ?string $errorCode = null): ConnectionErrorCategory
     {
         if ($httpStatus === null && $errorCode && preg_match('/^HTTP_(\d{3})$/', $errorCode, $matches)) {
@@ -51,12 +57,31 @@ class RetryPolicyService
         };
     }
 
+    /**
+     * $attempt is the retry about to happen (1 for the first retry), so a
+     * limit of N allows retries 1..N and a limit of 0 disables retries.
+     */
     public function shouldRetry(ConnectionErrorCategory $category, int $attempt): bool
     {
-        if ($attempt >= 5) {
-            return false;
+        return $this->isRetryable($category) && ! $this->limitReached($attempt);
+    }
+
+    public function limitReached(int $attempt): bool
+    {
+        return $attempt > $this->retryLimit();
+    }
+
+    public function retryLimit(): int
+    {
+        if (! tenancy()->initialized) {
+            return ConnectionSettingsService::DEFAULTS['max_retry_count'];
         }
 
+        return (int) ($this->settings ?? app(ConnectionSettingsService::class))->value('max_retry_count');
+    }
+
+    public function isRetryable(ConnectionErrorCategory $category): bool
+    {
         return in_array($category, [
             ConnectionErrorCategory::RateLimit,
             ConnectionErrorCategory::Network,

@@ -1,6 +1,6 @@
 import Button from '@/Components/UI/Button';
 import { SectionCard } from '@/Components/UI/Card';
-import { CapabilityList, HealthBadge, StatusBadge } from '@/Components/Tenant/Connections/ConnectionBadges';
+import { CapabilityList, HealthBadge, StatusBadge, VISIBILITY_LABELS } from '@/Components/Tenant/Connections/ConnectionBadges';
 import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';
 import useConnectionPermissions from '@/Hooks/useConnectionPermissions';
 import { Head, Link, router, useForm } from '@inertiajs/react';
@@ -52,6 +52,7 @@ export default function Show({ connection, deleteImpact }) {
                         <div><p className="text-xs font-semibold uppercase text-slate-500">Status</p><div className="mt-2"><StatusBadge value={connection.status} /></div></div>
                         <div><p className="text-xs font-semibold uppercase text-slate-500">Health</p><div className="mt-2"><HealthBadge value={connection.health_status} /></div></div>
                         <div><p className="text-xs font-semibold uppercase text-slate-500">Auth</p><p className="mt-2 text-sm text-slate-700">{connection.auth_type}</p></div>
+                        <div><p className="text-xs font-semibold uppercase text-slate-500">Who can see it</p><p className="mt-2 text-sm text-slate-700">{VISIBILITY_LABELS[connection.visibility] || VISIBILITY_LABELS.workspace}</p></div>
                         <div><p className="text-xs font-semibold uppercase text-slate-500">Last check</p><p className="mt-2 text-sm text-slate-700">{connection.last_checked_at ? new Date(connection.last_checked_at).toLocaleString() : 'Never'}</p></div>
                         <div><p className="text-xs font-semibold uppercase text-slate-500">Data sources</p><p className="mt-2 text-sm text-slate-700">{connection.data_sources_count}</p></div>
                         <div><p className="text-xs font-semibold uppercase text-slate-500">Resources</p><p className="mt-2 text-sm text-slate-700">{connection.resources_count}</p></div>

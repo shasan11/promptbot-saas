@@ -13,6 +13,8 @@ use InvalidArgumentException;
 
 class ConnectionActionPolicyService
 {
+    public function __construct(private readonly ?ConnectionSettingsService $settings = null) {}
+
     public function authorizeExecution(Connection $connection, ConnectionAction $action, ?User $actor = null, ?string $agentKey = null, ?string $workflowKey = null): void
     {
         $this->ensureActionBelongsToConnection($connection, $action);
@@ -54,6 +56,10 @@ class ConnectionActionPolicyService
 
     public function authorizeAgent(Connection $connection, ConnectionAction $action, string $agentKey): bool
     {
+        if (! $this->aiModeAllows($action)) {
+            return false;
+        }
+
         $grant = $connection->agentAccess()->where('agent_key', $agentKey)->first();
 
         if (! $grant || ! $action->enabled_for_ai) {
@@ -80,12 +86,50 @@ class ConnectionActionPolicyService
         return $this->allowsAction($grant->allowed_actions ?: [], $action->key);
     }
 
+    /**
+     * Critical actions always need approval, and so does any high-risk action
+     * an AI agent requests. The workspace "Require approval for dangerous
+     * actions" switch only relaxes high-risk actions run by people or workflows.
+     */
     public function approvalRequired(Connection $connection, ConnectionAction $action, ?string $agentKey = null, ?string $workflowKey = null): bool
     {
+        $risk = $action->risk_level;
+
         return $action->requires_approval
-            || in_array($action->risk_level, [ActionRiskLevel::High, ActionRiskLevel::Critical], true)
+            || $risk === ActionRiskLevel::Critical
+            || ($risk === ActionRiskLevel::High && ($agentKey || $this->setting('dangerous_action_approval', true)))
             || $this->agentGrant($connection, $agentKey)?->approval_required
             || $this->workflowGrant($connection, $workflowKey)?->approval_required;
+    }
+
+    /**
+     * The workspace "AI tool mode" ceiling: disabled exposes nothing to AI
+     * agents, read_only exposes only low-risk actions, and approval_required
+     * (the default) leaves actions to the normal approval rules above.
+     */
+    public function aiModeAllows(ConnectionAction $action): bool
+    {
+        return match ($this->setting('ai_tool_mode', 'approval_required')) {
+            'disabled' => false,
+            'read_only' => ($action->risk_level ?? ActionRiskLevel::Low) === ActionRiskLevel::Low,
+            default => true,
+        };
+    }
+
+    /**
+     * The constructor argument is only for unit tests that build this service
+     * with `new`. The container passes null for an optional nullable class
+     * argument instead of resolving it, so the settings are resolved here.
+     * The same applies in RetryPolicyService, WebhookSecurityService and
+     * ConnectionAuditService.
+     */
+    private function setting(string $key, mixed $default): mixed
+    {
+        if (! tenancy()->initialized) {
+            return $default;
+        }
+
+        return ($this->settings ?? app(ConnectionSettingsService::class))->value($key) ?? $default;
     }
 
     private function ensureActionBelongsToConnection(Connection $connection, ConnectionAction $action): void

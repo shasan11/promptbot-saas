@@ -15,27 +15,33 @@ The core helpdesk works end to end: inbox, tickets, tasks, customers, the email/
 ### Connections Settings (12 of 17 settings not wired)
 Only the 5 retention settings are enforced, through `ConnectionRetentionService`. These are saved by [ConnectionSettingsService.php](../app/Services/Connections/ConnectionSettingsService.php) but nothing reads them:
 
-- [ ] `default_sync_interval`: default schedule for new data sources
-- [ ] `max_retry_count`: used by `RetryPolicyService` / `SyncRecoveryService`
-- [ ] `request_timeout_seconds`: applied to connector calls
-- [ ] `default_visibility`: applied when a connection is created
-- [ ] `ai_tool_mode`: respected when exposing connection actions as AI tools
-- [ ] `database_read_only_default`: applied to new database data sources
-- [ ] `dangerous_action_approval`: enforced in `ConnectionActionPolicyService`
-- [ ] `secret_redaction`: respected by `SecretRedactor`
-- [ ] `webhook_signature_required`: enforced in `WebhookSecurityService`
-- [ ] `logging_level`: respected by `ConnectionAuditService`
-- [ ] `provider_quota_warning_percent`: warning raised from `ProviderRateLimitService`
-- [ ] `action_rate_limit_per_hour`: enforced in `ConnectionActionExecutionService`
+- [ ] `default_sync_interval`: default schedule for new data sources. **Moved to Phase 2:** there is no way to create a data source yet. The Settings page says "Takes effect once live connectors are available."
+- [x] `max_retry_count`: used by `RetryPolicyService` / `SyncRecoveryService`
+- [ ] `request_timeout_seconds`: applied to connector calls. **Moved to Phase 2:** no connector makes real calls yet. Labelled the same way.
+- [x] `default_visibility`: applied when a connection is created. New `visibility` column (`workspace` / `owner_only`), enforced on every Connections page and in the AI agent tool picker.
+- [x] `ai_tool_mode`: respected when exposing connection actions as AI tools
+- [x] `database_read_only_default`: applied to new database data sources
+- [x] `dangerous_action_approval`: enforced in `ConnectionActionPolicyService`. When on, high-risk actions by people and workflows need approval. Critical actions, and high or critical actions requested by an AI agent, always need approval.
+- [x] `secret_redaction`: locked on. The Settings page shows it as "Always on".
+- [x] `webhook_signature_required`: enforced in `WebhookSecurityService`
+- [x] `logging_level`: respected by `ConnectionAuditService`
+- [x] `provider_quota_warning_percent`: warning raised from `ProviderRateLimitService`, as an audit entry and a "Connection alerts" notification
+- [x] `action_rate_limit_per_hour`: enforced in `ConnectionActionExecutionService`, together with the per-agent `rate_limit_per_hour` on grants, which was also never enforced before
 
 ### Missing webhook events
-- [ ] Send `ticket.updated` (it can be subscribed to but is never sent).
-- [ ] Send `csat.received` (same problem).
+- [x] Send `ticket.updated`. Sent by a model observer, so edits, automation and merges all send it.
+- [x] Send `csat.received`.
 
 ### Small UI and docs fixes
-- [ ] Show `email_channel_settings.imap_last_error` on the channel page, and in `promptbot:health`.
-- [ ] Update [KNOWLEDGE_BASE.md](KNOWLEDGE_BASE.md): it still refers to the "future Agents module".
-- [ ] Rewrite the last item of [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) ("No AI support feature … is enabled"), which contradicts the AI platform now shipped.
+- [x] Show `email_channel_settings.imap_last_error` on the channel page, and in `promptbot:health`.
+- [x] Update [KNOWLEDGE_BASE.md](KNOWLEDGE_BASE.md): it still refers to the "future Agents module".
+- [x] Rewrite the last item of [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) ("No AI support feature … is enabled"), which contradicts the AI platform now shipped.
+
+### Bugs found and fixed during Phase 1
+- [x] Connections → Databases returned a server error whenever it loaded data sources: the eager-load closure passed a relation where an Eloquent builder was required.
+- [x] Seeded sample "search" actions declared no input fields under a strict schema, so they rejected every input, including a search query.
+- [x] `AnalyzeTicketJob` failed for every new ticket when AI was enabled but no AI agent was deployed ("Deploy an AI agent before using ticket AI."). In production the job failed each time. With a `sync` queue it also rolled back the ticket being created. The job now skips analysis when no agent is active.
+- [x] An AI agent's high-risk connection action never ran after a person approved it. The connection layer asked for approval again, nothing ever granted it, and the approval was still marked "Executed". `ConnectionActionExecutionService::execute()` now takes `approved: true` from `AIToolExecutionService::executeApproved()`. That skips only the approval step; permissions, rate limits and the circuit breaker still apply. `executeApproved()` refuses requests that are not approved, and an approved action that does not complete now marks the approval "Failed".
 
 **Done when:** each Connections setting has a test showing it changes behaviour, and every subscribable webhook event is actually sent.
 

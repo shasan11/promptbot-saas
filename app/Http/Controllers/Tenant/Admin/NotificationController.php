@@ -91,7 +91,7 @@ class NotificationController extends Controller
     public function preference(Request $r): RedirectResponse
     {
         $u = $r->user('tenant');
-        $d = $r->validate(['event' => ['required', 'in:assignment,mention,sla_escalation,ticket_update,conversation_reply,ai_no_answer'], 'in_app' => ['required', 'boolean'], 'email' => ['required', 'boolean'], 'browser' => ['required', 'boolean']]);
+        $d = $r->validate(['event' => ['required', 'in:'.implode(',', NotificationPreference::EVENTS)], 'in_app' => ['required', 'boolean'], 'email' => ['required', 'boolean'], 'browser' => ['required', 'boolean']]);
         DB::table('notification_preferences')->updateOrInsert(['user_id' => $u->id, 'event' => $d['event']], array_merge($d, ['created_at' => now(), 'updated_at' => now()]));
 
         return back()->with('status','Notification preference saved.');

@@ -3,6 +3,7 @@
 namespace App\Jobs\AI;
 
 use App\Jobs\Concerns\TenantAware;
+use App\Models\AI\Agent;
 use App\Models\Ticket\Ticket;
 use App\Services\AI\AISettingsService;
 use App\Services\AI\TicketCopilotService;
@@ -28,6 +29,13 @@ class AnalyzeTicketJob implements ShouldQueue
     public function handle(TicketCopilotService $copilot, AISettingsService $settings): void
     {
         if (! $settings->current()['enabled']) {
+            return;
+        }
+
+        // Background analysis is optional. With no active agent the copilot
+        // throws, which would fail this job for every new ticket (and, on a
+        // sync queue, roll back the ticket being created).
+        if (! Agent::query()->where('status', 'active')->exists()) {
             return;
         }
 

@@ -13,6 +13,7 @@ const EVENT_LABELS = {
     ticket_update: 'Ticket updated',
     conversation_reply: 'Customer replied',
     ai_no_answer: 'AI could not answer',
+    connection_alert: 'Connection alerts',
 };
 
 const EVENT_HINTS = {
@@ -22,6 +23,7 @@ const EVENT_HINTS = {
     ticket_update: 'A ticket you are involved in changes.',
     conversation_reply: 'A customer replies on a conversation you own.',
     ai_no_answer: 'The AI could not answer a customer on a conversation you own.',
+    connection_alert: 'A connection you own is close to its provider quota.',
 };
 
 const CHANNEL_LABELS = { in_app: 'In app', email: 'Email', browser: 'Desktop' };

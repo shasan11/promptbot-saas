@@ -94,6 +94,26 @@ class PromptbotHealthCommandTest extends TestCase
             ->assertFailed();
     }
 
+    public function test_failing_imap_mailbox_is_reported_by_name_without_its_error_text(): void
+    {
+        [$tenant] = $this->createTenantWithDomain();
+        \Illuminate\Support\Facades\Cache::forever('promptbot:scheduler:heartbeat', now()->toIso8601String());
+
+        tenancy()->initialize($tenant);
+        $channel = Channel::create(['type' => 'email', 'name' => 'Billing Mailbox', 'status' => 'active']);
+        $channel->emailSettings()->create([
+            'inbox_address' => 'billing@example.test', 'incoming_provider' => 'imap', 'outgoing_provider' => 'smtp',
+            'imap_mailbox' => 'INBOX', 'imap_last_synced_at' => now(),
+            'imap_last_error' => 'Authentication failed for user secret-user@imap.example.test',
+        ]);
+        tenancy()->end();
+
+        $this->artisan('promptbot:health', ['--tenant' => [$tenant->id], '--json' => true])
+            ->assertFailed()
+            ->expectsOutputToContain('failing: Billing Mailbox')
+            ->doesntExpectOutputToContain('secret-user');
+    }
+
     public function test_a_tenant_whose_database_no_longer_exists_is_reported_unhealthy_without_crashing(): void
     {
         $slug = 'orphaned-'.Str::lower(Str::random(8));

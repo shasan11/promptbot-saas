@@ -72,6 +72,13 @@ Phases 3, 4, 5 and 6 are independent of each other and can run in parallel if mo
 
 **Goal:** every setting and option already shown in the UI does what it says.
 
+> **Status (2026-12-07):** done, except `default_sync_interval` and `request_timeout_seconds`, which moved to Phase 2 (see 2.2). Decisions made while building it:
+> - `secret_redaction` is locked on.
+> - `ai_tool_mode = approval_required` means "the normal approval rules apply". It does not force approval on every agent action, because that would change behaviour for existing workspaces.
+> - `dangerous_action_approval` covers high-risk actions by people and workflows. Critical actions, and high or critical actions requested by AI agents, always need approval.
+>
+> Two bugs found along the way were fixed: an approved high-risk AI action was sent back to approval instead of running, and ticket AI analysis failed for every new ticket when no AI agent was deployed. See [INCOMPLETE_FEATURES.md](INCOMPLETE_FEATURES.md).
+
 ### 1.1 Wire up the 12 unused Connections settings — Size: M
 
 **Today.** [ConnectionSettingsService.php](../app/Services/Connections/ConnectionSettingsService.php) saves 17 settings under the tenant setting key `connections.settings`. Only the 5 retention settings are read (by [ConnectionRetentionService.php](../app/Services/Connections/ConnectionRetentionService.php)). The other 12 are saved and shown on the Settings page but nothing reads them.
@@ -158,6 +165,10 @@ What already exists and should be reused: [OAuthStateService.php](../app/Service
   - classify failures with `RetryPolicyService::classify()` and check `ConnectionCircuitBreakerService` before each call;
   - log a redacted request/response summary through `ConnectionAuditService`.
 - Extend `ConnectorInterface` (or add a second interface) with `refreshCredentials(Connection $connection): void`, so OAuth tokens can be refreshed in one place.
+- Moved here from 1.1: the two settings that need live connectors.
+  - `request_timeout_seconds`: read with `ConnectionSettingsService::value('request_timeout_seconds')`.
+  - `default_sync_interval`: give new data sources this schedule when they are created, and add a scheduled command that starts syncs that are due. `manual` means no automatic sync.
+  - Once both work, remove them from `ConnectionSettingsService::PENDING_LIVE_CONNECTORS` so the Settings page stops saying "Takes effect once live connectors are available."
 
 **Done when:** a unit test using `Http::fake()` covers timeouts, a 429 with `Retry-After`, an open circuit breaker and a redirect to a private IP being blocked.
 

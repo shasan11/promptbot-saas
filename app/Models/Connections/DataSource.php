@@ -6,6 +6,7 @@ use App\Enums\Connections\ResourceType;
 use App\Enums\Connections\SyncMode;
 use App\Models\Connections\Concerns\BelongsToTenant;
 use App\Models\Connections\Concerns\HasUuid;
+use App\Models\Connections\Concerns\RespectsConnectionVisibility;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class DataSource extends Model
 {
-    use BelongsToTenant, HasUuid, SoftDeletes;
+    use BelongsToTenant, HasUuid, SoftDeletes, RespectsConnectionVisibility;
 
     protected $fillable = [
         'tenant_id',

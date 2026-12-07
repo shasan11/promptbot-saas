@@ -29,11 +29,29 @@ class ConnectionSettingsService
         'action_rate_limit_per_hour' => 120,
     ];
 
+    /**
+     * Settings stored for Phase 2 (live connectors) that nothing can act on yet:
+     * the app makes no outbound connector calls and has no connection sync
+     * scheduler. The Settings page labels them so nobody expects an effect.
+     */
+    public const PENDING_LIVE_CONNECTORS = ['default_sync_interval', 'request_timeout_seconds'];
+
+    /**
+     * Settings that cannot be switched off. Redaction only masks credential-like
+     * fields, so turning it off would write raw tokens and passwords into logs.
+     */
+    public const LOCKED_ON = ['secret_redaction'];
+
     public function __construct(private readonly TenantSettingsService $settings) {}
 
     public function current(): array
     {
         return $this->sanitize((array) $this->settings->get(self::KEY, []));
+    }
+
+    public function value(string $key): mixed
+    {
+        return $this->current()[$key] ?? self::DEFAULTS[$key] ?? null;
     }
 
     public function update(array $values, ?User $actor = null): array
@@ -58,7 +76,7 @@ class ConnectionSettingsService
             'ai_tool_mode' => $this->choice($values['ai_tool_mode'], ['disabled', 'read_only', 'approval_required'], self::DEFAULTS['ai_tool_mode']),
             'database_read_only_default' => (bool) $values['database_read_only_default'],
             'dangerous_action_approval' => (bool) $values['dangerous_action_approval'],
-            'secret_redaction' => (bool) $values['secret_redaction'],
+            'secret_redaction' => true,
             'webhook_signature_required' => (bool) $values['webhook_signature_required'],
             'logging_level' => $this->choice($values['logging_level'], ['minimal', 'standard', 'verbose'], self::DEFAULTS['logging_level']),
             'log_retention_days' => $this->intRange($values['log_retention_days'], 30, 3650, self::DEFAULTS['log_retention_days']),

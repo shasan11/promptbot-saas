@@ -6,6 +6,7 @@ use App\Enums\Connections\ResourceType;
 use App\Http\Controllers\Controller;
 use App\Models\Connections\DataSource;
 use App\Services\Connections\ConnectionAuditService;
+use App\Services\Connections\ConnectionSettingsService;
 use App\Services\Connections\DatabaseSafetyService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 class DatabaseConfigController extends Controller
 {
-    public function store(Request $request, DataSource $dataSource, DatabaseSafetyService $safety, ConnectionAuditService $audit): RedirectResponse
+    public function store(Request $request, DataSource $dataSource, DatabaseSafetyService $safety, ConnectionAuditService $audit, ConnectionSettingsService $settings): RedirectResponse
     {
         abort_unless($request->user('tenant')?->can('connections.databases.manage'), 403);
         abort_unless(in_array($dataSource->resource_type, [ResourceType::DatabaseTable, ResourceType::DatabaseView], true), 404);
@@ -29,7 +30,7 @@ class DatabaseConfigController extends Controller
             'excluded_columns.*' => ['string', 'max:120'],
             'filters' => ['nullable', 'array'],
             'row_limit' => ['required', 'integer', 'min:1', 'max:100000'],
-            'read_only' => ['required', 'boolean'],
+            'read_only' => ['nullable', 'boolean'],
             'raw_sql' => ['nullable', 'string', 'max:10000'],
         ]);
 
@@ -61,7 +62,8 @@ class DatabaseConfigController extends Controller
                 'excluded_columns' => $normalized['excluded_columns'],
                 'filters' => $data['filters'] ?? [],
                 'row_limit' => $data['row_limit'],
-                'read_only' => (bool) $data['read_only'],
+                // Omitted means "use the workspace default" from Connection settings.
+                'read_only' => (bool) ($data['read_only'] ?? $settings->value('database_read_only_default')),
                 'raw_sql' => $data['raw_sql'] ?? null,
                 'validated_at' => now(),
             ]

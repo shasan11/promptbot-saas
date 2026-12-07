@@ -3,7 +3,7 @@ import EmptyState from '@/Components/UI/EmptyState';
 import Pagination from '@/Components/UI/Pagination';
 import SearchInput from '@/Components/UI/SearchInput';
 import Select from '@/Components/UI/Select';
-import { HealthBadge, StatusBadge, humanize } from '@/Components/Tenant/Connections/ConnectionBadges';
+import { HealthBadge, StatusBadge, VisibilityBadge, humanize } from '@/Components/Tenant/Connections/ConnectionBadges';
 import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';
 import IntegrationIcon from '@/Components/Tenant/Connections/IntegrationIcon';
 import useConnectionPermissions from '@/Hooks/useConnectionPermissions';
@@ -80,6 +80,7 @@ function ConnectionRow({ connection }) {
                         </div>
 
                         <div className="flex shrink-0 flex-wrap items-center gap-2">
+                            <VisibilityBadge value={connection.visibility} />
                             <StatusBadge value={connection.status} />
                             <HealthBadge value={connection.health_status} />
                         </div>

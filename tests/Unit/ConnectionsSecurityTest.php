@@ -110,7 +110,11 @@ class ConnectionsSecurityTest extends TestCase
         $this->assertSame(ConnectionErrorCategory::RateLimit, $policy->classify(429));
         $this->assertTrue($policy->shouldRetry(ConnectionErrorCategory::RateLimit, 1));
         $this->assertFalse($policy->shouldRetry(ConnectionErrorCategory::Authentication, 1));
-        $this->assertFalse($policy->shouldRetry(ConnectionErrorCategory::Timeout, 5));
+        // With no tenant settings the default limit applies: "Max retries 5"
+        // allows retries 1 to 5 and refuses the sixth.
+        $this->assertSame(5, $policy->retryLimit());
+        $this->assertTrue($policy->shouldRetry(ConnectionErrorCategory::Timeout, 5));
+        $this->assertFalse($policy->shouldRetry(ConnectionErrorCategory::Timeout, 6));
     }
 
     public function test_connection_action_input_validator_accepts_schema_compliant_input(): void
@@ -224,7 +228,10 @@ class ConnectionsSecurityTest extends TestCase
             'webhook_payload_retention_days' => 999,
             'raw_payload_retention_days' => 0,
             'provider_quota_warning_percent' => 10,
+            'secret_redaction' => false,
         ]);
+
+        $this->assertTrue($settings['secret_redaction'], 'Secret redaction must stay on whatever is submitted.');
 
         $this->assertSame('manual', $settings['default_sync_interval']);
         $this->assertSame(10, $settings['max_retry_count']);
