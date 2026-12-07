@@ -139,8 +139,15 @@ class PostgresConnectorTest extends TestCase
             $secret = $service->execute($connection->fresh(), $lookup, ['table' => 'customers', 'filters' => ['password_hash' => 'x']], $admin, idempotencyKey: 'lookup-2');
             $this->assertSame(['failed', 'VALIDATION_ERROR'], [$secret->status, $secret->error_code]);
 
-            $everything = $service->execute($connection->fresh(), $lookup, ['table' => 'customers', 'filters' => []], $admin, idempotencyKey: 'lookup-3');
-            $this->assertSame(['failed', 'VALIDATION_ERROR'], [$everything->status, $everything->error_code]);
+            // No filters: refused by the input check before the database is asked.
+            $queries = count($this->database->queries);
+
+            try {
+                $service->execute($connection->fresh(), $lookup, ['table' => 'customers', 'filters' => []], $admin, idempotencyKey: 'lookup-3');
+                $this->fail('A lookup without filters must be refused.');
+            } catch (\InvalidArgumentException) {
+                $this->assertSame($queries, count($this->database->queries));
+            }
 
             // Another schema is refused.
             $config->forceFill(['schema_name' => 'billing'])->save();
