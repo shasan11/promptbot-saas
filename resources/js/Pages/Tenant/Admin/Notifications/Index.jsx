@@ -12,6 +12,7 @@ const EVENT_LABELS = {
     sla_escalation: 'SLA escalation',
     ticket_update: 'Ticket updated',
     conversation_reply: 'Customer replied',
+    ai_no_answer: 'AI could not answer',
 };
 
 const EVENT_HINTS = {
@@ -20,6 +21,7 @@ const EVENT_HINTS = {
     sla_escalation: 'A conversation breaches its response or resolution target.',
     ticket_update: 'A ticket you are involved in changes.',
     conversation_reply: 'A customer replies on a conversation you own.',
+    ai_no_answer: 'The AI could not answer a customer on a conversation you own.',
 };
 
 const CHANNEL_LABELS = { in_app: 'In app', email: 'Email', browser: 'Desktop' };

@@ -11,6 +11,30 @@ use InvalidArgumentException;
 
 class ConnectionResourcePermissionService
 {
+    public function applyDataSourceViewScope(Builder $query, User $actor): Builder
+    {
+        return $this->applyDataSourceResourceScope($query, 'resources.view', $actor);
+    }
+
+    public function applyDataSourceResourceScope(Builder $query, string $capability, User $actor): Builder
+    {
+        $teamIds = $actor->teams()->pluck('teams.id')->all();
+        $roleIds = $actor->roles()->pluck('roles.id')->all();
+
+        return $query->where(function (Builder $query) use ($actor, $capability, $teamIds, $roleIds): void {
+            $query->whereNull('connection_resource_id')
+                ->orWhereHas('resource', function (Builder $resourceQuery) use ($actor, $capability, $teamIds, $roleIds): void {
+                    $resourceQuery
+                        ->where('status', 'available')
+                        ->whereNotNull('selected_at')
+                        ->whereHas('permissions', function (Builder $permissionQuery) use ($actor, $capability, $teamIds, $roleIds): void {
+                            $this->addSubjectGrantScope($permissionQuery, $actor, $teamIds, $roleIds)
+                                ->whereJsonContains('capabilities', $capability);
+                        });
+                });
+        });
+    }
+
     public function assertDataSourceSyncAllowed(DataSource $dataSource, ?User $actor = null): void
     {
         $resource = $dataSource->resource()->first();
@@ -25,7 +49,7 @@ class ConnectionResourcePermissionService
 
         $this->assertResourceSelected($resource);
 
-        if (! $actor || ! $resource->permissions()->exists()) {
+        if (! $actor) {
             return;
         }
 
@@ -71,27 +95,12 @@ class ConnectionResourcePermissionService
         $this->assertResourceSelected($resource);
 
         return $resource->permissions()
-            ->where(function (Builder $query) use ($actor): void {
-                $query->where(function (Builder $query): void {
-                    $query->where('subject_type', 'workspace')->whereNull('subject_id');
-                })->orWhere(function (Builder $query) use ($actor): void {
-                    $query->where('subject_type', 'user')->where('subject_id', $actor->id);
-                });
-
-                $teamIds = $actor->teams()->pluck('teams.id')->all();
-                if ($teamIds !== []) {
-                    $query->orWhere(function (Builder $query) use ($teamIds): void {
-                        $query->where('subject_type', 'team')->whereIn('subject_id', $teamIds);
-                    });
-                }
-
-                $roleIds = $actor->roles()->pluck('roles.id')->all();
-                if ($roleIds !== []) {
-                    $query->orWhere(function (Builder $query) use ($roleIds): void {
-                        $query->where('subject_type', 'role')->whereIn('subject_id', $roleIds);
-                    });
-                }
-            })
+            ->where(fn (Builder $query) => $this->addSubjectGrantScope(
+                $query,
+                $actor,
+                $actor->teams()->pluck('teams.id')->all(),
+                $actor->roles()->pluck('roles.id')->all(),
+            ))
             ->get()
             ->contains(fn ($grant): bool => in_array($capability, $grant->capabilities ?: [], true));
     }
@@ -104,6 +113,10 @@ class ConnectionResourcePermissionService
                     ->orWhere('path', $resourceKey)
                     ->orWhere('uuid', $resourceKey)
                     ->orWhere('name', $resourceKey);
+
+                if (ctype_digit($resourceKey)) {
+                    $query->orWhere('id', (int) $resourceKey);
+                }
             })
             ->first();
 
@@ -130,5 +143,28 @@ class ConnectionResourcePermissionService
             $resource->path,
             $resource->name,
         ])));
+    }
+
+    private function addSubjectGrantScope(Builder $query, User $actor, array $teamIds, array $roleIds): Builder
+    {
+        return $query->where(function (Builder $query) use ($actor, $teamIds, $roleIds): void {
+            $query->where(function (Builder $query): void {
+                $query->where('subject_type', 'workspace')->whereNull('subject_id');
+            })->orWhere(function (Builder $query) use ($actor): void {
+                $query->where('subject_type', 'user')->where('subject_id', $actor->id);
+            });
+
+            if ($teamIds !== []) {
+                $query->orWhere(function (Builder $query) use ($teamIds): void {
+                    $query->where('subject_type', 'team')->whereIn('subject_id', $teamIds);
+                });
+            }
+
+            if ($roleIds !== []) {
+                $query->orWhere(function (Builder $query) use ($roleIds): void {
+                    $query->where('subject_type', 'role')->whereIn('subject_id', $roleIds);
+                });
+            }
+        });
     }
 }

@@ -46,7 +46,7 @@ class NotificationPreference extends Model
     }
 
     /** The events the preferences screen exposes. */
-    public const EVENTS = ['assignment', 'mention', 'sla_escalation', 'ticket_update', 'conversation_reply'];
+    public const EVENTS = ['assignment', 'mention', 'sla_escalation', 'ticket_update', 'conversation_reply', 'ai_no_answer'];
 
     /**
      * What a teammate gets when they have never touched the settings.
@@ -64,6 +64,9 @@ class NotificationPreference extends Model
             'assignment' => ['in_app' => true, 'email' => true, 'browser' => true],
             'mention' => ['in_app' => true, 'email' => true, 'browser' => true],
             'sla_escalation' => ['in_app' => true, 'email' => true, 'browser' => false],
+            // A customer is stuck with no answer right now — this is exactly
+            // the kind of thing a desktop alert exists for.
+            'ai_no_answer' => ['in_app' => true, 'email' => true, 'browser' => true],
             default => ['in_app' => true, 'email' => false, 'browser' => false],
         };
     }

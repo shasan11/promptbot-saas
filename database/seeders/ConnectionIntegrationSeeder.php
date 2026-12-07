@@ -53,6 +53,7 @@ class ConnectionIntegrationSeeder extends Seeder
         if (Connection::query()->exists()) {
             Connection::query()->with('integration')->get()->each(function (Connection $connection) use ($actor): void {
                 $this->ensureCredential($connection, $actor);
+                $this->ensureResourcePermissions($connection);
                 $this->ensureOperationalSamples($connection);
                 $this->ensureActionSamples($connection);
             });
@@ -173,6 +174,7 @@ class ConnectionIntegrationSeeder extends Seeder
                 'selected_at' => now()->subDays(2),
                 'discovered_at' => now()->subDays(3),
             ]);
+            $this->ensureResourcePermissions($connection);
 
             $dataSource = DataSource::create([
                 'tenant_id' => tenant('id'),
@@ -445,6 +447,25 @@ class ConnectionIntegrationSeeder extends Seeder
         }
     }
 
+    private function ensureResourcePermissions(Connection $connection): void
+    {
+        $connection->resources()
+            ->whereNotNull('selected_at')
+            ->get()
+            ->each(function ($resource): void {
+                $resource->permissions()->updateOrCreate(
+                    [
+                        'subject_type' => 'workspace',
+                        'subject_id' => null,
+                    ],
+                    [
+                        'tenant_id' => tenant('id'),
+                        'capabilities' => ['resources.view', 'resources.sync'],
+                    ]
+                );
+            });
+    }
+
     private function ensureActionSamples(Connection $connection): void
     {
         $integrationKey = $connection->integration?->key;
@@ -554,8 +575,18 @@ class ConnectionIntegrationSeeder extends Seeder
             ['connection_id' => $connection->id, 'agent_key' => 'sales-agent'],
             [
                 'tenant_id' => tenant('id'),
-                'allowed_actions' => ['search_contacts', 'search_resources', 'search_messages', 'search_issues', 'call_shipping_status'],
-                'allowed_resources' => ['*'],
+                'allowed_actions' => $connection->actions()
+                    ->where('status', 'active')
+                    ->where('enabled_for_ai', true)
+                    ->pluck('key')
+                    ->values()
+                    ->all(),
+                'allowed_resources' => $connection->resources()
+                    ->whereNotNull('selected_at')
+                    ->pluck('external_id')
+                    ->filter()
+                    ->values()
+                    ->all(),
                 'read_only' => true,
                 'approval_required' => true,
                 'rate_limit_per_hour' => 120,
@@ -566,8 +597,17 @@ class ConnectionIntegrationSeeder extends Seeder
             ['connection_id' => $connection->id, 'workflow_key' => 'customer-support-routing'],
             [
                 'tenant_id' => tenant('id'),
-                'allowed_actions' => ['*'],
-                'allowed_triggers' => ['*'],
+                'allowed_actions' => $connection->actions()
+                    ->where('status', 'active')
+                    ->where('enabled_for_workflows', true)
+                    ->pluck('key')
+                    ->values()
+                    ->all(),
+                'allowed_triggers' => $connection->triggers()
+                    ->where('status', 'active')
+                    ->pluck('key')
+                    ->values()
+                    ->all(),
                 'approval_required' => false,
             ]
         );

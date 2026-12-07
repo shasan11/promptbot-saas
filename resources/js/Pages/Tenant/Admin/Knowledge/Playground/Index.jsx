@@ -2,6 +2,7 @@ import KnowledgeShell from '@/Components/Knowledge/KnowledgeShell';
 import { SectionCard } from '@/Components/UI/Card';
 import EmptyState from '@/Components/UI/EmptyState';
 import FormField from '@/Components/UI/FormField';
+import Markdown from '@/Components/UI/Markdown';
 import Select from '@/Components/UI/Select';
 import Switch from '@/Components/UI/Switch';
 import { Link, usePage } from '@inertiajs/react';
@@ -194,7 +195,7 @@ export default function RetrievalPlayground({ bases, collections, modes, default
                                     {result.answer_preview && (
                                         <section className="overflow-hidden rounded-2xl border border-brand-200 bg-white shadow-soft">
                                             <div className="flex items-center gap-2 border-b border-brand-100 bg-brand-50 px-5 py-3 text-xs font-semibold text-brand-800"><Sparkles className="h-4 w-4" aria-hidden="true" /> Answer preview</div>
-                                            <div className="p-5"><p className="whitespace-pre-wrap text-sm leading-7 text-slate-700">{result.answer_preview.answer}</p><p className="mt-4 text-xs font-medium text-slate-500">{result.answer_preview.note} · {result.answer_preview.confidence} confidence</p></div>
+                                            <div className="p-5"><Markdown text={result.answer_preview.answer} className="text-sm leading-7 text-slate-700" /><p className="mt-4 text-xs font-medium text-slate-500">{result.answer_preview.note} · {result.answer_preview.confidence} confidence</p></div>
                                         </section>
                                     )}
                                     <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500"><FileText className="h-3.5 w-3.5" aria-hidden="true" /> Grounded in {result.results.length} source{result.results.length === 1 ? '' : 's'} · {result.timings?.total_ms ?? 0}ms</div>

@@ -65,7 +65,7 @@ class PermissionController extends Controller
         ]);
 
         $this->assertAllowedActionKeys($connection, $data['allowed_actions'], 'ai');
-        $this->assertExplicitResourceKeys($data['allowed_resources'] ?? []);
+        $this->assertAllowedResourceKeys($connection, $data['allowed_resources'] ?? []);
 
         $grant = ConnectionAgentAccess::updateOrCreate(
             [
@@ -304,10 +304,33 @@ class PermissionController extends Controller
         }
     }
 
-    private function assertExplicitResourceKeys(array $keys): void
+    private function assertAllowedResourceKeys(Connection $connection, array $keys): void
     {
         if (in_array('*', $keys, true)) {
             throw ValidationException::withMessages(['allowed_resources' => 'Select explicit resources instead of granting wildcard access.']);
+        }
+
+        if ($keys === []) {
+            return;
+        }
+
+        $allowed = $connection->resources()
+            ->where('status', 'available')
+            ->whereNotNull('selected_at')
+            ->get()
+            ->flatMap(fn ($resource) => array_filter([
+                (string) $resource->id,
+                (string) $resource->uuid,
+                $resource->external_id,
+                $resource->path,
+                $resource->name,
+            ]))
+            ->unique()
+            ->values()
+            ->all();
+
+        if (array_diff($keys, $allowed) !== []) {
+            throw ValidationException::withMessages(['allowed_resources' => 'One or more selected resources are not authorized for this connection.']);
         }
     }
 }

@@ -1064,6 +1064,7 @@ class ConnectionModuleTest extends TestCase
             $connectionId = $connection->id;
             $actionKey = $action->key;
             $triggerKey = $trigger->key;
+            $resourceKey = $connection->resources()->whereNotNull('selected_at')->value('external_id');
         } finally {
             tenancy()->end();
         }
@@ -1077,7 +1078,7 @@ class ConnectionModuleTest extends TestCase
             ->post("http://{$domain}/connections/{$connectionId}/permissions/agents", [
                 'agent_key' => 'sales-agent',
                 'allowed_actions' => [$actionKey],
-                'allowed_resources' => ['crm.contacts'],
+                'allowed_resources' => [$resourceKey],
                 'read_only' => true,
                 'approval_required' => true,
                 'rate_limit_per_hour' => 25,
@@ -1148,6 +1149,16 @@ class ConnectionModuleTest extends TestCase
 
         try {
             $connection = Connection::query()->where('status', ConnectionStatus::Active->value)->firstOrFail();
+            $activeAction = $connection->actions()->create([
+                'tenant_id' => tenant('id'),
+                'connection_integration_id' => $connection->connection_integration_id,
+                'key' => 'active_resource_guard_test',
+                'name' => 'Active resource guard test',
+                'risk_level' => 'low',
+                'enabled_for_ai' => true,
+                'enabled_for_workflows' => true,
+                'status' => 'active',
+            ]);
             $disabledAction = $connection->actions()->create([
                 'tenant_id' => tenant('id'),
                 'connection_integration_id' => $connection->connection_integration_id,
@@ -1159,6 +1170,7 @@ class ConnectionModuleTest extends TestCase
                 'status' => 'active',
             ]);
             $connectionId = $connection->id;
+            $activeActionKey = $activeAction->key;
             $disabledActionKey = $disabledAction->key;
         } finally {
             tenancy()->end();
@@ -1185,6 +1197,18 @@ class ConnectionModuleTest extends TestCase
             ])
             ->assertRedirect()
             ->assertSessionHasErrors('allowed_actions');
+
+        $this->actingAs($admin, 'tenant')
+            ->from("http://{$domain}/connections/permissions")
+            ->post("http://{$domain}/connections/{$connectionId}/permissions/agents", [
+                'agent_key' => 'unsafe-agent',
+                'allowed_actions' => [$activeActionKey],
+                'allowed_resources' => ['not-approved-resource'],
+                'read_only' => true,
+                'approval_required' => true,
+            ])
+            ->assertRedirect()
+            ->assertSessionHasErrors('allowed_resources');
 
         tenancy()->initialize($tenant);
 
@@ -1240,6 +1264,7 @@ class ConnectionModuleTest extends TestCase
             $connection = Connection::query()->where('status', ConnectionStatus::Active->value)->whereHas('dataSources')->firstOrFail();
             $dataSource = $connection->dataSources()->whereNotNull('connection_resource_id')->firstOrFail();
             $resource = $dataSource->resource()->firstOrFail();
+            $resource->permissions()->delete();
             $connectionId = $connection->id;
             $dataSourceId = $dataSource->id;
             $resourceId = $resource->id;
@@ -1326,6 +1351,66 @@ class ConnectionModuleTest extends TestCase
 
             $this->expectException(InvalidArgumentException::class);
             $service->assertAgentResourceAllowed($connection, '/Finance', 'support-agent');
+        } finally {
+            tenancy()->end();
+        }
+    }
+
+    public function test_action_execution_requires_resource_authorization_for_resource_inputs(): void
+    {
+        [$tenant] = $this->createTenantWithDomain();
+
+        tenancy()->initialize($tenant);
+
+        try {
+            $connection = Connection::query()->where('status', ConnectionStatus::Active->value)->whereHas('dataSources')->firstOrFail();
+            $resource = $connection->resources()->whereNotNull('selected_at')->firstOrFail();
+            $action = $connection->actions()->create([
+                'tenant_id' => tenant('id'),
+                'connection_integration_id' => $connection->connection_integration_id,
+                'key' => 'resource_scoped_lookup',
+                'name' => 'Resource scoped lookup',
+                'risk_level' => 'low',
+                'enabled_for_ai' => true,
+                'enabled_for_workflows' => false,
+                'requires_approval' => false,
+                'status' => 'active',
+            ]);
+
+            ConnectionAgentAccess::create([
+                'tenant_id' => tenant('id'),
+                'connection_id' => $connection->id,
+                'agent_key' => 'resource-agent',
+                'allowed_actions' => [$action->key],
+                'allowed_resources' => [],
+                'read_only' => true,
+                'approval_required' => false,
+            ]);
+
+            $service = app(ConnectionActionExecutionService::class);
+
+            try {
+                $service->execute($connection, $action, ['resource_key' => $resource->external_id], agentKey: 'resource-agent');
+                $this->fail('Expected resource-scoped action execution to be denied without an explicit agent resource grant.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertStringContainsString('resource', strtolower($exception->getMessage()));
+            }
+
+            $grant = ConnectionAgentAccess::query()
+                ->where('connection_id', $connection->id)
+                ->where('agent_key', 'resource-agent')
+                ->firstOrFail();
+            $grant->forceFill(['allowed_resources' => [$resource->external_id]])->save();
+
+            $execution = $service->execute(
+                $connection,
+                $action,
+                ['resource_key' => $resource->external_id],
+                agentKey: 'resource-agent',
+                idempotencyKey: 'resource-scoped-action',
+            );
+
+            $this->assertSame('completed', $execution->status);
         } finally {
             tenancy()->end();
         }

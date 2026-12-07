@@ -95,6 +95,7 @@ Schedule::command('subscriptions:process-lifecycle')->hourly()->withoutOverlappi
 // actually expired and retained AI logs never actually purged in
 // production — the command only ever ran if someone invoked it by hand.
 Schedule::command('ai:maintain')->dailyAt('03:30')->withoutOverlapping(50)->runInBackground();
+Schedule::command('connections:maintain')->dailyAt('03:45')->withoutOverlapping(50)->runInBackground();
 
 // Frequent and cheap when there is nothing to do: a customer-facing reply
 // stuck retryable should not wait an hour to go out.

@@ -3,10 +3,17 @@
 namespace Tests\Unit;
 
 use App\Enums\Connections\ConnectionErrorCategory;
+use App\Models\Connections\Connection;
+use App\Models\Connections\ConnectionAction;
+use App\Services\Connections\ConnectionActionInputValidator;
+use App\Services\Connections\ConnectionCircuitBreakerService;
+use App\Services\Connections\ConnectionSettingsService;
 use App\Services\Connections\CustomApiSafetyService;
 use App\Services\Connections\DatabaseSafetyService;
 use App\Services\Connections\RetryPolicyService;
 use App\Services\Connections\SecretRedactor;
+use App\Services\Tenant\TenantSettingsService;
+use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
@@ -104,5 +111,127 @@ class ConnectionsSecurityTest extends TestCase
         $this->assertTrue($policy->shouldRetry(ConnectionErrorCategory::RateLimit, 1));
         $this->assertFalse($policy->shouldRetry(ConnectionErrorCategory::Authentication, 1));
         $this->assertFalse($policy->shouldRetry(ConnectionErrorCategory::Timeout, 5));
+    }
+
+    public function test_connection_action_input_validator_accepts_schema_compliant_input(): void
+    {
+        $action = new ConnectionAction([
+            'input_schema' => [
+                'type' => 'object',
+                'required' => ['query', 'limit'],
+                'additionalProperties' => false,
+                'properties' => [
+                    'query' => ['type' => 'string', 'minLength' => 3, 'maxLength' => 120],
+                    'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 50],
+                    'mode' => ['type' => 'string', 'enum' => ['safe', 'preview']],
+                    'tags' => ['type' => 'array', 'maxItems' => 2, 'items' => ['type' => 'string']],
+                ],
+            ],
+        ]);
+
+        (new ConnectionActionInputValidator)->validate($action, [
+            'query' => 'customer refund',
+            'limit' => 10,
+            'mode' => 'safe',
+            'tags' => ['billing'],
+        ]);
+
+        $this->assertTrue(true);
+    }
+
+    public function test_connection_action_input_validator_rejects_unknown_or_malformed_input(): void
+    {
+        $action = new ConnectionAction([
+            'input_schema' => [
+                'type' => 'object',
+                'required' => ['resource_key'],
+                'additionalProperties' => false,
+                'properties' => [
+                    'resource_key' => ['type' => 'string', 'maxLength' => 80],
+                    'operation' => ['type' => 'string', 'enum' => ['read']],
+                ],
+            ],
+        ]);
+
+        $this->expectException(InvalidArgumentException::class);
+
+        (new ConnectionActionInputValidator)->validate($action, [
+            'resource_key' => 'drive:customer-support',
+            'operation' => 'delete',
+            'extra' => true,
+        ]);
+    }
+
+    public function test_connection_action_input_validator_rejects_oversized_payloads(): void
+    {
+        $action = new ConnectionAction(['input_schema' => ['type' => 'object']]);
+
+        $this->expectException(InvalidArgumentException::class);
+
+        (new ConnectionActionInputValidator)->validate($action, [
+            'query' => str_repeat('x', 70000),
+        ]);
+    }
+
+    public function test_connection_circuit_breaker_opens_after_repeated_recent_failures(): void
+    {
+        $now = CarbonImmutable::parse('2026-09-16 10:00:00');
+        $service = new ConnectionCircuitBreakerService(new RetryPolicyService, failureThreshold: 3, windowSeconds: 60, cooldownSeconds: 300);
+
+        $state = $service->stateAfterFailure([], $now->subSeconds(20));
+        $state = $service->stateAfterFailure($state, $now->subSeconds(10));
+        $state = $service->stateAfterFailure($state, $now);
+
+        $this->assertCount(3, $state['failures']);
+        $this->assertSame($now->addSeconds(300)->toIso8601String(), $state['open_until']);
+    }
+
+    public function test_connection_circuit_breaker_discards_old_failures(): void
+    {
+        $now = CarbonImmutable::parse('2026-09-16 10:00:00');
+        $service = new ConnectionCircuitBreakerService(new RetryPolicyService, failureThreshold: 3, windowSeconds: 60, cooldownSeconds: 300);
+
+        $state = $service->stateAfterFailure(['failures' => [$now->subMinutes(5)->toIso8601String()]], $now);
+
+        $this->assertCount(1, $state['failures']);
+        $this->assertArrayNotHasKey('open_until', $state);
+    }
+
+    public function test_connection_circuit_breaker_blocks_open_connections(): void
+    {
+        $connection = new Connection([
+            'configuration' => [
+                'circuit_breaker' => [
+                    'open_until' => CarbonImmutable::now()->addMinutes(5)->toIso8601String(),
+                ],
+            ],
+        ]);
+
+        $this->expectException(InvalidArgumentException::class);
+
+        (new ConnectionCircuitBreakerService(new RetryPolicyService))->assertAllowsCall($connection);
+    }
+
+    public function test_connection_settings_sanitizer_clamps_values_and_rejects_unknown_choices(): void
+    {
+        $service = new ConnectionSettingsService($this->createMock(TenantSettingsService::class));
+
+        $settings = $service->sanitize([
+            'default_sync_interval' => 'always',
+            'max_retry_count' => 99,
+            'request_timeout_seconds' => 1,
+            'ai_tool_mode' => 'unsafe',
+            'webhook_payload_retention_days' => 999,
+            'raw_payload_retention_days' => 0,
+            'provider_quota_warning_percent' => 10,
+        ]);
+
+        $this->assertSame('manual', $settings['default_sync_interval']);
+        $this->assertSame(10, $settings['max_retry_count']);
+        $this->assertSame(5, $settings['request_timeout_seconds']);
+        $this->assertSame('approval_required', $settings['ai_tool_mode']);
+        $this->assertSame(365, $settings['webhook_payload_retention_days']);
+        $this->assertSame(1, $settings['raw_payload_retention_days']);
+        $this->assertSame(50, $settings['provider_quota_warning_percent']);
     }
 }

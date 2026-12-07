@@ -6,11 +6,13 @@ use App\Enums\AI\CustomerIntent;
 use App\Enums\AI\ResponseStatus;
 use App\Models\Channel\BotProfile;
 use App\Models\Inbox\Conversation;
+use App\Notifications\Tenant\AiUnableToAnswer;
 use App\Services\AI\AutonomousReplyService;
 use App\Services\AI\Response\BotBehaviorProfile;
 use App\Services\AI\Response\CustomerIntentRouter;
 use App\Services\AI\Response\ResponseResult;
 use App\Services\Channels\WebChatAutoReplyService;
+use Throwable;
 
 /**
  * The single entry point that decides how an inbound customer message gets
@@ -187,6 +189,31 @@ class ConversationReplyOrchestrator
         //    questions" work instead of letting the bot fail indefinitely.
         if ($result->status->countsAsFailure()) {
             $this->control->recordAiFailure($conversation, $behavior->escalateAfterFailures, $behavior->escalationTeamId);
+            $this->notifyAssigneeOfFailure($conversation, $result);
+        }
+    }
+
+    /**
+     * Alerts whoever owns this conversation that the bot could not answer.
+     *
+     * Only the assignee is told, and only when one exists — an unassigned
+     * conversation has nobody to page, and its unread count already surfaces
+     * it, same reasoning `NotifyConversationReply` uses for a customer reply.
+     * A notification failure must never turn a delivered (if unhelpful) reply
+     * into a failed one, so this is best-effort.
+     */
+    private function notifyAssigneeOfFailure(Conversation $conversation, ResponseResult $result): void
+    {
+        $assignee = $conversation->assignee;
+
+        if (! $assignee) {
+            return;
+        }
+
+        try {
+            $assignee->notify(new AiUnableToAnswer($conversation, $result->status->value));
+        } catch (Throwable $exception) {
+            report($exception);
         }
     }
 

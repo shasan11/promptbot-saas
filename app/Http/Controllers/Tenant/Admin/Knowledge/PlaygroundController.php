@@ -135,7 +135,11 @@ class PlaygroundController extends Controller
         ];
 
         if ($request->boolean('generate_answer')) {
-            $payload['answer_preview'] = $answers->answer($outcome, $query->query);
+            // No inline [1]/[2] markers: this previews what a customer would
+            // actually be shown, and every real customer-facing surface
+            // defaults `citation_display` to `hidden` — source attribution
+            // is the separate list already rendered beneath this preview.
+            $payload['answer_preview'] = $answers->answer($outcome, $query->query, inlineCitations: false);
         }
 
         // Debug output exposes discarded candidates, threshold decisions and the

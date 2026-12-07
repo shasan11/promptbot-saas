@@ -370,6 +370,7 @@ Route::middleware([
             Route::delete('permissions/access-grants/{grant}', [PermissionController::class, 'destroyAccessGrant'])->name('permissions.access-grants.destroy');
             Route::delete('resource-permissions/{grant}', [PermissionController::class, 'destroyResourceGrant'])->name('permissions.resources.destroy');
             Route::get('settings', [OperationsController::class, 'settings'])->name('settings.index');
+            Route::put('settings', [OperationsController::class, 'updateSettings'])->name('settings.update');
             Route::post('oauth/start', [OAuthAuthorizationController::class, 'start'])->name('oauth.start');
             Route::get('oauth/callback', [OAuthAuthorizationController::class, 'callback'])->name('oauth.callback');
 

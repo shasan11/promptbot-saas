@@ -11,6 +11,7 @@ use App\Models\Customer\Contact;
 use App\Models\Customer\CustomerActivity;
 use App\Models\Inbox\Conversation;
 use App\Models\Team;
+use App\Notifications\Tenant\AiUnableToAnswer;
 use App\Services\AI\AutonomousReplyService;
 use App\Services\AI\Response\CustomerIntentRouter;
 use App\Services\AI\Response\ResponseResult;
@@ -19,6 +20,7 @@ use App\Services\Inbox\ConversationControlService;
 use App\Services\Inbox\ConversationReplyOrchestrator;
 use App\Services\Inbox\ConversationReplyPoster;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Mockery;
 use Tests\Concerns\InteractsWithTenancy;
@@ -412,6 +414,37 @@ class ConversationControlTest extends TestCase
      * `effectiveBotProfile()` never returns null, and an attached profile's
      * settings really do replace the previously hardcoded constants.
      */
+    /**
+     * The "AI could not answer" desktop/email/in-app alert only makes sense
+     * when someone already owns the conversation — an unassigned one has
+     * nobody to page, and its unread count already surfaces it.
+     */
+    public function test_the_assignee_is_notified_when_the_ai_cannot_answer(): void
+    {
+        Notification::fake();
+
+        [$tenant] = $this->createTenantWithDomain();
+        $owner = $this->createTenantUser($tenant, ['name' => 'Assigned Agent']);
+
+        tenancy()->initialize($tenant);
+
+        $owned = $this->makeConversation(attributes: ['assignee_id' => $owner->id]);
+        $unowned = $this->makeConversation();
+
+        $autonomous = Mockery::mock(AutonomousReplyService::class);
+        $autonomous->shouldReceive('eligibleAgent')->andReturn(null);
+        $widget = Mockery::mock(WebChatAutoReplyService::class);
+        $widget->shouldReceive('reply')->twice()->andReturn(ResponseResult::insufficientKnowledge('', needsHandoff: true));
+        $widget->shouldReceive('handsOffOnNoAnswer')->twice()->andReturn(false);
+
+        $orchestrator = $this->orchestrator($autonomous, $widget);
+        $orchestrator->handleInbound($owned, 'what is your VAT number');
+        $orchestrator->handleInbound($unowned, 'what is your VAT number');
+
+        Notification::assertSentTo($owner, AiUnableToAnswer::class);
+        Notification::assertCount(1);
+    }
+
     public function test_the_attached_bot_profile_drives_escalation_behaviour(): void
     {
         [$tenant] = $this->createTenantWithDomain();

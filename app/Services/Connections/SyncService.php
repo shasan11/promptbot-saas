@@ -12,6 +12,7 @@ use App\Models\Connections\SyncRunItem;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use Throwable;
 
 class SyncService
 {
@@ -21,6 +22,7 @@ class SyncService
         private readonly SyncLockService $locks,
         private readonly ProviderRateLimitService $rateLimits,
         private readonly ConnectionResourcePermissionService $resourcePermissions,
+        private readonly ConnectionCircuitBreakerService $circuitBreaker,
     ) {}
 
     public function run(Connection $connection, ?DataSource $dataSource = null, ?User $actor = null, string $trigger = 'manual'): SyncRun
@@ -34,6 +36,10 @@ class SyncService
                 } catch (InvalidArgumentException $exception) {
                     return $this->failForResourcePermission($connection, $dataSource, $actor, $trigger, $exception->getMessage());
                 }
+            }
+
+            if ($this->circuitBreaker->isOpen($connection)) {
+                return $this->pauseForCircuitBreaker($connection, $dataSource, $actor, $trigger);
             }
 
             if ($rateLimit = $this->rateLimits->activeBackoff($connection)) {
@@ -55,7 +61,11 @@ class SyncService
             ]);
 
             $this->audit->record('sync.started', $connection, $actor, dataSource: $dataSource, syncRun: $run);
-            $result = $this->connectors->for($connection)->sync($connection, $dataSource?->id);
+            try {
+                $result = $this->connectors->for($connection)->sync($connection, $dataSource?->id);
+            } catch (Throwable $exception) {
+                return $this->failForConnectorException($connection, $dataSource, $actor, $run, $started, $exception);
+            }
             $completed = now();
             $rateLimit = $this->recordProviderRateLimit($connection, $result);
 
@@ -102,6 +112,7 @@ class SyncService
                 'health_status' => $rateLimit?->backoff_until?->isFuture() ? ConnectionHealth::RateLimited : ConnectionHealth::Healthy,
                 'last_successful_check_at' => $completed,
             ])->save();
+            $this->circuitBreaker->recordSuccess($connection);
 
             $this->audit->record('sync.completed', $connection, $actor, message: 'Sync completed.', context: $result, dataSource: $dataSource, syncRun: $run);
 
@@ -219,6 +230,88 @@ class SyncService
 
             return $run;
         });
+    }
+
+    private function pauseForCircuitBreaker(Connection $connection, ?DataSource $dataSource, ?User $actor, string $trigger): SyncRun
+    {
+        return DB::transaction(function () use ($connection, $dataSource, $actor, $trigger): SyncRun {
+            $now = now();
+            $openUntil = $this->circuitBreaker->openUntil($connection);
+            $message = 'Sync paused because this provider circuit is temporarily open after repeated failures. Retry after '.$openUntil?->toDateTimeString().'.';
+
+            $run = SyncRun::create([
+                'tenant_id' => tenant('id'),
+                'connection_id' => $connection->id,
+                'data_source_id' => $dataSource?->id,
+                'sync_type' => $dataSource?->sync_mode?->value ?? 'manual',
+                'status' => SyncStatus::Paused,
+                'started_at' => $now,
+                'completed_at' => $now,
+                'duration_ms' => 1,
+                'cursor_before' => $dataSource?->last_cursor,
+                'error_code' => 'CIRCUIT_OPEN',
+                'error_summary' => $message,
+                'triggered_by' => $actor?->id,
+                'trigger_source' => $trigger,
+            ]);
+
+            $connection->forceFill([
+                'status' => ConnectionStatus::Degraded,
+                'health_status' => ConnectionHealth::Degraded,
+                'last_error_at' => $now,
+                'last_error_code' => 'CIRCUIT_OPEN',
+                'last_error_message' => $message,
+            ])->save();
+
+            $this->audit->record('sync.circuit_open', $connection, $actor, 'paused', $message, [
+                'open_until' => $openUntil?->toIso8601String(),
+            ], $dataSource, $run, 'warning');
+
+            return $run;
+        });
+    }
+
+    private function failForConnectorException(Connection $connection, ?DataSource $dataSource, ?User $actor, SyncRun $run, $started, Throwable $exception): SyncRun
+    {
+        $completed = now();
+        $errorCode = $this->errorCodeFromException($exception);
+        $message = $exception->getMessage() ?: 'Provider sync failed.';
+
+        $run->forceFill([
+            'status' => SyncStatus::Failed,
+            'completed_at' => $completed,
+            'duration_ms' => max(1, $completed->diffInMilliseconds($started)),
+            'items_failed' => 1,
+            'error_code' => $errorCode,
+            'error_summary' => $message,
+        ])->save();
+
+        $connection->forceFill([
+            'status' => ConnectionStatus::Error,
+            'health_status' => ConnectionHealth::Error,
+            'last_error_at' => $completed,
+            'last_error_code' => $errorCode,
+            'last_error_message' => $message,
+        ])->save();
+
+        $this->circuitBreaker->recordFailure($connection, $errorCode);
+        $this->audit->record('sync.failed', $connection, $actor, 'failed', $message, [
+            'error_code' => $errorCode,
+            'exception' => $exception::class,
+        ], $dataSource, $run, 'error');
+
+        return $run;
+    }
+
+    private function errorCodeFromException(Throwable $exception): string
+    {
+        $code = $exception->getCode();
+
+        if (is_int($code) && $code >= 400 && $code <= 599) {
+            return 'HTTP_'.$code;
+        }
+
+        return 'PROVIDER_UNAVAILABLE';
     }
 
     private function recordProviderRateLimit(Connection $connection, array $result)

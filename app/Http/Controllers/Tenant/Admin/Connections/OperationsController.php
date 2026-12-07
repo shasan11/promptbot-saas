@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Tenant\Admin\Connections;
 
 use App\Http\Controllers\Controller;
 use App\Enums\Connections\ConnectionHealth;
+use App\Http\Requests\Tenant\Connections\ConnectionSettingsRequest;
 use App\Enums\Connections\SyncStatus;
 use App\Models\Connections\Connection;
 use App\Models\Connections\ConnectionCredential;
@@ -11,6 +12,9 @@ use App\Models\Connections\ConnectionLog;
 use App\Models\Connections\SyncRun;
 use App\Models\Connections\WebhookEndpoint;
 use App\Models\Connections\WebhookEvent;
+use App\Services\Connections\ConnectionResourcePermissionService;
+use App\Services\Connections\ConnectionSettingsService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -35,7 +39,7 @@ class OperationsController extends Controller
         ]);
     }
 
-    public function databases(Request $request): Response
+    public function databases(Request $request, ConnectionResourcePermissionService $resourcePermissions): Response
     {
         abort_unless($request->user('tenant')?->can('connections.databases.view'), 403);
 
@@ -43,10 +47,14 @@ class OperationsController extends Controller
             'connections' => Connection::query()
                 ->with([
                     'integration:id,name,key,provider,capabilities',
-                    'dataSources' => fn ($query) => $query
-                        ->with('databaseConfig')
-                        ->whereIn('resource_type', ['database_table', 'database_view'])
-                        ->latest(),
+                    'dataSources' => fn ($query) => $resourcePermissions
+                        ->applyDataSourceViewScope(
+                            $query
+                                ->with('databaseConfig')
+                                ->whereIn('resource_type', ['database_table', 'database_view'])
+                                ->latest(),
+                            $request->user('tenant'),
+                        ),
                 ])
                 ->where('connection_type', 'database')
                 ->latest()
@@ -154,19 +162,26 @@ class OperationsController extends Controller
         ]);
     }
 
-    public function settings(Request $request): Response
+    public function settings(Request $request, ConnectionSettingsService $settings): Response
     {
         abort_unless($request->user('tenant')?->can('connections.settings.manage'), 403);
 
         return Inertia::render('Tenant/Admin/Connections/Settings/Index', [
-            'defaults' => [
-                'sync_frequency' => 'manual',
-                'retention_policy' => 'retain_historical_data',
-                'database_read_only_default' => true,
-                'dangerous_action_approval' => true,
-                'secret_redaction' => true,
+            'settings' => $settings->current(),
+            'options' => [
+                'syncIntervals' => ['manual', 'hourly', 'every_6_hours', 'daily', 'weekly'],
+                'visibility' => ['workspace', 'owner_only'],
+                'aiToolModes' => ['disabled', 'read_only', 'approval_required'],
+                'loggingLevels' => ['minimal', 'standard', 'verbose'],
             ],
         ]);
+    }
+
+    public function updateSettings(ConnectionSettingsRequest $request, ConnectionSettingsService $settings): RedirectResponse
+    {
+        $settings->update($request->validated(), $request->user('tenant'));
+
+        return back()->with('status', 'Connection settings saved.');
     }
 
     private function connectionsByType(Request $request, string $permission, string $type, string $component): Response

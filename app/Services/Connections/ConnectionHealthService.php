@@ -13,6 +13,7 @@ class ConnectionHealthService
     public function __construct(
         private readonly ConnectorManager $connectors,
         private readonly ConnectionAuditService $audit,
+        private readonly ConnectionCircuitBreakerService $circuitBreaker,
     ) {}
 
     public function test(Connection $connection, ?User $actor = null): array
@@ -43,6 +44,12 @@ class ConnectionHealthService
             'result' => app(SecretRedactor::class)->redact($result),
             'checked_at' => $checkedAt,
         ]);
+
+        if ($ok) {
+            $this->circuitBreaker->recordSuccess($connection);
+        } else {
+            $this->circuitBreaker->recordFailure($connection, $result['code'] ?? 'CONNECTION_FAILED');
+        }
 
         $this->audit->record('connection.tested', $connection, $actor, $ok ? 'ok' : 'failed', $result['message'] ?? null, ['result' => $result], level: $ok ? 'info' : 'warning');
 
