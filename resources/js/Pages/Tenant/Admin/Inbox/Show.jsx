@@ -395,6 +395,7 @@ export default function Show({ conversation, messages, users, teams, ai, sla, re
     const form = useForm({ body: '', message_type: 'text' });
     const threadRef = useRef(null);
     const [panelTab, setPanelTab] = useState('details');
+    const [showContext, setShowContext] = useState(false);
 
     const submit = (event) => {
         event.preventDefault();
@@ -423,6 +424,7 @@ export default function Show({ conversation, messages, users, teams, ai, sla, re
     ];
 
     const runComposerAI = (operation) => {
+        setShowContext(true);
         setPanelTab('ai');
         router.post(route('tenant.admin.inbox.ai.run', conversation.public_uuid), {
             operation,
@@ -486,9 +488,12 @@ export default function Show({ conversation, messages, users, teams, ai, sla, re
                         <ControlStateBadge state={conversation.control_state} />
                         <Badge tone={priorityTones[conversation.priority] || 'neutral'}>{humanize(conversation.priority)}</Badge>
                     </div>
+                    <Button size="md" variant="secondary" className="shrink-0" aria-expanded={showContext} aria-controls="conversation-context" onClick={() => setShowContext(!showContext)}>
+                        {showContext ? 'Hide details' : 'Details'}
+                    </Button>
                 </header>
 
-                <div className="grid min-h-0 flex-1 xl:grid-cols-[minmax(0,1fr)_19rem]">
+                <div className={`relative grid min-h-0 flex-1 ${showContext ? 'xl:grid-cols-[minmax(0,1fr)_19rem]' : 'grid-cols-1'}`}>
                     {/* Main thread has its own scrollbar between fixed header and fixed composer. */}
                     <main className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-white dark:bg-slate-950">
                         <div
@@ -584,7 +589,7 @@ export default function Show({ conversation, messages, users, teams, ai, sla, re
                     </main>
 
                     {/* Right rail has a completely separate scrollbar. Tabs stay pinned. */}
-                    <aside className="flex min-h-0 min-w-0 flex-col overflow-hidden border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950 xl:border-l xl:border-t-0">
+                    <aside id="conversation-context" aria-label="Conversation details" className={`${showContext ? 'flex' : 'hidden'} absolute inset-0 z-20 min-h-0 min-w-0 flex-col overflow-hidden border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950 xl:static xl:border-l xl:border-t-0`}>
                         <nav className="relative z-20 grid shrink-0 border-b border-slate-200/80 bg-white/95 px-2 pt-2 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/95" style={{ gridTemplateColumns: `repeat(${panelTabs.length}, minmax(0, 1fr))` }} aria-label="Conversation context">
                         {panelTabs.map((tab) => (
                             <button key={tab.key} type="button" onClick={() => setPanelTab(tab.key)} aria-current={panelTab === tab.key ? 'page' : undefined} className={`relative px-2 py-2.5 text-xs font-semibold transition-colors ${panelTab === tab.key ? 'text-brand-700' : 'text-slate-500 hover:text-slate-900'}`}>
