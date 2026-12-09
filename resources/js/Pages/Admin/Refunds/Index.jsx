@@ -6,6 +6,7 @@ import StatusBadge from '@/Components/Superadmin/StatusBadge';
 import Button from '@/Components/UI/Button';
 import EmptyState from '@/Components/UI/EmptyState';
 import FilterBar from '@/Components/UI/FilterBar';
+import Input from '@/Components/UI/Input';
 import SearchInput from '@/Components/UI/SearchInput';
 import Select from '@/Components/UI/Select';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -36,7 +37,7 @@ export default function Index({ refunds, filters = {}, stats = {} }) {
     ];
     return <AuthenticatedLayout header={<PageHeader title="Refunds" subtitle="A complete, immutable register of refunds recorded against platform payments." />}><Head title="Refunds" />
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><StatCard title="Refund records" value={stats.total || 0} /><StatCard title="Completed" value={stats.completed || 0} tone="emerald" /><StatCard title={`Refunded (${stats.currency || 'USD'})`} value={money(stats.amount)} tone="rose" /><StatCard title="This month" value={money(stats.thisMonth)} tone="amber" /></div>
-        <div className="my-5 rounded-lg border border-slate-200 bg-white p-4"><FilterBar><SearchInput value={search} onChange={setSearch} placeholder="Account, service, reference, reason" className="w-full max-w-xs" /><Select value={status} onChange={event => { setStatus(event.target.value); apply({ status: event.target.value }); }}><option value="">All statuses</option><option value="completed">Completed</option><option value="pending">Pending</option><option value="failed">Failed</option></Select><input type="date" value={from} onChange={event => setFrom(event.target.value)} className="rounded-lg border-slate-300 text-sm" aria-label="From date" /><input type="date" value={to} onChange={event => setTo(event.target.value)} className="rounded-lg border-slate-300 text-sm" aria-label="To date" /><Button size="sm" variant="secondary" onClick={() => apply({})}>Apply</Button></FilterBar></div>
+        <div className="my-5 rounded-lg border border-slate-200 bg-white p-4"><FilterBar><SearchInput value={search} onChange={setSearch} placeholder="Account, service, reference, reason" className="w-full max-w-xs" /><Select value={status} onChange={event => { setStatus(event.target.value); apply({ status: event.target.value }); }}><option value="">All statuses</option><option value="completed">Completed</option><option value="pending">Pending</option><option value="failed">Failed</option></Select><Input type="date" value={from} onChange={event => setFrom(event.target.value)} className="w-44" aria-label="From date" /><Input type="date" value={to} onChange={event => setTo(event.target.value)} className="w-44" aria-label="To date" /><Button size="sm" variant="secondary" onClick={() => apply({})}>Apply</Button></FilterBar></div>
         {(refunds.data || []).length ? <><DataTable columns={columns} dataSource={refunds.data} rowKey="id" /><Pagination links={refunds.links} /></> : <EmptyState icon={RotateCcw} title="No refunds found" description="Refunds recorded from a payment will appear here." />}
     </AuthenticatedLayout>;
 }

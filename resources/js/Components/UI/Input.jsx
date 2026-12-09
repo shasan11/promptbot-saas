@@ -1,6 +1,18 @@
 import { forwardRef } from 'react';
+import DatePicker from './DatePicker';
+import TimePicker from './TimePicker';
+
+/** Native types whose browser picker is replaced by a styled one. */
+const DATE_TYPES = ['date', 'datetime-local'];
 
 const Input = forwardRef(function Input({ error = false, className = '', ...props }, ref) {
+    if (DATE_TYPES.includes(props.type)) {
+        return <DatePicker ref={ref} error={error} className={className} {...props} />;
+    }
+    if (props.type === 'time') {
+        return <TimePicker ref={ref} error={error} className={className} {...props} />;
+    }
+
     return (
         <input
             ref={ref}
