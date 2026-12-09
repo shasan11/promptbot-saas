@@ -1,6 +1,7 @@
 import ModuleActions from '@/Components/Tenant/ModuleActions';
 import SegmentRules, { newGroup } from '@/Components/Tenant/Customers/SegmentRules';
-import EngagementShell from '@/Components/Tenant/Engagement/EngagementShell';
+import HelpCenterShell, { HELP_CENTER_SECTIONS } from '@/Components/Tenant/HelpCenter/HelpCenterShell';
+import { isItemActive } from '@/Components/Tenant/Settings/settingsNavigation';
 import Badge from '@/Components/UI/Badge';
 import Button from '@/Components/UI/Button';
 import EmptyState from '@/Components/UI/EmptyState';
@@ -15,16 +16,7 @@ import {
     BarChart3, CheckCircle2, ClipboardList, ExternalLink, FileText, Globe2,
     ListFilter, ListPlus, MessageSquareText, Plus, Save, UsersRound,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
-
-const tabs = [
-    { value: 'forms', label: 'Forms', icon: FileText },
-    { value: 'help-center', label: 'Help center', icon: Globe2 },
-    { value: 'csat', label: 'CSAT', icon: MessageSquareText },
-    { value: 'segments', label: 'Segments', icon: ListFilter },
-    { value: 'lists', label: 'Lists', icon: UsersRound },
-    { value: 'submissions', label: 'Submissions', icon: ClipboardList },
-];
+import { useState } from 'react';
 
 const createTabs = ['forms', 'csat', 'segments', 'lists'];
 
@@ -64,60 +56,15 @@ function ResourceGrid({ items, empty }) {
     return <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{items}</div>;
 }
 
-/* A segmented control rather than a second row of underline tabs — the shell
-   above already owns that pattern, and two identical tab bars read as one
-   broken one. */
-function TabNavigation({ active, onChange, counts }) {
-    return (
-        <div className="overflow-x-auto pb-1">
-            <nav
-                className="inline-flex min-w-full gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 sm:min-w-0"
-                aria-label="Customer experience sections"
-            >
-                {tabs.map((tab) => {
-                    const Icon = tab.icon;
-                    const selected = active === tab.value;
-
-                    return (
-                        <button
-                            key={tab.value}
-                            type="button"
-                            onClick={() => onChange(tab.value)}
-                            aria-current={selected ? 'page' : undefined}
-                            className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-semibold transition ${
-                                selected
-                                    ? 'bg-white text-slate-900 shadow-soft'
-                                    : 'text-slate-500 hover:text-slate-800'
-                            }`}
-                        >
-                            <Icon
-                                className={`h-4 w-4 ${selected ? 'text-brand-600 dark:text-brand-400' : 'text-slate-400'}`}
-                                strokeWidth={2}
-                                aria-hidden="true"
-                            />
-                            {tab.label}
-                            {counts[tab.value] !== undefined && (
-                                <span
-                                    className={`rounded-full px-1.5 text-[10px] font-bold leading-4 ${
-                                        selected ? 'bg-brand-500/10 text-brand-700 dark:text-brand-400' : 'bg-slate-200 text-slate-600'
-                                    }`}
-                                >
-                                    {counts[tab.value]}
-                                </span>
-                            )}
-                        </button>
-                    );
-                })}
-            </nav>
-        </div>
-    );
-}
-
 export default function Index({ segments = [], segmentRuleOptions = {}, lists = [], forms = [], submissions = [], helpCenter, surveys = [], csat = {} }) {
     const { url, props } = usePage();
     const permissions = props.auth?.permissions ?? [];
     const canManage = permissions.includes('experience.manage');
-    const [tab, setTab] = useState(() => { const initial = new URLSearchParams(url.split('?')[1]).get('tab'); return tabs.some((item) => item.value === initial) ? initial : 'forms'; });
+    // The section comes from ?tab= — the shell's tabs are links, so a link or
+    // a reload lands on the same section.
+    const sectionItems = HELP_CENTER_SECTIONS.flatMap((group) => group.items);
+    const section = sectionItems.find((item) => isItemActive(item, url, sectionItems)) || sectionItems[0];
+    const tab = section.tab;
     const [createOpen, setCreateOpen] = useState(false);
 
     const segment = useForm({ name: '', description: '', conditions: newGroup() });
@@ -133,14 +80,6 @@ export default function Index({ segments = [], segmentRuleOptions = {}, lists = 
         allow_ticket_submission: helpCenter ? Boolean(helpCenter.allow_ticket_submission) : true,
         allow_portal: helpCenter ? Boolean(helpCenter.allow_portal) : true,
     });
-
-    const counts = useMemo(() => ({
-        forms: forms.length,
-        csat: surveys.length,
-        segments: segments.length,
-        lists: lists.length,
-        submissions: submissions.length,
-    }), [forms, surveys, segments, lists, submissions]);
 
     const activeForm = { forms: supportForm, csat: survey, segments: segment, lists: list }[tab];
     const createLabels = {
@@ -173,22 +112,13 @@ export default function Index({ segments = [], segmentRuleOptions = {}, lists = 
         });
     };
 
-    const switchTab = (next) => {
-        setCreateOpen(false);
-        setTab(next);
-    };
-
     return (
-        <EngagementShell
-            title="Customer experience"
-            description="Everything customers touch outside the inbox: forms, your help center, satisfaction surveys, and the audiences you group them into."
+        <HelpCenterShell
+            title={section.label}
+            description={section.description}
             actions={canManage && createTabs.includes(tab) && <Button variant="brand" size="sm" icon={Plus} onClick={() => setCreateOpen(true)}>{createLabels[tab][1]}</Button>}
         >
-            <Head title="Customer experience" />
-
-            <div className="mb-5">
-                <TabNavigation active={tab} onChange={switchTab} counts={counts} />
-            </div>
+            <Head title={section.label} />
 
             {tab === 'forms' && (
                 <ResourceGrid
@@ -379,7 +309,7 @@ export default function Index({ segments = [], segmentRuleOptions = {}, lists = 
                     {tab === 'lists' && <><FormField label="List name" required error={list.errors.name}><Input autoFocus value={list.data.name} onChange={(event) => list.setData('name', event.target.value)} placeholder="Product launch audience" /></FormField><FormField label="Description" error={list.errors.description}><Textarea rows={3} value={list.data.description} onChange={(event) => list.setData('description', event.target.value)} placeholder="Explain who belongs in this list." /></FormField></>}
                 </form>
             </Modal>
-        </EngagementShell>
+        </HelpCenterShell>
     );
 }
 

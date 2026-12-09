@@ -1,6 +1,6 @@
 import ContactMembershipTable from '@/Components/Tenant/Customers/ContactMembershipTable';
 import SegmentRules, { normalizeRules } from '@/Components/Tenant/Customers/SegmentRules';
-import EngagementShell from '@/Components/Tenant/Engagement/EngagementShell';
+import HelpCenterShell from '@/Components/Tenant/HelpCenter/HelpCenterShell';
 import Button from '@/Components/UI/Button';
 import FormField from '@/Components/UI/FormField';
 import Input from '@/Components/UI/Input';
@@ -12,7 +12,7 @@ export default function SegmentShow({ segment, contacts, ruleOptions }) {
     const form = useForm({ name: segment.name, description: segment.description ?? '', conditions: normalizeRules(segment.conditions) });
 
     return (
-        <EngagementShell title={segment.name} heading={segment.name} description={segment.description}>
+        <HelpCenterShell title={segment.name} heading={segment.name} description={segment.description}>
             <Head title={segment.name} />
             <Link className="mb-4 inline-block text-sm font-semibold text-brand-700" href={route('tenant.admin.experience.index', { tab: 'segments' })}>Back to segments</Link>
             <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -35,6 +35,6 @@ export default function SegmentShow({ segment, contacts, ruleOptions }) {
                     </form>
                 )}
             </div>
-        </EngagementShell>
+        </HelpCenterShell>
     );
 }

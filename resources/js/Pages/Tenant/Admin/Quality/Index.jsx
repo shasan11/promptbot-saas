@@ -4,11 +4,18 @@ import Button from '@/Components/UI/Button';
 import FormField from '@/Components/UI/FormField';
 import Input from '@/Components/UI/Input';
 import Select from '@/Components/UI/Select';
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import QualityShell, { QUALITY_SECTIONS } from '@/Components/Tenant/Quality/QualityShell';
+import { isItemActive } from '@/Components/Tenant/Settings/settingsNavigation';
 import { Head, useForm, usePage } from '@inertiajs/react';
 import Coaching, { StartCoaching } from './Coaching';
+const SECTIONS = QUALITY_SECTIONS.flatMap((group) => group.items);
+
 export default function Index({ scorecards, reviews, coaching, users }) {
-    const permissions = usePage().props.auth?.permissions || [],
+    const page = usePage();
+    // The section comes from ?tab=, so each one can be linked to.
+    const section = SECTIONS.find((item) => isItemActive(item, page.url, SECTIONS)) || SECTIONS[0];
+    const tab = section.tab;
+    const permissions = page.props.auth?.permissions || [],
         card = useForm({
             name: 'Support quality',
             criteria:
@@ -24,13 +31,9 @@ export default function Index({ scorecards, reviews, coaching, users }) {
             feedback: '',
         });
     return (
-        <AuthenticatedLayout
-            title="Quality"
-            heading="Quality assurance"
-            description="Consistent scorecards, reviews, feedback, and coaching records."
-        >
-            <Head title="Quality" />
-            <div className="grid gap-5 lg:grid-cols-2">
+        <QualityShell title={section.label} description={section.description}>
+            <Head title={`Quality · ${section.label}`} />
+            {tab === 'scorecards' && (<>
                 {permissions.includes('quality.manage') && (
                     <form
                         className="space-y-3 rounded-lg border bg-white p-5"
@@ -58,6 +61,23 @@ export default function Index({ scorecards, reviews, coaching, users }) {
                         </Button>
                     </form>
                 )}
+                <h2 className="mb-3 mt-6 font-semibold">Your scorecards</h2>
+                <div className="grid gap-3 md:grid-cols-2">
+                    {scorecards.map((scorecard) => <article className="rounded-lg border bg-white p-4" key={scorecard.public_uuid}>
+                        <div className="flex items-center justify-between gap-2">
+                            <h3 className="font-semibold">{scorecard.name}</h3>
+                            <Badge tone={scorecard.active ? 'brand' : 'neutral'}>{scorecard.active ? 'Active' : 'Paused'}</Badge>
+                        </div>
+                        <p className="mt-1 text-sm text-slate-600">Version {scorecard.version} · Pass at {scorecard.passing_score}%</p>
+                        {permissions.includes('quality.manage') && <ModuleActions label="scorecard" record={scorecard} routeBase="tenant.admin.quality.scorecards" edit={{
+                            initial: { name: scorecard.name, criteria: scorecard.criteria.map((criterion) => criterion.name).join('\n'), passing_score: scorecard.passing_score },
+                            fields: [{ name: 'name', label: 'Name', required: true }, { name: 'criteria', label: 'Criteria (one per line)', type: 'textarea', required: true }, { name: 'passing_score', label: 'Passing score', type: 'number', required: true }],
+                        }} deleteMessage="This will remove the scorecard from use. Existing reviews will keep their original version." />}
+                    </article>)}
+                    {!scorecards.length && <p className="text-sm text-slate-600">No scorecards yet.</p>}
+                </div>
+            </>)}
+            {tab === 'reviews' && (<>
                 {permissions.includes('quality.manage') && (
                     <form
                         className="space-y-3 rounded-lg border bg-white p-5"
@@ -117,21 +137,6 @@ export default function Index({ scorecards, reviews, coaching, users }) {
                         </Button>
                     </form>
                 )}
-            </div>
-            <h2 className="mb-3 mt-6 font-semibold">Scorecards</h2>
-            <div className="grid gap-3 md:grid-cols-2">
-                {scorecards.map((scorecard) => <article className="rounded-lg border bg-white p-4" key={scorecard.public_uuid}>
-                    <div className="flex items-center justify-between gap-2">
-                        <h3 className="font-semibold">{scorecard.name}</h3>
-                        <Badge tone={scorecard.active ? 'brand' : 'neutral'}>{scorecard.active ? 'Active' : 'Paused'}</Badge>
-                    </div>
-                    <p className="mt-1 text-sm text-slate-600">Version {scorecard.version} · Pass at {scorecard.passing_score}%</p>
-                    {permissions.includes('quality.manage') && <ModuleActions label="scorecard" record={scorecard} routeBase="tenant.admin.quality.scorecards" edit={{
-                        initial: { name: scorecard.name, criteria: scorecard.criteria.map((criterion) => criterion.name).join('\n'), passing_score: scorecard.passing_score },
-                        fields: [{ name: 'name', label: 'Name', required: true }, { name: 'criteria', label: 'Criteria (one per line)', type: 'textarea', required: true }, { name: 'passing_score', label: 'Passing score', type: 'number', required: true }],
-                    }} deleteMessage="This will remove the scorecard from use. Existing reviews will keep their original version." />}
-                </article>)}
-            </div>
             <h2 className="mb-3 mt-6 font-semibold">Completed reviews</h2>
             <Table
                 rows={reviews}
@@ -152,8 +157,9 @@ export default function Index({ scorecards, reviews, coaching, users }) {
                     'reviewed_at',
                 ]}
             />
-            <Coaching sessions={coaching} canManage={permissions.includes('quality.manage')} />
-        </AuthenticatedLayout>
+            </>)}
+            {tab === 'coaching' && <Coaching sessions={coaching} canManage={permissions.includes('quality.manage')} />}
+        </QualityShell>
     );
 }
 function UserSelect({ form, field, users }) {

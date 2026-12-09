@@ -1,4 +1,4 @@
-import EngagementShell from '@/Components/Tenant/Engagement/EngagementShell';
+import HelpCenterShell from '@/Components/Tenant/HelpCenter/HelpCenterShell';
 import Button from '@/Components/UI/Button';
 import FormField from '@/Components/UI/FormField';
 import Input from '@/Components/UI/Input';
@@ -24,7 +24,7 @@ export default function SurveyEdit({ survey, channels }) {
     }
 
     return (
-        <EngagementShell active="experience" title="Edit survey" heading="Edit CSAT survey">
+        <HelpCenterShell active="experience" title="Edit survey" heading="Edit CSAT survey">
             <Head title="Edit CSAT survey" />
             <Link className="mb-4 inline-block text-sm font-semibold text-brand-700" href={route('tenant.admin.experience.index', { tab: 'csat' })}>Back to surveys</Link>
             <form className="max-w-2xl space-y-4 rounded-xl border bg-white p-5" onSubmit={(event) => {
@@ -49,6 +49,6 @@ export default function SurveyEdit({ survey, channels }) {
                 </fieldset>
                 <Button type="submit" variant="brand" loading={form.processing}>Save survey</Button>
             </form>
-        </EngagementShell>
+        </HelpCenterShell>
     );
 }

@@ -7,10 +7,10 @@ import FormField from '@/Components/UI/FormField';
 import Input from '@/Components/UI/Input';
 import Select from '@/Components/UI/Select';
 import Switch from '@/Components/UI/Switch';
-import Tabs from '@/Components/UI/Tabs';
 import { SectionCard } from '@/Components/UI/Card';
 import ConnectionsShell from '@/Components/Tenant/Connections/ConnectionsShell';
 import ModuleActions from '@/Components/Tenant/ModuleActions';
+import { SETTINGS_SECTIONS, isItemActive } from '@/Components/Tenant/Settings/settingsNavigation';
 import Modal from '@/Components/UI/Modal';
 import useConnectionPermissions from '@/Hooks/useConnectionPermissions';
 import useConfirm from '@/Lib/useConfirm';
@@ -24,14 +24,12 @@ const API_SCOPES = ['contacts.read', 'conversations.read', 'tickets.read', 'repo
 const WEBHOOK_EVENTS = ['conversation.created', 'message.received', 'message.sent', 'ticket.created', 'ticket.updated', 'csat.received'];
 const RETENTION_RESOURCES = ['messages', 'attachments', 'api_logs', 'webhook_logs', 'audit_logs'];
 
-const TABS = [
-    { value: 'api-keys', label: 'API keys' },
-    { value: 'webhooks', label: 'Webhooks' },
-    { value: 'usage', label: 'Usage' },
-    { value: 'retention', label: 'Retention' },
-    { value: 'privacy', label: 'Privacy' },
-    { value: 'audit', label: 'Audit log' },
-];
+// Each section is its own Settings page (Developer or Compliance), addressed
+// by ?tab= so it can be linked to and survives a reload. The Settings rail is
+// the navigation; this page only renders the section the URL names.
+const SECTIONS = SETTINGS_SECTIONS
+    .flatMap((group) => group.items)
+    .filter((item) => item.route === 'tenant.admin.governance.index');
 
 function formatDate(value) {
     return value ? new Date(value).toLocaleString() : 'None';
@@ -490,14 +488,15 @@ function humanizeUnderscore(value) {
 }
 
 export default function Index({ apiKeys, apiLogs, webhooks, deliveries, retention, retentionPreview, privacy, usage, audit }) {
-    const { flash } = usePage().props;
+    const { props: { flash }, url } = usePage();
     const { can } = useConnectionPermissions();
-    const [tab, setTab] = useState('api-keys');
+    const section = SECTIONS.find((item) => isItemActive(item, url, SECTIONS)) || SECTIONS[0];
+    const tab = section.tab;
     const secret = flash?.api_key || flash?.webhook_secret;
 
     return (
-        <ConnectionsShell title="Developer" description="Scoped API access, signed webhooks, usage, retention, and privacy tooling for the workspace.">
-            <Head title="Developer" />
+        <ConnectionsShell title={section.label} description={section.description}>
+            <Head title={section.label} />
 
             {secret && (
                 <div className="mb-5 flex items-start justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4">
@@ -509,9 +508,7 @@ export default function Index({ apiKeys, apiLogs, webhooks, deliveries, retentio
                 </div>
             )}
 
-            <Tabs items={TABS} active={tab} onChange={setTab} />
-
-            <div className="mt-5">
+            <div>
                 {tab === 'api-keys' && <ApiKeysTab apiKeys={apiKeys} apiLogs={apiLogs} canManage={can('developer.manage')} />}
                 {tab === 'webhooks' && <WebhooksTab webhooks={webhooks} deliveries={deliveries} canManage={can('developer.manage')} />}
                 {tab === 'usage' && <UsageTab usage={usage} />}

@@ -7,67 +7,18 @@ import SearchInput from '@/Components/UI/SearchInput';
 import BulkActionBar from '@/Components/UI/BulkActionBar';
 import useBulkSelection from '@/Lib/useBulkSelection';
 import Select from '@/Components/UI/Select';
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import InboxShell, { INBOX_VIEWS } from '@/Components/Tenant/Inbox/InboxShell';
 import { Head, Link, router } from '@inertiajs/react';
 
 import {
-    Archive,
-    AtSign,
     CircleAlert,
-    CircleUserRound,
-    Clock3,
     Inbox,
     MailOpen,
-    MessageCircle,
     SlidersHorizontal,
     UserRoundCheck,
 } from 'lucide-react';
 
 import { useState } from 'react';
-
-
-const views = [
-    {
-        key: 'all',
-        label: 'All',
-        icon: Inbox,
-    },
-    {
-        key: 'mine',
-        label: 'Mine',
-        icon: CircleUserRound,
-    },
-    {
-        key: 'unassigned',
-        label: 'Unassigned',
-        icon: UserRoundCheck,
-    },
-    {
-        key: 'mentions',
-        label: 'Mentions',
-        icon: AtSign,
-    },
-    {
-        key: 'snoozed',
-        label: 'Snoozed',
-        icon: Clock3,
-    },
-    {
-        key: 'open',
-        label: 'Open',
-        icon: MailOpen,
-    },
-    {
-        key: 'pending',
-        label: 'Pending',
-        icon: MessageCircle,
-    },
-    {
-        key: 'closed',
-        label: 'Closed',
-        icon: Archive,
-    },
-];
 
 
 const priorityTone = {
@@ -146,6 +97,7 @@ export default function Index({
     );
 
     const activeView = filters.view || 'all';
+    const currentView = INBOX_VIEWS.find((view) => view.key === activeView);
 
     const apply = (next = {}) => {
         router.get(
@@ -174,16 +126,11 @@ export default function Index({
 
 
     return (
-        <AuthenticatedLayout title="Inbox">
-            <Head title="Inbox" />
-
-            <header className="mb-6 flex flex-col gap-4 border-b border-slate-200/80 pb-5 xl:flex-row xl:items-end xl:justify-between">
-                <div>
-                    <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-700">Customer conversations</p>
-                    <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">Inbox</h1>
-                    <p className="mt-1 text-sm text-slate-500">Triage what needs attention, then open a thread with the context already in view.</p>
-                </div>
-                <div className="grid grid-cols-3 gap-2 sm:w-auto">
+        <InboxShell
+            title={currentView?.title || 'All conversations'}
+            description="Triage what needs attention, then open a thread with the context already in view."
+            actions={(
+                <div className="grid grid-cols-3 gap-2">
                     <button type="button" onClick={() => apply({ view: 'all' })} className="min-w-[6.5rem] rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left shadow-soft transition hover:border-brand-200 hover:bg-brand-50/40">
                         <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500"><MailOpen className="h-3.5 w-3.5 text-brand-600" />Unread</span>
                         <span className="mt-1 block text-lg font-bold tracking-tight text-slate-950">{overview.unread || 0}</span>
@@ -197,152 +144,11 @@ export default function Index({
                         <span className="mt-1 block text-lg font-bold tracking-tight text-rose-950">{overview.urgent || 0}</span>
                     </button>
                 </div>
-            </header>
+            )}
+        >
+            <Head title="Inbox" />
 
-            <div className="grid gap-x-5 lg:grid-cols-[8rem_minmax(0,1fr)] xl:gap-x-7">
-
-                    {/* ==========================================
-                        INBOX SIDEBAR
-                    =========================================== */}
-
-                    <aside className="mb-4 border-b border-slate-200/70 pb-2 lg:mb-0 lg:border-b-0 lg:border-r lg:border-slate-200/70 lg:pb-0 lg:pr-3">
-
-                        <p className="hidden px-2 pb-3 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400 lg:block">Views</p>
-
-
-                        {/* Mobile horizontal views */}
-                        <div
-                            className="
-                                sidebar-scroll
-                                flex gap-1
-                                overflow-x-auto
-                                pb-3
-                                lg:hidden
-                            "
-                        >
-                            {views.map((view) => {
-                                const Icon = view.icon;
-
-                                const active =
-                                    activeView === view.key;
-
-                                return (
-                                    <button
-                                        key={view.key}
-                                        type="button"
-                                        onClick={() =>
-                                            apply({
-                                                view: view.key,
-                                            })
-                                        }
-                                        className={`
-                                            flex shrink-0
-                                            items-center gap-1.5
-                                            relative
-                                            px-2.5 py-2
-                                            text-xs font-semibold
-                                            transition-colors
-                                            ${
-                                                active
-                                                    ? `
-                                                        text-brand-700
-                                                        after:absolute
-                                                        after:bottom-0
-                                                        after:left-2.5
-                                                        after:right-2.5
-                                                        after:h-[2px]
-                                                        after:rounded-full
-                                                        after:bg-brand-500
-                                                    `
-                                                    : `
-                                                        text-slate-500
-                                                        hover:text-slate-800
-                                                    `
-                                            }
-                                        `}
-                                    >
-                                        <Icon className="h-3.5 w-3.5" />
-
-                                        {view.label}
-                                    </button>
-                                );
-                            })}
-                        </div>
-
-
-                        {/* Desktop sidebar views */}
-                        <nav
-                            className="hidden space-y-0.5 lg:block"
-                            aria-label="Inbox views"
-                        >
-                            {views.map((view) => {
-                                const Icon = view.icon;
-
-                                const active =
-                                    activeView === view.key;
-
-                                return (
-                                    <button
-                                        key={view.key}
-                                        type="button"
-                                        onClick={() =>
-                                            apply({
-                                                view: view.key,
-                                            })
-                                        }
-                                        className={`
-                                            group relative
-                                            flex w-full
-                                            items-center
-                                            gap-2
-                                            rounded-md
-                                            px-2 py-1.5
-                                            text-left
-                                            text-[12px]
-                                            font-medium
-                                            transition-colors
-                                            ${
-                                                active
-                                                    ? `
-                                                        text-brand-700
-                                                    `
-                                                    : `
-                                                        text-slate-500
-                                                        hover:text-slate-900
-                                                    `
-                                            }
-                                        `}
-                                    >
-                                        {active && (
-                                            <span className="absolute -left-3 h-5 w-[2px] rounded-full bg-brand-500" />
-                                        )}
-
-                                        <Icon
-                                            className={`
-                                                h-3.5 w-3.5
-                                                shrink-0
-                                                ${
-                                                    active
-                                                        ? 'text-brand-600'
-                                                        : `
-                                                            text-slate-400
-                                                            group-hover:text-slate-600
-                                                        `
-                                                }
-                                            `}
-                                            strokeWidth={1.8}
-                                        />
-
-                                        <span className="flex-1">
-                                            {view.label}
-                                        </span>
-
-                                    </button>
-                                );
-                            })}
-                        </nav>
-                    </aside>
-
+            <div>
 
                     {/* ==========================================
                         CONVERSATION AREA
@@ -478,13 +284,7 @@ export default function Index({
                         <div className="flex items-center justify-between gap-3 border-b border-slate-200/70 px-0.5 pb-2.5 pt-1">
                             <div className="min-w-0">
                                 <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">
-                                    {
-                                        views.find(
-                                            (view) =>
-                                                view.key ===
-                                                activeView,
-                                        )?.label
-                                    }{' '}
+                                    {currentView?.label}{' '}
                                     conversations
                                 </p>
                             </div>
@@ -929,6 +729,6 @@ export default function Index({
                 <Button size="sm" variant="secondary" onClick={() => runBulk({ action: 'status', status: 'resolved' })}>Resolve</Button>
                 <Button size="sm" variant="secondary" onClick={() => runBulk({ action: 'status', status: 'closed' })}>Close</Button>
             </BulkActionBar>
-        </AuthenticatedLayout>
+        </InboxShell>
     );
 }

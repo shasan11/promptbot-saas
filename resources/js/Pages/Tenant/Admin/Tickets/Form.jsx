@@ -3,7 +3,7 @@ import FormField from '@/Components/UI/FormField';
 import Input from '@/Components/UI/Input';
 import Select from '@/Components/UI/Select';
 import Textarea from '@/Components/UI/Textarea';
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import TicketsShell from '@/Components/Tenant/Tickets/TicketsShell';
 import { Head, useForm } from '@inertiajs/react';
 export default function Form({
     ticket,
@@ -45,9 +45,8 @@ export default function Form({
             : form.post(route('tenant.admin.tickets.store'));
     };
     return (
-        <AuthenticatedLayout
-            title="Tickets"
-            heading="{edit?`Edit ${ticket.ticket_number}`:'Create ticket'}"
+        <TicketsShell
+            title={edit ? `Edit ${ticket.ticket_number}` : 'Create ticket'}
             description="Capture ownership, priority, category, and customer context."
         >
             <Head title={edit ? 'Edit ticket' : 'Create ticket'} />
@@ -242,6 +241,6 @@ export default function Form({
                     </Button>
                 </div>
             </form>
-        </AuthenticatedLayout>
+        </TicketsShell>
     );
 }

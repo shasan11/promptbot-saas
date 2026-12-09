@@ -1,6 +1,7 @@
 import Badge from '@/Components/UI/Badge';
 import Button from '@/Components/UI/Button';
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import Input from '@/Components/UI/Input';
+import ReportsShell from '@/Components/Tenant/Reporting/ReportsShell';
 import { Head, router } from '@inertiajs/react';
 import { Sparkles } from 'lucide-react';
 import { useState } from 'react';
@@ -24,10 +25,9 @@ export default function Index({ filters, metrics, byChannel, byStatus, agents, a
             { preserveScroll: true },
         );
     return (
-        <AuthenticatedLayout
-            title="Reports"
-            heading="Reporting"
-            description="Operational metrics from first-party support data."
+        <ReportsShell
+            title="Support reporting"
+            description="Volume, response times and workload across your support channels."
             actions={
                 <div className="flex flex-wrap gap-2">
                     {canSaveReports && <Button variant="secondary" onClick={() => setSaveOpen(true)}>Save this view</Button>}
@@ -49,17 +49,19 @@ export default function Index({ filters, metrics, byChannel, byStatus, agents, a
                     );
                 }}
             >
-                <input
+                <Input
                     type="date"
                     name="from"
+                    aria-label="From date"
                     defaultValue={String(filters.from).slice(0, 10)}
-                    className="rounded border px-3 py-2 text-sm"
+                    className="w-44"
                 />
-                <input
+                <Input
                     type="date"
                     name="to"
+                    aria-label="To date"
                     defaultValue={String(filters.to).slice(0, 10)}
-                    className="rounded border px-3 py-2 text-sm"
+                    className="w-44"
                 />
                 <Button type="submit">Apply</Button>
             </form>
@@ -101,7 +103,7 @@ export default function Index({ filters, metrics, byChannel, byStatus, agents, a
                 />
             </div>
             {canSaveReports && <SavedReports reports={savedReports} columns={reportColumns} timezone={reportTimezone} />}
-        </AuthenticatedLayout>
+        </ReportsShell>
     );
 }
 function Breakdown({ title, rows }) {

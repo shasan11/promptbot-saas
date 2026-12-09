@@ -4,7 +4,7 @@ import Select from '@/Components/UI/Select';
 import Textarea from '@/Components/UI/Textarea';
 import Avatar from '@/Components/UI/Avatar';
 import Markdown from '@/Components/UI/Markdown';
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import TicketsShell from '@/Components/Tenant/Tickets/TicketsShell';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     ArrowLeft, Building2, Check, ListChecks, Mail, Merge, MessageSquare,
@@ -167,7 +167,7 @@ export default function Show({ ticket, users, teams, statuses, mergeCandidates, 
     );
 
     return (
-        <AuthenticatedLayout title="Tickets">
+        <TicketsShell>
             <Head title={ticket.ticket_number} />
 
             {/* Header sits inside the page rather than in the layout slot, so it
@@ -459,6 +459,6 @@ export default function Show({ ticket, users, teams, statuses, mergeCandidates, 
             </div>
 
             {confirmDialog}
-        </AuthenticatedLayout>
+        </TicketsShell>
     );
 }

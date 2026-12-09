@@ -3,7 +3,7 @@ import FormField from '@/Components/UI/FormField';
 import Input from '@/Components/UI/Input';
 import Select from '@/Components/UI/Select';
 import Textarea from '@/Components/UI/Textarea';
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import TasksShell from '@/Components/Tenant/Tasks/TasksShell';
 import { Head, useForm } from '@inertiajs/react';
 export default function Form({ task, preset, users, parentTasks, tags, relatedOptions }) {
     const edit = !!task,
@@ -27,9 +27,8 @@ export default function Form({ task, preset, users, parentTasks, tags, relatedOp
     };
     const options = relatedOptions[form.data.related_type] || [];
     return (
-        <AuthenticatedLayout
-            title="Tasks"
-            heading="{edit?'Edit task':'Create task'}"
+        <TasksShell
+            title={edit ? 'Edit task' : 'Create task'}
             description="Link follow-up work to the customer context that created it."
         >
             <Head title={edit ? 'Edit task' : 'Create task'} />
@@ -176,6 +175,6 @@ export default function Form({ task, preset, users, parentTasks, tags, relatedOp
                     </Button>
                 </div>
             </form>
-        </AuthenticatedLayout>
+        </TasksShell>
     );
 }

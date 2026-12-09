@@ -1,6 +1,7 @@
 import Badge from '@/Components/UI/Badge';
 import Button from '@/Components/UI/Button';
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import Input from '@/Components/UI/Input';
+import ReportsShell from '@/Components/Tenant/Reporting/ReportsShell';
 import { Head, router } from '@inertiajs/react';
 import { BarChart3 } from 'lucide-react';
 
@@ -58,17 +59,15 @@ export default function BotPerformance({ metrics }) {
     };
 
     return (
-        <AuthenticatedLayout
+        <ReportsShell
             title="Bot performance"
-            heading="Bot performance"
             description="How much work the assistant handled, and where it handed over."
-            actions={<Button variant="secondary" href={route('tenant.admin.reports.index')}>Support reporting</Button>}
         >
             <Head title="Bot performance" />
 
             <form className="mb-5 flex flex-wrap gap-3" onSubmit={apply}>
-                <input type="date" name="from" defaultValue={range.from} className="rounded border px-3 py-2 text-sm" />
-                <input type="date" name="to" defaultValue={range.to} className="rounded border px-3 py-2 text-sm" />
+                <Input type="date" name="from" aria-label="From date" defaultValue={range.from} className="w-44" />
+                <Input type="date" name="to" aria-label="To date" defaultValue={range.to} className="w-44" />
                 <Button type="submit">Apply</Button>
             </form>
 
@@ -142,6 +141,6 @@ export default function BotPerformance({ metrics }) {
                 Conversations are counted in the period they started, so a thread opened on the last day of the range is included even if it was answered later.
                 Deflection means no teammate replied — it is a workload measure, not a satisfaction one; read it next to CSAT.
             </p>
-        </AuthenticatedLayout>
+        </ReportsShell>
     );
 }

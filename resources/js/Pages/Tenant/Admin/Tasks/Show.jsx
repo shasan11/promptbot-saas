@@ -1,7 +1,7 @@
 import Badge from '@/Components/UI/Badge';
 import Button from '@/Components/UI/Button';
 import Avatar from '@/Components/UI/Avatar';
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import TasksShell from '@/Components/Tenant/Tasks/TasksShell';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ArrowLeft, CalendarClock, CheckCircle2, CheckSquare, ChevronRight,
@@ -99,7 +99,7 @@ export default function Show({ task, related }) {
     );
 
     return (
-        <AuthenticatedLayout title="Tasks">
+        <TasksShell>
             <Head title={task.title} />
 
             <header className="mb-4 overflow-hidden rounded-xl border border-slate-200 bg-white p-4 shadow-soft sm:p-5">
@@ -267,6 +267,6 @@ export default function Show({ task, related }) {
             </div>
 
             {confirmDialog}
-        </AuthenticatedLayout>
+        </TasksShell>
     );
 }

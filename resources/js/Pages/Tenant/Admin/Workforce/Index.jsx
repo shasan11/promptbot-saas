@@ -7,7 +7,8 @@ import Modal from '@/Components/UI/Modal';
 import Select from '@/Components/UI/Select';
 import Switch from '@/Components/UI/Switch';
 import Textarea from '@/Components/UI/Textarea';
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import WorkforceShell, { WORKFORCE_SECTIONS } from '@/Components/Tenant/Workforce/WorkforceShell';
+import { isItemActive } from '@/Components/Tenant/Settings/settingsNavigation';
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
@@ -33,8 +34,14 @@ function LeaveReview({ record }) {
     </>;
 }
 
+const SECTIONS = WORKFORCE_SECTIONS.flatMap((group) => group.items);
+
 export default function Index({ shifts, timeOff, users, onlyAssignOnShift }) {
-    const canManage = usePage().props.auth?.permissions?.includes('workforce.manage');
+    const page = usePage();
+    // The section comes from ?tab=, so each one can be linked to.
+    const section = SECTIONS.find((item) => isItemActive(item, page.url, SECTIONS)) || SECTIONS[0];
+    const tab = section.tab;
+    const canManage = page.props.auth?.permissions?.includes('workforce.manage');
     const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const schedule = useForm({ user_id: '', starts_at: '', ends_at: '', timezone: browserZone, notes: '' });
     const leave = useForm({ starts_on: '', ends_on: '', type: 'vacation', reason: '' });
@@ -48,8 +55,9 @@ export default function Index({ shifts, timeOff, users, onlyAssignOnShift }) {
         { name: 'notes', label: 'Notes', type: 'textarea' },
     ];
     const approved = timeOff.filter((record) => record.status === 'approved');
-    return <AuthenticatedLayout title="Workforce" heading="Workforce">
-        <Head title="Workforce" />
+    return <WorkforceShell title={section.label} description={section.description}>
+        <Head title={`Workforce · ${section.label}`} />
+        {tab === 'schedule' && <>
         {canManage && <section className="mb-5 rounded-lg border bg-white p-4">
             <Switch label="Only assign to agents on shift" checked={routing.data.only_assign_on_shift} disabled={routing.processing} onChange={(value) => {
                 routing.setData('only_assign_on_shift', value);
@@ -59,7 +67,7 @@ export default function Index({ shifts, timeOff, users, onlyAssignOnShift }) {
             }} />
             {routing.errors.only_assign_on_shift && <p role="alert" className="mt-2 text-sm text-rose-700">{routing.errors.only_assign_on_shift}</p>}
         </section>}
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="max-w-xl">
             {canManage && <form className="space-y-3 rounded-lg border bg-white p-4" onSubmit={(event) => {
                 event.preventDefault();
                 schedule.post(route('tenant.admin.workforce.shifts.store'), { preserveScroll: true, onSuccess: () => schedule.reset('starts_at', 'ends_at', 'notes') });
@@ -73,22 +81,9 @@ export default function Index({ shifts, timeOff, users, onlyAssignOnShift }) {
                 </FormField>)}
                 <Button type="submit" variant="brand" loading={schedule.processing}>Save shift</Button>
             </form>}
-            <form className="space-y-3 rounded-lg border bg-white p-4" onSubmit={(event) => {
-                event.preventDefault();
-                leave.post(route('tenant.admin.workforce.time-off.store'), { preserveScroll: true, onSuccess: () => leave.reset() });
-            }}>
-                <h2 className="font-semibold">Request time off</h2>
-                <FormField label="From" error={leave.errors.starts_on}><Input type="date" required value={leave.data.starts_on} onChange={(event) => leave.setData('starts_on', event.target.value)} /></FormField>
-                <FormField label="Through" error={leave.errors.ends_on}><Input type="date" required value={leave.data.ends_on} onChange={(event) => leave.setData('ends_on', event.target.value)} /></FormField>
-                <FormField label="Type" error={leave.errors.type}><Select value={leave.data.type} onChange={(event) => leave.setData('type', event.target.value)}>
-                    {['vacation', 'sick', 'personal', 'other'].map((type) => <option key={type}>{type}</option>)}
-                </Select></FormField>
-                <FormField label="Reason" error={leave.errors.reason}><Textarea rows={2} value={leave.data.reason} onChange={(event) => leave.setData('reason', event.target.value)} /></FormField>
-                <Button type="submit" variant="brand" loading={leave.processing}>Submit request</Button>
-            </form>
         </div>
         <section className="mt-6 space-y-4">
-            <h2 className="font-semibold">Schedule</h2>
+            <h2 className="font-semibold">Upcoming shifts and time off</h2>
             {canManage && <form className="flex flex-wrap items-end gap-3 rounded-lg border bg-white p-4" onSubmit={(event) => {
                 event.preventDefault();
                 copy.post(route('tenant.admin.workforce.shifts.copy-week'), { preserveScroll: true });
@@ -119,6 +114,23 @@ export default function Index({ shifts, timeOff, users, onlyAssignOnShift }) {
                 </div>
             </div>
         </section>
+        </>}
+        {tab === 'time-off' && <>
+        <div className="max-w-xl">
+            <form className="space-y-3 rounded-lg border bg-white p-4" onSubmit={(event) => {
+                event.preventDefault();
+                leave.post(route('tenant.admin.workforce.time-off.store'), { preserveScroll: true, onSuccess: () => leave.reset() });
+            }}>
+                <h2 className="font-semibold">Request time off</h2>
+                <FormField label="From" error={leave.errors.starts_on}><Input type="date" required value={leave.data.starts_on} onChange={(event) => leave.setData('starts_on', event.target.value)} /></FormField>
+                <FormField label="Through" error={leave.errors.ends_on}><Input type="date" required value={leave.data.ends_on} onChange={(event) => leave.setData('ends_on', event.target.value)} /></FormField>
+                <FormField label="Type" error={leave.errors.type}><Select value={leave.data.type} onChange={(event) => leave.setData('type', event.target.value)}>
+                    {['vacation', 'sick', 'personal', 'other'].map((type) => <option key={type}>{type}</option>)}
+                </Select></FormField>
+                <FormField label="Reason" error={leave.errors.reason}><Textarea rows={2} value={leave.data.reason} onChange={(event) => leave.setData('reason', event.target.value)} /></FormField>
+                <Button type="submit" variant="brand" loading={leave.processing}>Submit request</Button>
+            </form>
+        </div>
         <section className="mt-6 space-y-3">
             <h2 className="font-semibold">Time-off requests</h2>
             {timeOff.map((record) => <article className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-white p-3" key={record.public_uuid}>
@@ -126,6 +138,8 @@ export default function Index({ shifts, timeOff, users, onlyAssignOnShift }) {
                 <Badge>{record.status}</Badge>
                 {canManage && record.status === 'pending' && <LeaveReview record={record} />}
             </article>)}
+            {!timeOff.length && <p className="text-sm text-slate-600">No time-off requests yet.</p>}
         </section>
-    </AuthenticatedLayout>;
+        </>}
+    </WorkforceShell>;
 }

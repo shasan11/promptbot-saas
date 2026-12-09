@@ -6,6 +6,7 @@ use App\Models\Inbox\Conversation;
 use App\Models\PortalNotification;
 use App\Models\WebsiteSetting;
 use App\Services\Platform\PlatformSettingsService;
+use App\Services\SaaS\TenantFeatureService;
 use App\Services\Tenant\TenantSettingsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -115,6 +116,7 @@ class HandleInertiaRequests extends Middleware
                 'faviconUrl' => $settings->get('branding.favicon'),
                 'primaryColor' => $settings->get('branding.primary_color', '#059669'),
                 'secondaryColor' => $settings->get('branding.secondary_color', '#0F172A'),
+                'aiEnabled' => $user && $user->can('ai.view') && app(TenantFeatureService::class)->enabled('ai_platform'),
                 'notifications' => $user ? [
                     'unreadCount' => DB::table('notifications')
                         ->where('notifiable_type', $user::class)

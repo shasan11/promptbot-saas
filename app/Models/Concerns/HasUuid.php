@@ -6,9 +6,17 @@ use Illuminate\Support\Str;
 
 trait HasUuid
 {
-    public $incrementing = false;
-
-    protected $keyType = 'string';
+    /**
+     * The key is a UUID string, not an auto-incrementing integer. Set here
+     * rather than by redeclaring Model's $incrementing and $keyType: a trait
+     * property whose default differs from the parent's is a fatal
+     * "incompatible definition" error on PHP 8.4.
+     */
+    public function initializeHasUuid(): void
+    {
+        $this->incrementing = false;
+        $this->keyType = 'string';
+    }
 
     protected static function bootHasUuid(): void
     {

@@ -2,9 +2,9 @@ import Badge from '@/Components/UI/Badge';
 import Button from '@/Components/UI/Button';
 import { FieldControl, ImageField } from '@/Components/UI/SettingsFields';
 import AdministrationShell from '@/Components/Tenant/Administration/AdministrationShell';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, useForm } from '@inertiajs/react';
 
-export default function Edit({ group, groups, title, description, fields, canUpdate }) {
+export default function Edit({ group, title, description, fields, canUpdate }) {
     const imageFields = fields.filter((f) => f.type === 'image');
     const initial = Object.fromEntries([
         ...fields.filter((f) => f.type !== 'image').map((f) => [f.key, f.value ?? '']),
@@ -26,41 +26,18 @@ export default function Edit({ group, groups, title, description, fields, canUpd
 
     return (
         <AdministrationShell
-            title="Workspace settings"
-            description="How this workspace introduces itself: identity, branding and localisation."
-            toolbar={(
-                <div className="sidebar-scroll -mx-1 overflow-x-auto px-1">
-                    <div className="inline-flex gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
-                        {groups.map((item) => (
-                            <Link
-                                key={item.key}
-                                href={route('tenant.admin.administration.workspace.edit', item.key)}
-                                aria-current={item.key === group ? 'page' : undefined}
-                                className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-semibold transition ${
-                                    item.key === group
-                                        ? 'bg-white text-slate-900 shadow-soft'
-                                        : 'text-slate-500 hover:text-slate-800'
-                                }`}
-                            >
-                                {item.title}
-                            </Link>
-                        ))}
-                    </div>
-                </div>
+            title={title}
+            description={description}
+            actions={(recentlySuccessful || !canUpdate) && (
+                <>
+                    {recentlySuccessful && <Badge tone="brand">Saved</Badge>}
+                    {!canUpdate && <Badge tone="neutral">Read only</Badge>}
+                </>
             )}
         >
             <Head title={`Workspace · ${title}`} />
 
             <form onSubmit={submit}>
-                <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
-                    <div>
-                        <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
-                        <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-500">{description}</p>
-                    </div>
-                    {recentlySuccessful && <Badge tone="brand">Saved</Badge>}
-                    {!canUpdate && <Badge tone="neutral">Read only</Badge>}
-                </div>
-
                 <div className="grid gap-5 md:grid-cols-2">
                     {fields.map((field) => (
                         <label key={field.key} className={field.type === 'textarea' || field.type === 'image' ? 'block md:col-span-2' : 'block'}>
