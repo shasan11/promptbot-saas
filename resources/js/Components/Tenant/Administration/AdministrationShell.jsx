@@ -1,27 +1,6 @@
-import VerticalWorkspaceShell from '@/Components/Tenant/VerticalWorkspaceShell';
-import { Building2, CalendarDays, Clock3, Layers, Settings, Shield, UserPlus, Users } from 'lucide-react';
+import SettingsShell from '@/Components/Tenant/Settings/SettingsShell';
 
-const sections = [
-    { label: 'People & access', items: [
-        { label: 'Users', route: 'tenant.admin.administration.users.index', pattern: 'tenant.admin.administration.users.*', icon: Users, permission: 'users.view' },
-        { label: 'Invitations', route: 'tenant.admin.administration.invitations.index', pattern: 'tenant.admin.administration.invitations.*', icon: UserPlus, permission: 'invitations.view' },
-        { label: 'Teams', route: 'tenant.admin.administration.teams.index', pattern: 'tenant.admin.administration.teams.*', icon: Layers, permission: 'teams.view' },
-        { label: 'Departments', route: 'tenant.admin.administration.departments.index', pattern: 'tenant.admin.administration.departments.*', icon: Building2, permission: 'departments.view' },
-        { label: 'Roles', route: 'tenant.admin.administration.roles.index', pattern: 'tenant.admin.administration.roles.*', icon: Shield, permission: 'roles.view' },
-    ] },
-    { label: 'Workspace settings', items: [
-        { label: 'Workspace', route: 'tenant.admin.administration.workspace.edit', routeParams: ['general'], pattern: 'tenant.admin.administration.workspace.*', icon: Settings, permission: 'workspace.view' },
-        { label: 'Business hours', route: 'tenant.admin.administration.business-hours.index', pattern: 'tenant.admin.administration.business-hours.*', icon: Clock3, permission: 'workspace.view' },
-        { label: 'Holidays', route: 'tenant.admin.administration.holidays.index', pattern: 'tenant.admin.administration.holidays.*', icon: CalendarDays, permission: 'workspace.view' },
-    ] },
-];
-
+/** People and workspace settings live in the shared Settings shell. */
 export default function AdministrationShell(props) {
-    return (
-        <VerticalWorkspaceShell
-            workspace="Configuration"
-            sections={sections}
-            {...props}
-        />
-    );
+    return <SettingsShell {...props} />;
 }

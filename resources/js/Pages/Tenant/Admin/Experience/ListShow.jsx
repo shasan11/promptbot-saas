@@ -1,5 +1,5 @@
 import ContactMembershipTable from '@/Components/Tenant/Customers/ContactMembershipTable';
-import EngagementShell from '@/Components/Tenant/Engagement/EngagementShell';
+import HelpCenterShell from '@/Components/Tenant/HelpCenter/HelpCenterShell';
 import Button from '@/Components/UI/Button';
 import FormField from '@/Components/UI/FormField';
 import Input from '@/Components/UI/Input';
@@ -13,7 +13,7 @@ export default function ListShow({ list, contacts, segments }) {
     const segmentForm = useForm({ segment: '' });
 
     return (
-        <EngagementShell title={list.name} heading={list.name} description={list.description}>
+        <HelpCenterShell title={list.name} heading={list.name} description={list.description}>
             <Head title={list.name} />
             <Link className="mb-4 inline-block text-sm font-semibold text-brand-700" href={route('tenant.admin.experience.index', { tab: 'lists' })}>Back to lists</Link>
             <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
@@ -51,6 +51,6 @@ export default function ListShow({ list, contacts, segments }) {
                     </form>}
                 </aside>}
             </div>
-        </EngagementShell>
+        </HelpCenterShell>
     );
 }

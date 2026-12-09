@@ -1,10 +1,10 @@
-import EngagementShell from '@/Components/Tenant/Engagement/EngagementShell';
+import HelpCenterShell from '@/Components/Tenant/HelpCenter/HelpCenterShell';
 import Pagination from '@/Components/UI/Pagination';
 import { Head, Link } from '@inertiajs/react';
 
 export default function FormSubmissions({ form, labels, submissions }) {
     return (
-        <EngagementShell title="Form submissions" heading={form.name}>
+        <HelpCenterShell title="Form submissions" heading={form.name}>
             <Head title={`${form.name} submissions`} />
             <Link className="mb-4 inline-block text-sm font-semibold text-brand-700" href={route('tenant.admin.experience.index')}>Back to forms</Link>
             <section className="space-y-3">
@@ -36,6 +36,6 @@ export default function FormSubmissions({ form, labels, submissions }) {
                 ))}
                 <Pagination links={submissions.links} />
             </section>
-        </EngagementShell>
+        </HelpCenterShell>
     );
 }

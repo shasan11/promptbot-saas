@@ -4,7 +4,7 @@ import Button from '@/Components/UI/Button';
 import EmptyState from '@/Components/UI/EmptyState';
 import SearchInput from '@/Components/UI/SearchInput';
 import Select from '@/Components/UI/Select';
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import TicketsShell from '@/Components/Tenant/Tickets/TicketsShell';
 
 import {
     Head,
@@ -179,9 +179,8 @@ export default function Index({
 
 
     return (
-        <AuthenticatedLayout
-            title="Tickets"
-            heading="Tickets"
+        <TicketsShell
+            title={views.find((view) => view.key === activeView)?.label || 'All tickets'}
             description="Track structured support work through resolution."
             actions={permissions.includes('tickets.create') && (
                 <Button href={route('tenant.admin.tickets.create')} variant="brand" icon={Plus}>
@@ -205,189 +204,10 @@ export default function Index({
                     className="
                         grid
                         min-h-[calc(100dvh-11rem)]
-                        lg:grid-cols-[190px_minmax(0,1fr)]
                     "
                 >
 
-                    {/* =========================
-                        TICKET VIEWS
-                    ========================== */}
 
-                    <aside
-                        className="
-                            border-b border-slate-200
-                            bg-slate-50/70
-                            lg:border-b-0
-                            lg:border-r
-                        "
-                    >
-
-                        {/* Desktop sidebar heading */}
-                        <div className="hidden px-4 pb-2 pt-5 lg:block">
-                            <div className="flex items-center gap-2">
-
-                                <div
-                                    className="
-                                        flex h-8 w-8
-                                        items-center justify-center
-                                        rounded-lg
-                                        bg-brand-500/10
-                                        text-brand-600
-                                        dark:text-brand-400
-                                    "
-                                >
-                                    <TicketCheck className="h-4 w-4" />
-                                </div>
-
-
-                                <div>
-                                    <p className="text-sm font-bold text-navy-900">
-                                        Ticket views
-                                    </p>
-
-                                    <p className="text-[11px] text-slate-400">
-                                        Manage support work
-                                    </p>
-                                </div>
-
-                            </div>
-                        </div>
-
-
-                        {/* Mobile view tabs */}
-                        <div
-                            className="
-                                sidebar-scroll
-                                flex gap-1
-                                overflow-x-auto
-                                px-3 py-3
-                                lg:hidden
-                            "
-                        >
-                            {views.map((view) => {
-                                const Icon = view.icon;
-
-                                const active =
-                                    view.key === activeView;
-
-                                return (
-                                    <button
-                                        key={view.key}
-                                        type="button"
-                                        onClick={() =>
-                                            apply({
-                                                view:
-                                                    view.key,
-                                            })
-                                        }
-                                        className={`
-                                            flex shrink-0
-                                            items-center gap-1.5
-                                            rounded-lg
-                                            px-3 py-2
-                                            text-xs
-                                            font-semibold
-                                            transition-all
-                                            ${
-                                                active
-                                                    ? `
-                                                        bg-white
-                                                        text-brand-700
-                                                        shadow-sm
-                                                        ring-1
-                                                        ring-slate-200
-                                                    `
-                                                    : `
-                                                        text-slate-500
-                                                        hover:bg-white
-                                                        hover:text-slate-800
-                                                    `
-                                            }
-                                        `}
-                                    >
-                                        <Icon className="h-3.5 w-3.5" />
-
-                                        {view.label}
-                                    </button>
-                                );
-                            })}
-                        </div>
-
-
-                        {/* Desktop views */}
-                        <nav
-                            className="
-                                hidden space-y-1
-                                px-2.5 py-3
-                                lg:block
-                            "
-                            aria-label="Ticket views"
-                        >
-                            {views.map((view) => {
-                                const Icon = view.icon;
-
-                                const active =
-                                    activeView === view.key;
-
-                                return (
-                                    <button
-                                        key={view.key}
-                                        type="button"
-                                        onClick={() =>
-                                            apply({
-                                                view:
-                                                    view.key,
-                                            })
-                                        }
-                                        className={`
-                                            group
-                                            flex w-full
-                                            items-center gap-2.5
-                                            rounded-lg
-                                            px-2.5 py-2
-                                            text-left
-                                            text-[13px]
-                                            font-medium
-                                            transition-all
-                                            ${
-                                                active
-                                                    ? `
-                                                        bg-white
-                                                        text-brand-700
-                                                        shadow-sm
-                                                        ring-1
-                                                        ring-slate-200/70
-                                                    `
-                                                    : `
-                                                        text-slate-600
-                                                        hover:bg-white
-                                                        hover:text-slate-900
-                                                    `
-                                            }
-                                        `}
-                                    >
-                                        <Icon
-                                            className={`
-                                                h-4 w-4
-                                                shrink-0
-                                                ${
-                                                    active
-                                                        ? 'text-brand-600'
-                                                        : 'text-slate-400 group-hover:text-slate-600'
-                                                }
-                                            `}
-                                            strokeWidth={1.8}
-                                        />
-
-                                        <span className="min-w-0 truncate">
-                                            {view.label}
-                                        </span>
-                                    </button>
-                                );
-                            })}
-                        </nav>
-
-                    </aside>
 
 
                     {/* =========================
@@ -907,6 +727,6 @@ export default function Index({
                 </div>
             </div>
 
-        </AuthenticatedLayout>
+        </TicketsShell>
     );
 }

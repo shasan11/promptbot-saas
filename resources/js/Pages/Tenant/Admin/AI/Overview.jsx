@@ -1,4 +1,6 @@
 import AIShell from '@/Components/AI/AIShell';
+import WorkspaceDirectory from '@/Components/Tenant/WorkspaceDirectory';
+import { AI_SECTIONS } from '@/Components/AI/aiNavigation';
 import StatCard from '@/Components/UI/StatCard';
 import Badge from '@/Components/UI/Badge';
 import { SectionCard } from '@/Components/UI/Card';
@@ -24,6 +26,7 @@ export default function Overview({ metrics, recentRuns }) {
                 {recentRuns.length ? <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="text-xs uppercase text-slate-400"><tr><th className="pb-3">Agent</th><th className="pb-3">Trigger</th><th className="pb-3">Status</th><th className="pb-3 text-right">Duration</th></tr></thead><tbody className="divide-y divide-slate-100">{recentRuns.map((run) => <tr key={run.public_uuid}><td className="py-3 font-medium text-slate-800">{run.agent || 'System'}</td><td className="py-3 text-slate-500">{run.trigger}</td><td className="py-3"><Badge tone={run.status === 'completed' ? 'success' : run.status === 'failed' ? 'danger' : 'neutral'}>{run.status}</Badge></td><td className="py-3 text-right text-slate-500">{run.duration_ms ? `${run.duration_ms} ms` : '—'}</td></tr>)}</tbody></table></div>
                     : <EmptyState icon={PlayCircle} title="No AI runs yet" description="Runs will appear after a configured agent or copilot action is executed." />}
             </SectionCard>
+            <WorkspaceDirectory sections={AI_SECTIONS} heading="Everything in AI replies" className="mt-8" />
         </AIShell>
     );
 }

@@ -1,6 +1,8 @@
 import HealthSummary from '@/Components/Knowledge/HealthSummary';
 import AddKnowledgeDialog from '@/Components/Knowledge/AddKnowledgeDialog';
 import KnowledgeShell from '@/Components/Knowledge/KnowledgeShell';
+import WorkspaceDirectory from '@/Components/Tenant/WorkspaceDirectory';
+import { KNOWLEDGE_SECTIONS } from '@/Components/Knowledge/knowledgeNavigation';
 import KnowledgeStatusBadge from '@/Components/Knowledge/KnowledgeStatusBadge';
 import StatCard from '@/Components/UI/StatCard';
 import { SectionCard } from '@/Components/UI/Card';
@@ -210,6 +212,7 @@ export default function KnowledgeOverview({ stats, activity, gaps, bases, can })
             </details>
 
             <AddKnowledgeDialog open={addOpen} onClose={() => setAddOpen(false)} />
+            <WorkspaceDirectory sections={KNOWLEDGE_SECTIONS} heading="Everything in Knowledge" className="mt-8" />
         </KnowledgeShell>
     );
 }

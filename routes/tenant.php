@@ -48,6 +48,7 @@ use App\Http\Controllers\Tenant\Admin\Customer\CustomFieldController;
 use App\Http\Controllers\Tenant\Admin\Customer\TagController;
 use App\Http\Controllers\Tenant\Admin\DashboardController as TenantAdminDashboardController;
 use App\Http\Controllers\Tenant\Admin\WorkspaceEntryController;
+use App\Http\Controllers\Tenant\Admin\SettingsController;
 use App\Http\Controllers\Tenant\Admin\Experience\ExperienceController;
 use App\Http\Controllers\Tenant\Admin\Experience\ContactListController;
 use App\Http\Controllers\Tenant\Admin\Experience\SegmentController;
@@ -197,6 +198,7 @@ Route::middleware([
         Route::get('/engagement', [WorkspaceEntryController::class, 'engagement'])->name('engagement.entry');
         Route::get('/operations-workspace', [WorkspaceEntryController::class, 'operations'])->name('operations.entry');
         Route::get('/platform', [WorkspaceEntryController::class, 'platform'])->name('platform.entry');
+        Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
 
         Route::prefix('customers')->name('customers.')->group(function (): void {
             Route::get('/', CustomerOverviewController::class)->name('index');
@@ -373,7 +375,6 @@ Route::middleware([
         // Legacy routes kept for any external bookmarks/links; both areas now
         // live under Administration, consolidated rather than duplicated.
         Route::redirect('/users', '/administration/users')->name('users.index');
-        Route::redirect('/settings', '/administration/workspace/general')->name('settings.edit');
 
         Route::prefix('administration')->name('administration.')->group(function (): void {
             // The overview page is gone; Configuration opens on Users.

@@ -1,4 +1,4 @@
-import EngagementShell from '@/Components/Tenant/Engagement/EngagementShell';
+import HelpCenterShell from '@/Components/Tenant/HelpCenter/HelpCenterShell';
 import Button from '@/Components/UI/Button';
 import FormField from '@/Components/UI/FormField';
 import Input from '@/Components/UI/Input';
@@ -44,7 +44,7 @@ export default function FormEdit({ form, fields, teams, mappings, types }) {
     }
 
     return (
-        <EngagementShell title="Edit support form" heading={form.name}>
+        <HelpCenterShell title="Edit support form" heading={form.name}>
             <Head title="Edit support form" />
             <Link className="mb-4 inline-block text-sm font-semibold text-brand-700" href={route('tenant.admin.experience.index')}>Back to forms</Link>
             <form onSubmit={save} className="space-y-5">
@@ -111,6 +111,6 @@ export default function FormEdit({ form, fields, teams, mappings, types }) {
                 </section>
                 <Button type="submit" variant="brand" loading={state.processing}>Save form</Button>
             </form>
-        </EngagementShell>
+        </HelpCenterShell>
     );
 }

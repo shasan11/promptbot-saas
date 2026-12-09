@@ -8,24 +8,17 @@ import { Menu as HeadlessMenu, Transition } from '@headlessui/react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     BarChart3,
-    AppWindow,
     Bell,
-    Bot,
-    Cable,
     CalendarClock,
     CheckSquare,
-    ChevronDown,
     CircleUserRound,
-    Code2,
-    Database,
-    FlaskConical,
-    Gauge,
-    Globe2,
     Inbox,
     LayoutDashboard,
     Library,
+    LifeBuoy,
     LogOut,
     Menu,
+    MessagesSquare,
     Search,
     Settings,
     Sparkles,
@@ -38,6 +31,7 @@ import {
 import { Fragment, useEffect, useState } from 'react';
 import { start as startDesktopNotifications } from '@/Lib/desktopNotifications';
 import useDarkTheme from '@/Lib/useDarkTheme';
+import { SETTINGS_PATTERNS, visibleSettingsSections } from '@/Components/Tenant/Settings/settingsNavigation';
 
 
 const DEFAULT_TENANT_PRIMARY = '#059669';
@@ -71,128 +65,67 @@ function tenantBrandVariables(primaryColor, secondaryColor) {
 }
 
 
-const primaryNavigation = [
+/*
+ * The sidebar picks a section; the section's own tabs or rail pick the page
+ * inside it. So every entry here is one destination with one URL — no
+ * submenus, and nothing that points into another page's tabs. Groups are
+ * named so a first-time user can tell daily work from setup at a glance.
+ * Settings is not in this list: it is pinned at the foot of the sidebar and
+ * built from the shared Settings map.
+ */
+const navigationGroups = [
     {
-        label: 'Dashboard',
-        routeName: 'tenant.admin.dashboard',
-        active: 'tenant.admin.dashboard',
-        icon: LayoutDashboard,
-    },
-    {
-        label: 'Inbox',
-        routeName: 'tenant.admin.inbox.index',
-        active: 'tenant.admin.inbox.*',
-        icon: Inbox,
-        permission: 'inbox.view',
-        badgeKey: 'inbox',
-    },
-    {
-        label: 'Tickets',
-        routeName: 'tenant.admin.tickets.index',
-        active: 'tenant.admin.tickets.*',
-        icon: TicketCheck,
-        permission: 'tickets.view',
-    },
-    {
-        label: 'Tasks',
-        routeName: 'tenant.admin.tasks.index',
-        active: 'tenant.admin.tasks.*',
-        icon: CheckSquare,
-        permission: 'tasks.view',
-    },
-    {
-        label: 'Customers',
-        routeName: 'tenant.admin.customers.index',
-        active: 'tenant.admin.customers.*',
-        icon: UsersRound,
-        permissions: ['customers.view', 'companies.view', 'customers.import', 'tags.manage', 'custom_fields.manage'],
-    },
-    {
-        label: 'Customer Channels',
-        destinations: [
-            { permission: 'channels.view', routeName: 'tenant.admin.channels.index' },
-            { permission: 'experience.view', routeName: 'tenant.admin.experience.index' },
+        label: null,
+        items: [
+            { label: 'Home', routeName: 'tenant.admin.dashboard', active: 'tenant.admin.dashboard', icon: LayoutDashboard },
         ],
-        active: ['tenant.admin.channels.*', 'tenant.admin.experience.*'],
-        icon: Globe2,
-        permissions: ['channels.view', 'experience.view'],
     },
     {
-        label: 'Knowledge',
-        active: 'tenant.admin.knowledge.*',
-        icon: Library,
-        permissions: ['knowledge.view', 'knowledge.sources.view', 'knowledge.retrieval.test', 'knowledge.analytics.view', 'knowledge.settings.manage'],
-        children: [
-            { label: 'Overview', routeName: 'tenant.admin.knowledge.index', active: 'tenant.admin.knowledge.index', icon: LayoutDashboard, permission: 'knowledge.view' },
-            { label: 'Knowledge bases', routeName: 'tenant.admin.knowledge.bases.index', active: ['tenant.admin.knowledge.bases.*', 'tenant.admin.knowledge.collections.*'], icon: Library, permission: 'knowledge.view' },
+        label: 'Support',
+        items: [
+            { label: 'Inbox', routeName: 'tenant.admin.inbox.index', active: 'tenant.admin.inbox.*', icon: Inbox, permission: 'inbox.view', badgeKey: 'inbox' },
+            { label: 'Tickets', routeName: 'tenant.admin.tickets.index', active: 'tenant.admin.tickets.*', icon: TicketCheck, permission: 'tickets.view' },
+            { label: 'Tasks', routeName: 'tenant.admin.tasks.index', active: 'tenant.admin.tasks.*', icon: CheckSquare, permission: 'tasks.view' },
+            { label: 'Customers', routeName: 'tenant.admin.customers.index', active: 'tenant.admin.customers.*', icon: UsersRound, permissions: ['customers.view', 'companies.view', 'customers.import', 'tags.manage', 'custom_fields.manage'] },
+        ],
+    },
+    {
+        label: 'AI & automation',
+        items: [
+            { label: 'AI replies', feature: 'aiEnabled', routeName: 'tenant.admin.ai.index', active: 'tenant.admin.ai.*', icon: Sparkles, permission: 'ai.view' },
             {
-                label: 'Content', routeName: 'tenant.admin.knowledge.sources.index', icon: Database, permission: 'knowledge.sources.view',
-                active: [
-                    'tenant.admin.knowledge.sources.*', 'tenant.admin.knowledge.documents.*', 'tenant.admin.knowledge.websites.*',
-                    'tenant.admin.knowledge.faqs.*', 'tenant.admin.knowledge.articles.*', 'tenant.admin.knowledge.text-sources.*',
-                ],
-            },
-            { label: 'Test knowledge', routeName: 'tenant.admin.knowledge.playground.index', active: 'tenant.admin.knowledge.playground.*', icon: FlaskConical, permission: 'knowledge.retrieval.test' },
-            {
-                label: 'Insights', icon: BarChart3, permissions: ['knowledge.analytics.view', 'knowledge.sources.view'],
+                label: 'Knowledge',
+                active: 'tenant.admin.knowledge.*',
+                icon: Library,
+                // Opens the first Knowledge tab this user may see; the tabs take it from there.
                 destinations: [
+                    { permission: 'knowledge.view', routeName: 'tenant.admin.knowledge.index' },
+                    { permission: 'knowledge.sources.view', routeName: 'tenant.admin.knowledge.sources.index' },
+                    { permission: 'knowledge.retrieval.test', routeName: 'tenant.admin.knowledge.playground.index' },
                     { permission: 'knowledge.analytics.view', routeName: 'tenant.admin.knowledge.analytics.index' },
-                    { permission: 'knowledge.sources.view', routeName: 'tenant.admin.knowledge.processing.index' },
+                    { permission: 'knowledge.settings.manage', routeName: 'tenant.admin.knowledge.settings.edit' },
                 ],
-                active: ['tenant.admin.knowledge.analytics.*', 'tenant.admin.knowledge.processing.*', 'tenant.admin.knowledge.failed.*'],
+                permissions: ['knowledge.view', 'knowledge.sources.view', 'knowledge.retrieval.test', 'knowledge.analytics.view', 'knowledge.settings.manage'],
             },
-            { label: 'Settings', routeName: 'tenant.admin.knowledge.settings.edit', active: 'tenant.admin.knowledge.settings.*', icon: Settings, permission: 'knowledge.settings.manage' },
+            { label: 'Automation', routeName: 'tenant.admin.automation.index', active: 'tenant.admin.automation.*', icon: Workflow, permission: 'automation.view' },
         ],
     },
     {
-        label: 'AI',
-        routeName: 'tenant.admin.ai.index',
-        active: 'tenant.admin.ai.*',
-        icon: Sparkles,
-        permission: 'ai.view',
+        label: 'Customer channels',
+        items: [
+            { label: 'Channels', routeName: 'tenant.admin.channels.index', active: ['tenant.admin.channels.*', 'tenant.admin.bot-profiles.*'], icon: MessagesSquare, permission: 'channels.view' },
+            { label: 'Help center & forms', routeName: 'tenant.admin.experience.index', active: 'tenant.admin.experience.*', icon: LifeBuoy, permission: 'experience.view' },
+        ],
     },
     {
-        label: 'Operations',
-        active: ['tenant.admin.operations.*', 'tenant.admin.automation.*', 'tenant.admin.reports.*', 'tenant.admin.quality.*', 'tenant.admin.workforce.*'],
-        icon: Gauge,
-        permissions: ['operations.view', 'automation.view', 'reports.view', 'quality.view', 'workforce.view'],
-        children: [
-            { label: 'Overview', routeName: 'tenant.admin.operations.index', active: 'tenant.admin.operations.*', icon: Gauge, permission: 'operations.view' },
-            { label: 'Automation', routeName: 'tenant.admin.automation.index', active: 'tenant.admin.automation.*', icon: Workflow, permission: 'automation.view' },
-            { label: 'Reports', routeName: 'tenant.admin.reports.index', active: 'tenant.admin.reports.index', icon: BarChart3, permission: 'reports.view' },
-            { label: 'Bot performance', routeName: 'tenant.admin.reports.bot-performance', active: 'tenant.admin.reports.bot-performance', icon: Bot, permission: 'reports.view' },
+        label: 'Manage',
+        items: [
+            { label: 'Reports', routeName: 'tenant.admin.reports.index', active: 'tenant.admin.reports.*', icon: BarChart3, permission: 'reports.view' },
             { label: 'Quality', routeName: 'tenant.admin.quality.index', active: 'tenant.admin.quality.*', icon: Star, permission: 'quality.view' },
             { label: 'Workforce', routeName: 'tenant.admin.workforce.index', active: 'tenant.admin.workforce.*', icon: CalendarClock, permission: 'workforce.view' },
         ],
     },
-    {
-        label: 'Platform',
-        active: ['tenant.admin.connections.*', 'tenant.admin.governance.*'],
-        icon: Cable,
-        permissions: ['connections.view', 'governance.view'],
-        children: [
-            { label: 'Connections', routeName: 'tenant.admin.connections.index', active: ['tenant.admin.connections.index', 'tenant.admin.connections.show', 'tenant.admin.connections.create', 'tenant.admin.connections.edit'], icon: Cable, permission: 'connections.view' },
-            { label: 'App catalog', routeName: 'tenant.admin.connections.apps.index', active: 'tenant.admin.connections.apps.*', icon: AppWindow, permission: 'connections.catalog.view' },
-            { label: 'Developer', routeName: 'tenant.admin.governance.index', active: 'tenant.admin.governance.*', icon: Code2, permission: 'governance.view' },
-        ],
-    },
 ];
-
-const administrationItem = {
-    label: 'Configuration',
-    destinations: [
-        { permission: 'users.view', routeName: 'tenant.admin.administration.users.index' },
-        { permission: 'invitations.view', routeName: 'tenant.admin.administration.invitations.index' },
-        { permission: 'teams.view', routeName: 'tenant.admin.administration.teams.index' },
-        { permission: 'departments.view', routeName: 'tenant.admin.administration.departments.index' },
-        { permission: 'roles.view', routeName: 'tenant.admin.administration.roles.index' },
-        { permission: 'workspace.view', routeName: 'tenant.admin.administration.workspace.edit' },
-    ],
-    active: 'tenant.admin.administration.*',
-    icon: Settings,
-    permissions: ['users.view', 'invitations.view', 'teams.view', 'departments.view', 'roles.view', 'workspace.view'],
-};
-
 
 function Brand({ tenant, onDark = false }) {
     // A workspace may upload one logo or two. The dark-ground file is used on
@@ -225,75 +158,19 @@ function Brand({ tenant, onDark = false }) {
 }
 
 
-function NavItem({ item, onNavigate, badge = 0 }) {
-    const Icon = item.icon;
-    const permissions = usePage().props.auth?.permissions || [];
-    const routeName = item.destinations?.find((destination) => permissions.includes(destination.permission))?.routeName || item.routeName;
-    const patterns = Array.isArray(item.active) ? item.active : [item.active];
-    const isActive = patterns.some((pattern) => route().current(pattern));
-    const visibleChildren = item.children?.filter((child) => child.permissions
-        ? child.permissions.some((permission) => permissions.includes(permission))
-        : !child.permission || permissions.includes(child.permission)) || [];
-    const [expanded, setExpanded] = useState(isActive);
+function canSeeNavigation(item, permissions) {
+    return item.permissions
+        ? item.permissions.some((permission) => permissions.includes(permission))
+        : !item.permission || permissions.includes(item.permission);
+}
 
-    useEffect(() => {
-        if (isActive) setExpanded(true);
-    }, [isActive]);
-
-    if (visibleChildren.length) {
-        return (
-            <div className="space-y-1">
-                <button
-                    type="button"
-                    onClick={() => setExpanded((value) => !value)}
-                    aria-expanded={expanded}
-                    className={`group relative flex h-9 w-full min-w-0 items-center gap-2.5 rounded-lg pl-2.5 pr-2 text-left text-[13px] transition-colors duration-150 ${
-                        isActive
-                            ? 'bg-brand-50 font-semibold text-brand-700'
-                            : 'font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
-                    }`}
-                >
-                    {isActive && <span className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-r-full bg-brand-600" aria-hidden="true" />}
-                    <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-brand-600' : 'text-slate-400 group-hover:text-slate-600'}`} strokeWidth={2} aria-hidden="true" />
-                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                    <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
-                </button>
-
-                {expanded && (
-                    <div className="ml-4 space-y-0.5 border-l border-slate-200 py-1 pl-2">
-                        {visibleChildren.map((child) => {
-                            const ChildIcon = child.icon;
-                            const childRoute = child.destinations?.find((destination) => permissions.includes(destination.permission))?.routeName || child.routeName;
-                            const childPatterns = Array.isArray(child.active) ? child.active : [child.active];
-                            const childActive = childPatterns.some((pattern) => route().current(pattern));
-
-                            return (
-                                <Link
-                                    key={child.label}
-                                    href={route(childRoute)}
-                                    onClick={onNavigate}
-                                    aria-current={childActive ? 'page' : undefined}
-                                    className={`flex h-8 min-w-0 items-center gap-2 rounded-md px-2 text-[12px] transition-colors ${
-                                        childActive ? 'bg-brand-50 font-semibold text-brand-700' : 'font-medium text-slate-500 hover:bg-slate-100/70 hover:text-slate-900'
-                                    }`}
-                                >
-                                    <ChildIcon className={`h-3.5 w-3.5 shrink-0 ${childActive ? 'text-brand-600' : 'text-slate-400'}`} strokeWidth={2} aria-hidden="true" />
-                                    <span className="truncate">{child.label}</span>
-                                </Link>
-                            );
-                        })}
-                    </div>
-                )}
-            </div>
-        );
-    }
-
+function NavItem({ label, href, icon: Icon, isActive, onNavigate, badge = 0 }) {
     return (
         <Link
-            href={route(routeName)}
+            href={href}
             onClick={onNavigate}
             aria-current={isActive ? 'page' : undefined}
-            className={`group relative flex h-9 min-w-0 items-center gap-2.5 rounded-lg pl-2.5 pr-2 text-[13px] transition-colors duration-150 ${
+            className={`group relative flex h-11 min-w-0 items-center gap-2.5 rounded-lg pl-2.5 pr-2 text-[13px] transition-colors duration-150 lg:h-9 ${
                 isActive
                     ? 'bg-brand-50 font-semibold text-brand-700'
                     : 'font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
@@ -315,7 +192,7 @@ function NavItem({ item, onNavigate, badge = 0 }) {
             />
 
             <span className="min-w-0 flex-1 truncate">
-                {item.label}
+                {label}
             </span>
 
             {badge > 0 && (
@@ -332,15 +209,24 @@ function NavItem({ item, onNavigate, badge = 0 }) {
     );
 }
 
+function isRouteActive(active) {
+    return [active].flat().some((pattern) => route().current(pattern));
+}
 
 function Sidebar({ tenant, user, avatarUrl, onNavigate, showBrand = false, badges = {} }) {
     const { auth } = usePage().props;
-    const canSee = (item) => item.permissions
-        ? item.permissions.some((permission) => auth?.permissions?.includes(permission))
-        : !item.permission || auth?.permissions?.includes(item.permission);
-    // Configuration is just the last stop in the same list — a divider and a
-    // second heading made one nav look like two.
-    const visibleNavigation = [...primaryNavigation, administrationItem].filter(canSee);
+    const permissions = auth?.permissions || [];
+    const groups = navigationGroups
+        .map((group) => ({
+            ...group,
+            items: group.items.filter((item) => (!item.feature || tenant?.[item.feature]) && canSeeNavigation(item, permissions)),
+        }))
+        .filter((group) => group.items.length > 0);
+    const itemRoute = (item) => item.destinations?.find((destination) => permissions.includes(destination.permission))?.routeName || item.routeName;
+
+    // Settings opens the Settings page itself (its Overview tab), never a
+    // page inside it. Shown when the user can reach at least one setting.
+    const canSeeSettings = visibleSettingsSections(permissions).length > 0;
 
     return (
         <div className="flex h-full flex-col bg-white">
@@ -350,20 +236,48 @@ function Sidebar({ tenant, user, avatarUrl, onNavigate, showBrand = false, badge
                 </div>
             )}
 
-            <div className="sidebar-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-2.5 py-3">
-                
+            <nav className="sidebar-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-2.5 py-3" aria-label="Main navigation">
+                <div className="space-y-4">
+                    {groups.map((group, index) => {
+                        const headingId = group.label ? `nav-group-${index}` : undefined;
 
-                <nav className="space-y-1" aria-label="Tenant navigation">
-                    {visibleNavigation.map((item) => (
-                        <NavItem
-                            key={item.label}
-                            item={item}
-                            onNavigate={onNavigate}
-                            badge={item.badgeKey ? badges[item.badgeKey] || 0 : 0}
-                        />
-                    ))}
-                </nav>
-            </div>
+                        return (
+                            <div key={group.label || index} role="group" aria-labelledby={headingId}>
+                                {group.label && (
+                                    <p id={headingId} className="mb-1 px-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                                        {group.label}
+                                    </p>
+                                )}
+                                <div className="space-y-0.5">
+                                    {group.items.map((item) => (
+                                        <NavItem
+                                            key={item.label}
+                                            label={item.label}
+                                            href={route(itemRoute(item))}
+                                            icon={item.icon}
+                                            isActive={isRouteActive(item.active)}
+                                            onNavigate={onNavigate}
+                                            badge={item.badgeKey ? badges[item.badgeKey] || 0 : 0}
+                                        />
+                                    ))}
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            </nav>
+
+            {canSeeSettings && (
+                <div className="shrink-0 border-t border-slate-100 px-2.5 py-2">
+                    <NavItem
+                        label="Settings"
+                        href={route('tenant.admin.settings.index')}
+                        icon={Settings}
+                        isActive={isRouteActive(SETTINGS_PATTERNS)}
+                        onNavigate={onNavigate}
+                    />
+                </div>
+            )}
 
             <div className="shrink-0 border-t border-slate-100 p-2.5">
                 <Link
