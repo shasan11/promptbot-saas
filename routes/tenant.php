@@ -47,6 +47,7 @@ use App\Http\Controllers\Tenant\Admin\Customer\CustomerImportController;
 use App\Http\Controllers\Tenant\Admin\Customer\CustomFieldController;
 use App\Http\Controllers\Tenant\Admin\Customer\TagController;
 use App\Http\Controllers\Tenant\Admin\DashboardController as TenantAdminDashboardController;
+use App\Http\Controllers\Tenant\Admin\Inbox\InboxSetupController;
 use App\Http\Controllers\Tenant\Admin\WorkspaceEntryController;
 use App\Http\Controllers\Tenant\Admin\SettingsController;
 use App\Http\Controllers\Tenant\Admin\Experience\ExperienceController;
@@ -182,6 +183,9 @@ Route::middleware([
 
     Route::middleware('auth:tenant')->name('tenant.admin.')->group(function (): void {
         Route::get('/dashboard', TenantAdminDashboardController::class)->name('dashboard');
+        Route::post('/dashboard/inbox-setup/web-chat', [ChannelController::class, 'storeForInboxSetup'])->middleware('throttle:10,1')->name('inbox-setup.web-chat');
+        Route::get('/dashboard/inbox-setup/{channel}/preview', [InboxSetupController::class, 'preview'])->name('inbox-setup.preview');
+        Route::post('/dashboard/inbox-setup/{channel}', [InboxSetupController::class, 'confirm'])->middleware('throttle:20,1')->name('inbox-setup.confirm');
         Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
         Route::post('/profile', [ProfileController::class, 'update'])->name('profile.update');
         Route::put('/profile/password', [ProfileController::class, 'password'])->name('profile.password');
