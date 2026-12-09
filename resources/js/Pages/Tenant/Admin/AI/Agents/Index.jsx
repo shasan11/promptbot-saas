@@ -6,7 +6,7 @@ import Input from "@/Components/UI/Input";
 import Select from "@/Components/UI/Select";
 import Switch from "@/Components/UI/Switch";
 import Textarea from "@/Components/UI/Textarea";
-import { router, useForm } from "@inertiajs/react";
+import { router, useForm, usePage } from "@inertiajs/react";
 import { Pause, Play, Plus } from "lucide-react";
 import { useState } from "react";
 import useConfirm from "@/Lib/useConfirm";
@@ -276,15 +276,18 @@ export default function Agents({
     tools,
     channels,
 }) {
+    const page = usePage();
+    const startInDraftMode = new window.URLSearchParams((page.url || "").split("?")[1] || "").get("draft_only") === "1";
+    const initialData = startInDraftMode ? { ...defaults, deployment_mode: "draft_only" } : defaults;
     const [editing, setEditing] = useState(null);
-    const form = useForm(defaults);
+    const form = useForm(initialData);
     const selectedProvider = providers.find(
         (provider) =>
             Number(provider.id) === Number(form.data.provider_config_id),
     );
     const reset = () => {
         setEditing(null);
-        form.setData(defaults);
+        form.setData(initialData);
         form.clearErrors();
     };
     const edit = (agent) => {
