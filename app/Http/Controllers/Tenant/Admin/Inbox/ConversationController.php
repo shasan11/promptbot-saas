@@ -113,7 +113,11 @@ class ConversationController extends Controller
             return back()->withErrors(['body' => $message->failure_reason ?: 'The reply was saved, but the channel could not deliver it.']);
         }
 
-        return back()->with('status', $data['message_type'] === 'note' ? 'Internal note added.' : 'Reply sent.');
+        return back()->with('status', match (true) {
+            $data['message_type'] === 'note' => 'Internal note added.',
+            $message->status === 'pending' => 'Reply queued for delivery.',
+            default => 'Reply sent.',
+        });
     }
 
     public function assign(Request $request, Conversation $conversation): RedirectResponse

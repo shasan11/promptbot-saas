@@ -20,6 +20,43 @@ class ChannelInboxTest extends TestCase
         $this->cleanUpTenants(); parent::tearDown();
     }
 
+    public function test_first_reply_setup_tracks_the_test_message_and_requires_a_sent_reply(): void
+    {
+        [$tenant, $domain] = $this->createTenantWithDomain();
+        $admin = $this->createTenantUser($tenant);
+        $home = "http://{$domain}/dashboard";
+        $setup = $home.'/inbox-setup';
+
+        $this->actingAs($admin, 'tenant')->get($home)->assertOk()
+            ->assertInertia(fn ($page) => $page->where('inboxSetup.step', 'channel'));
+        $this->post($setup.'/web-chat')->assertRedirect($home);
+        $this->post($setup.'/web-chat')->assertRedirect($home);
+
+        tenancy()->initialize($tenant);
+        $channel = Channel::query()->sole();
+        $key = $channel->webChatWidget->public_key;
+        $this->assertSame(["http://{$domain}"], $channel->webChatWidget->allowed_origins);
+        tenancy()->end();
+
+        $this->get($setup.'/'.$channel->public_uuid.'/preview')->assertOk()->assertSee('data-promptbot-preview');
+        $session = $this->postJson("http://{$domain}/widget/api/{$key}/session", [])->assertCreated()->json('token');
+        $message = $this->postJson("http://{$domain}/widget/api/{$key}/messages", [
+            'body' => 'Can you see my test message?',
+            'client_id' => 'setup-test-message',
+        ], ['Authorization' => 'Bearer '.$session])->assertCreated()->json('message.uuid');
+
+        $this->post($setup.'/'.$channel->public_uuid, ['message' => $message])->assertRedirect($home);
+        $conversation = Conversation::query()->sole();
+        $thread = "http://{$domain}/inbox/{$conversation->public_uuid}";
+        $this->get($home)->assertOk()->assertInertia(fn ($page) => $page
+            ->where('inboxSetup.step', 'reply')
+            ->where('inboxSetup.conversation', $conversation->public_uuid));
+        $this->from($thread)->post($thread.'/reply', ['body' => 'A private note', 'message_type' => 'note'])->assertRedirect($thread);
+        $this->get($home)->assertOk()->assertInertia(fn ($page) => $page->where('inboxSetup.step', 'reply'));
+        $this->from($thread)->post($thread.'/reply', ['body' => 'Yes, your test was received.', 'message_type' => 'text'])->assertRedirect($thread);
+        $this->get($home)->assertOk()->assertInertia(fn ($page) => $page->where('inboxSetup.step', 'complete'));
+    }
+
     public function test_email_and_web_chat_create_idempotent_tenant_scoped_inbox_conversations(): void
     {
         [$tenant, $domain] = $this->createTenantWithDomain();

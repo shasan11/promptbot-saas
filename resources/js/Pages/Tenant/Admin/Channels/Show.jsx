@@ -221,16 +221,16 @@ export default function Show({ channel, adapter, embedUrl, inboundWebhookUrl }) 
                 )}
 
                 {channel.web_chat_widget && (
-                    <SectionCard title="Embed web chat" description="Drop this into your site's HTML. The public key identifies the widget and exposes no private credentials.">
+                    <SectionCard title="Install website chat" description="Add your website to the allowed list, then paste the code into your site's HTML.">
                         {embedUrl ? (
                             <>
                                 <div className="flex items-start gap-2 rounded-lg bg-navy-950 p-3 font-mono text-xs text-slate-100">
                                     <code className="min-w-0 flex-1 break-all">{snippet}</code>
                                     <CopyButton value={snippet} />
                                 </div>
-                                <p className="mt-3 text-xs leading-5 text-slate-500">
-                                    Leave allowed origins empty to use this widget anywhere, or list origins to lock it to your own sites.
-                                </p>
+                                {permissions.includes('channels.update') && (
+                                    <Button href={route('tenant.admin.channels.edit', channel.public_uuid) + '#widget-allowed-origins'} className="mt-3" size="sm" variant="secondary" icon={Pencil}>Edit allowed websites</Button>
+                                )}
                             </>
                         ) : (
                             <Notice title="This widget is not publicly available">

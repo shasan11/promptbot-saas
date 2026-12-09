@@ -156,7 +156,7 @@ export default function Form({ channel, selectedType, catalog, teams, users, bus
             no_answer_message: widget.no_answer_message || '',
             handoff_on_no_answer: widget.handoff_on_no_answer ?? true,
             supported_languages: widget.supported_languages || ['en'],
-            allowed_origins: widget.allowed_origins || [],
+            allowed_origins: (widget.allowed_origins || []).join(', '),
             privacy_url: widget.privacy_url || '',
             terms_url: widget.terms_url || '',
             allow_attachments: widget.allow_attachments ?? true,
@@ -173,6 +173,13 @@ export default function Form({ channel, selectedType, catalog, teams, users, bus
     const submit = (event) => {
         event.preventDefault();
         form.clearErrors();
+        form.transform((data) => ({
+            ...data,
+            widget: {
+                ...data.widget,
+                allowed_origins: data.widget.allowed_origins.split(',').map((origin) => origin.trim()).filter(Boolean),
+            },
+        }));
         const options = {
             preserveScroll: true,
             onError: () => requestAnimationFrame(() => document.getElementById('channel-form-errors')?.scrollIntoView({ behavior: 'smooth', block: 'center' })),
@@ -308,7 +315,9 @@ export default function Form({ channel, selectedType, catalog, teams, users, bus
                         <FormField label="Widget name" required error={form.errors['widget.widget_name']}><Input value={form.data.widget.widget_name} onChange={(event) => setNested('widget', 'widget_name', event.target.value)} /></FormField>
                         <FormField label="Brand color" error={form.errors['widget.primary_color']}><Input type="color" className="h-10 p-1" value={form.data.widget.primary_color} onChange={(event) => setNested('widget', 'primary_color', event.target.value)} /></FormField>
                         <FormField label="Launcher position" error={form.errors['widget.launcher_position']}><Select value={form.data.widget.launcher_position} onChange={(event) => setNested('widget', 'launcher_position', event.target.value)}><option value="right">Right</option><option value="left">Left</option></Select></FormField>
-                        <FormField label="Allowed origins" hint="Comma-separated website URLs" error={form.errors['widget.allowed_origins'] || form.errors['widget.allowed_origins.0']}><Input value={form.data.widget.allowed_origins.join(', ')} onChange={(event) => setNested('widget', 'allowed_origins', event.target.value.split(',').map((item) => item.trim()).filter(Boolean))} /></FormField>
+                        <FormField id="widget-allowed-origins" label="Allowed websites" hint="Enter website origins such as https://example.com, separated by commas." error={form.errors['widget.allowed_origins'] || Object.entries(form.errors).find(([key]) => key.startsWith('widget.allowed_origins.'))?.[1]}>
+                            <Input id="widget-allowed-origins" value={form.data.widget.allowed_origins} onChange={(event) => setNested('widget', 'allowed_origins', event.target.value)} />
+                        </FormField>
                         <FormField label="Welcome message" error={form.errors['widget.welcome_message']} className="md:col-span-2"><Input value={form.data.widget.welcome_message} onChange={(event) => setNested('widget', 'welcome_message', event.target.value)} /></FormField>
                         <FormField label="Offline message" error={form.errors['widget.offline_message']} className="md:col-span-2"><Input value={form.data.widget.offline_message} onChange={(event) => setNested('widget', 'offline_message', event.target.value)} /></FormField>
                         <FormField label="Privacy URL" optional error={form.errors['widget.privacy_url']}><Input type="url" value={form.data.widget.privacy_url} onChange={(event) => setNested('widget', 'privacy_url', event.target.value)} /></FormField>

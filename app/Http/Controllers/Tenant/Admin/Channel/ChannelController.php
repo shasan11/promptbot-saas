@@ -13,10 +13,13 @@ use App\Models\User;
 use App\Services\Channels\ChannelManager;
 use App\Services\Channels\Support\ChannelProviderApiException;
 use App\Services\Channels\Support\TelegramClient;
+use App\Services\Inbox\InboxSetup;
 use App\Services\Tenant\TenantAuditLogService;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -48,8 +51,40 @@ class ChannelController extends Controller
     {
         $adapter = $this->manager->adapter($request->string('type')->toString());
         if (! $adapter->available()) return back()->withErrors(['type' => 'This provider adapter is not installed. The extension point is available, but the channel cannot be activated.']);
-        $channel = DB::transaction(fn () => $this->persist($request));
+        $channel = DB::transaction(fn () => $this->persist($request, $request->validated()));
         return redirect()->route('tenant.admin.channels.show', $channel)->with('status', 'Channel created.');
+    }
+
+    public function storeForInboxSetup(Request $request, InboxSetup $setup): RedirectResponse
+    {
+        abort_unless($setup->available($request->user('tenant')), 403);
+
+        try {
+            Cache::lock('inbox-setup:'.tenant('id'), 15)->block(3, function () use ($request, $setup) {
+                $channels = Channel::query()->where('type', 'web_chat')->where('status', 'active')->with('webChatWidget')->get();
+                if ($channels->contains(fn (Channel $channel) => $setup->previewable($channel, $request))) {
+                    return;
+                }
+
+                DB::transaction(fn () => $this->persist($request, [
+                    'type' => 'web_chat',
+                    'name' => 'Website chat',
+                    'status' => 'active',
+                    'auto_reply_enabled' => false,
+                    'widget' => [
+                        'widget_name' => 'Website chat',
+                        'welcome_message' => 'How can we help?',
+                        'allowed_origins' => [$request->getSchemeAndHttpHost()],
+                        'require_name' => false,
+                        'require_email' => false,
+                    ],
+                ]));
+            });
+        } catch (LockTimeoutException) {
+            return back()->withErrors(['setup' => 'Website chat is being set up. Please try again shortly.']);
+        }
+
+        return redirect()->route('tenant.admin.dashboard');
     }
 
     public function show(Channel $channel): Response
@@ -97,7 +132,7 @@ class ChannelController extends Controller
 
     public function update(ChannelRequest $request, Channel $channel): RedirectResponse
     {
-        Gate::authorize('update', $channel); DB::transaction(fn () => $this->persist($request, $channel));
+        Gate::authorize('update', $channel); DB::transaction(fn () => $this->persist($request, $request->validated(), $channel));
         return redirect()->route('tenant.admin.channels.show', $channel)->with('status', 'Channel updated.');
     }
 
@@ -116,9 +151,9 @@ class ChannelController extends Controller
         return back()->with('status', 'Inbound signing secret rotated. Copy it now; it will not be shown again.')->with('channel_secret', $secret);
     }
 
-    private function persist(ChannelRequest $request, ?Channel $channel = null): Channel
+    private function persist(Request $request, array $data, ?Channel $channel = null): Channel
     {
-        $data = $request->validated(); $channel ??= new Channel(['created_by' => $request->user('tenant')->id]);
+        $channel ??= new Channel(['created_by' => $request->user('tenant')->id]);
         $channel->fill(Arr::only($data, ['type', 'name', 'status', 'team_id', 'default_assignee_id', 'business_hours_policy_id', 'bot_profile_id', 'auto_reply_enabled', 'signature'])); $channel->save();
         if ($channel->type === 'email') {
             $email = $data['email']; $channel->emailSettings()->updateOrCreate([], array_merge(['capture_cc' => true, 'strip_quoted_replies' => true, 'imap_mailbox' => 'INBOX'], $email));

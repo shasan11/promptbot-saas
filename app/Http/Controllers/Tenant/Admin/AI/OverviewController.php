@@ -2,25 +2,36 @@
 
 namespace App\Http\Controllers\Tenant\Admin\AI;
 
+use App\Enums\AI\ProviderStatus;
+use App\Enums\Knowledge\SourceStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Tenant\Admin\Knowledge\Concerns\ResolvesKnowledgeScope;
 use App\Models\AI\Agent;
 use App\Models\AI\ApprovalRequest;
 use App\Models\AI\ProviderConfig;
 use App\Models\AI\Run;
 use App\Models\AI\Suggestion;
 use App\Models\AI\UsageLog;
+use App\Models\Knowledge\KnowledgeSource;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class OverviewController extends Controller
 {
+    use ResolvesKnowledgeScope;
+
     public function __invoke(Request $request): Response
     {
         abort_unless($request->user('tenant')->can('ai.view'), 403);
 
         $runs = Run::query()->where('created_at', '>=', now()->subDays(30));
         return Inertia::render('Tenant/Admin/AI/Overview', [
+            'setup' => [
+                'providerReady' => ProviderConfig::query()->where('enabled', true)->where('status', ProviderStatus::Healthy)->exists(),
+                'sourceReady' => $this->actor()->can('knowledge.view') && $this->scopeToAllowedBases(KnowledgeSource::query())
+                    ->whereIn('status', [SourceStatus::Ready, SourceStatus::PartiallyReady])->exists(),
+            ],
             'metrics' => [
                 'providers' => ProviderConfig::query()->count(),
                 'active_agents' => Agent::query()->where('status', 'active')->count(),

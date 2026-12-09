@@ -1,26 +1,19 @@
 import Avatar from '@/Components/UI/Avatar';
 import Badge from '@/Components/UI/Badge';
 import Button from '@/Components/UI/Button';
+import InboxSetup from '@/Components/Tenant/InboxSetup';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, usePage } from '@inertiajs/react';
 import {
     ArrowRight,
     ArrowUpRight,
-    BellRing,
-    CalendarClock,
     Cable,
     CheckCircle2,
     CheckSquare,
-    Circle,
     Inbox,
     MessageSquareText,
     Plus,
-    Settings,
-    Sparkles,
     TicketCheck,
-    UserPlus,
-    Users,
-    Zap,
 } from 'lucide-react';
 
 const statusTones = { open: 'brand', pending: 'warning', waiting_on_customer: 'info', closed: 'neutral', resolved: 'neutral' };
@@ -321,222 +314,87 @@ function PriorityTasks({ tasks = [] }) {
     );
 }
 
-export default function Dashboard({ tenant, stats = {}, activity = [], recentConversations = [], priorityTasks = [], recentUsers = [] }) {
+export default function Dashboard({ tenant, stats = {}, activity = [], recentConversations = [], priorityTasks = [], inboxSetup }) {
     const { auth } = usePage().props;
-    const permissions = auth?.permissions || [];
-    const user = auth?.user;
-    const can = (permission) => permissions.includes(permission);
+    const can = (permission) => auth?.permissions?.includes(permission);
+    const firstName = auth?.user?.name?.split(' ')[0];
+    const settingUp = inboxSetup && inboxSetup.step !== 'complete';
+    const showQueues = !settingUp || (stats.activeChannels ?? 0) > 0;
+    const canSetUpAI = tenant?.aiEnabled && can('ai.view');
 
-    const unread = stats.unreadConversations ?? 0;
-    const overdue = stats.overdueTasks ?? 0;
-    const unresolved = stats.unresolvedTickets ?? 0;
-    const needsAttention = stats.connectionsNeedingAttention ?? 0;
-
-    /* One honest sentence about the state of the workspace, instead of a slogan. */
-    const attention = [
-        unread > 0 && can('inbox.view') ? `${count(unread, 'conversation')} waiting on a reply` : null,
-        overdue > 0 && can('tasks.view') ? `${count(overdue, 'task')} past due` : null,
-        unresolved > 0 && can('tickets.view') ? `${count(unresolved, 'ticket')} still open` : null,
-        needsAttention > 0 && can('connections.view') ? `${count(needsAttention, 'connection')} needing attention` : null,
-    ].filter(Boolean);
-
-    const summary = attention.length
-        ? `${attention.slice(0, -1).join(', ')}${attention.length > 1 ? ' and ' : ''}${attention[attention.length - 1]}.`
-        : 'Nothing needs your attention right now. The queues are clear.';
-
-    const hasSettingsConfigured = (stats.settings ?? 0) > 0;
-    const checklist = [
-        { label: 'Workspace provisioned', done: true },
-        { label: 'Company settings configured', done: hasSettingsConfigured, href: can('workspace.view') ? route('tenant.admin.administration.workspace.edit', 'general') : null },
-        { label: 'Support channel connected', done: (stats.activeChannels ?? 0) > 0, href: can('channels.view') ? route('tenant.admin.channels.index') : null },
-        { label: 'Team members invited', done: (stats.users ?? 0) > 1, href: can('invitations.create') ? route('tenant.admin.administration.invitations.create') : null },
-    ];
-    const completed = checklist.filter((item) => item.done).length;
-    const setupPercent = Math.round((completed / checklist.length) * 100);
-    const setupDone = completed === checklist.length;
-
-    const quickActions = [
-        can('customers.create') && { label: 'Add contact', icon: UserPlus, href: route('tenant.admin.customers.contacts.create') },
-        can('channels.create') && { label: 'Add channel', icon: Zap, href: route('tenant.admin.channels.create') },
-        { label: 'Notifications', icon: BellRing, href: route('tenant.admin.notifications.index') },
-        can('workspace.view') && { label: 'Settings', icon: Settings, href: route('tenant.admin.administration.workspace.edit', 'general') },
+    const metrics = [
+        can('inbox.view') && {
+            label: 'Unread conversations', value: stats.unreadConversations ?? 0, icon: MessageSquareText,
+            detail: count(stats.openConversations ?? 0, 'open conversation'), href: route('tenant.admin.inbox.index'),
+        },
+        can('tickets.view') && {
+            label: 'Unresolved tickets', value: stats.unresolvedTickets ?? 0, icon: TicketCheck, tone: 'blue',
+            detail: 'View tickets', href: route('tenant.admin.tickets.index'),
+        },
+        can('tasks.view') && {
+            label: 'Overdue tasks', value: stats.overdueTasks ?? 0, icon: CheckSquare, tone: 'amber',
+            detail: count(stats.openTasks ?? 0, 'open task'), href: route('tenant.admin.tasks.index'),
+        },
     ].filter(Boolean);
 
     return (
-        <AuthenticatedLayout title="Dashboard">
-            <Head title="Dashboard" />
+        <AuthenticatedLayout title="Home">
+            <Head title="Home" />
 
-            {/* Page heading — plain and readable, so the dark top bar stays the only heavy element. */}
-            <header className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                <div className="min-w-0">
-                    <p className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-                        <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
-                        {new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}
-                    </p>
+            <div className="mx-auto max-w-6xl">
+                <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+                    <div>
+                        <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
+                            {firstName ? `${greeting()}, ${firstName}` : 'Home'}
+                        </h1>
+                        {tenant?.companyName && <p className="mt-1 text-sm text-slate-600">{tenant.companyName}</p>}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                        {can('inbox.view') && showQueues && (
+                            <Button href={route('tenant.admin.inbox.index')} icon={Inbox} variant={settingUp ? 'secondary' : 'brand'} size="lg">Open Inbox</Button>
+                        )}
+                        {!settingUp && can('tickets.create') && (
+                            <Button href={route('tenant.admin.tickets.create')} icon={Plus} variant="secondary" size="lg">New ticket</Button>
+                        )}
+                    </div>
+                </header>
 
-                    <h1 className="mt-1.5 text-xl font-bold tracking-tight text-slate-900 sm:text-[26px]">
-                        {greeting()}, {user?.name?.split(' ')[0] || 'there'}.
-                    </h1>
+                {inboxSetup && <InboxSetup setup={inboxSetup} />}
 
-                    <p className="mt-1 max-w-2xl text-sm text-slate-500">
-                        {summary} {tenant?.companyName ? `Here is how ${tenant.companyName} is doing.` : ''}
-                    </p>
-                </div>
-
-                <div className="flex shrink-0 flex-wrap gap-2">
-                    {can('inbox.view') && <Button href={route('tenant.admin.inbox.index')} variant="brand" size="sm" icon={Inbox}>Open inbox</Button>}
-                    {can('tickets.create') && <Button href={route('tenant.admin.tickets.create')} variant="secondary" size="sm" icon={Plus}>New ticket</Button>}
-                </div>
-            </header>
-
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-                {can('inbox.view') && (
-                    <MetricCard
-                        label="Open conversations"
-                        value={stats.openConversations ?? 0}
-                        detail={unread ? `${count(unread, 'thread')} with unread messages` : 'Everything has been read'}
-                        icon={MessageSquareText}
-                        href={route('tenant.admin.inbox.index')}
-                    />
+                {showQueues && metrics.length > 0 && (
+                    <div className="grid gap-3 sm:grid-cols-3">
+                        {metrics.map((metric) => <MetricCard key={metric.label} {...metric} />)}
+                    </div>
                 )}
-                {can('tickets.view') && (
-                    <MetricCard
-                        label="Unresolved tickets"
-                        value={unresolved}
-                        detail={unresolved ? 'Still moving through the queues' : 'Every ticket has been closed out'}
-                        icon={TicketCheck}
-                        tone="blue"
-                        href={route('tenant.admin.tickets.index')}
-                    />
+
+                {showQueues && (can('inbox.view') || can('tasks.view')) && (
+                    <div className="mt-5 grid items-start gap-4 lg:grid-cols-2">
+                        {can('inbox.view') && <RecentConversations conversations={recentConversations} />}
+                        {can('tasks.view') && <PriorityTasks tasks={priorityTasks} />}
+                    </div>
                 )}
-                {can('tasks.view') && (
-                    <MetricCard
-                        label="Open tasks"
-                        value={stats.openTasks ?? 0}
-                        detail={overdue ? `${count(overdue, 'task')} past the due date` : 'Nothing overdue'}
-                        icon={CheckSquare}
-                        tone="amber"
-                        href={route('tenant.admin.tasks.index')}
-                    />
+
+                {can('connections.view') && stats.connectionsNeedingAttention > 0 && (
+                    <Link href={route('tenant.admin.connections.index')} className="mt-5 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 hover:underline dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                        <Cable className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        {count(stats.connectionsNeedingAttention, 'integration needs attention', 'integrations need attention')}
+                    </Link>
                 )}
-                {can('customers.view') && (
-                    <MetricCard
-                        label="Contacts"
-                        value={stats.contacts ?? 0}
-                        detail={`Reachable on ${count(stats.activeChannels ?? 0, 'active channel')}`}
-                        icon={Users}
-                        tone="violet"
-                        href={route('tenant.admin.customers.contacts.index')}
-                    />
+
+                {!settingUp && (can('reports.view') || can('invitations.create') || canSetUpAI) && (
+                    <div className="mt-6 flex flex-wrap gap-2">
+                        {can('reports.view') && <Button href={route('tenant.admin.reports.index')} variant="ghost">View reports</Button>}
+                        {can('invitations.create') && <Button href={route('tenant.admin.administration.invitations.create')} variant="ghost">Invite a teammate</Button>}
+                        {canSetUpAI && <Button href={route('tenant.admin.ai.index')} variant="ghost">AI replies</Button>}
+                    </div>
                 )}
-                {can('connections.view') && (
-                    <MetricCard
-                        label="Active connections"
-                        value={stats.activeConnections ?? 0}
-                        detail={needsAttention ? `${count(needsAttention, 'connection')} need attention` : 'All connections healthy'}
-                        icon={Cable}
-                        tone="teal"
-                        href={route('tenant.admin.connections.index')}
-                    />
+
+                {!settingUp && can('inbox.view') && can('tickets.view') && (
+                    <details className="mt-4 rounded-lg border border-slate-200 bg-white">
+                        <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-800">Activity over the last 7 days</summary>
+                        <div className="px-3 pb-3"><ActivityChart activity={activity} /></div>
+                    </details>
                 )}
-            </div>
-
-            <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(19rem,.75fr)]">
-                <div className="space-y-4">
-                    <ActivityChart activity={activity} />
-                    {can('inbox.view') && <RecentConversations conversations={recentConversations} />}
-                </div>
-
-                <div className="space-y-4">
-                    {can('tasks.view') && <PriorityTasks tasks={priorityTasks} />}
-
-                    <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-soft">
-                        <div className="flex items-start justify-between gap-3">
-                            <div>
-                                <h2 className="text-sm font-semibold text-slate-900">Getting set up</h2>
-                                <p className="mt-0.5 text-xs text-slate-500">
-                                    {setupDone ? 'All done. Your workspace is ready.' : `${completed} of ${checklist.length} steps finished.`}
-                                </p>
-                            </div>
-
-                            <span className="text-lg font-bold text-brand-700">{setupPercent}%</span>
-                        </div>
-
-                        <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-slate-100">
-                            <div className="h-full rounded-full bg-brand-500 transition-all duration-700" style={{ width: `${setupPercent}%` }} />
-                        </div>
-
-                        <ul className="mt-4 space-y-2.5">
-                            {checklist.map((item) => (
-                                <li key={item.label}>
-                                    {item.done ? (
-                                        <span className="flex items-center gap-2 text-xs text-slate-500">
-                                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-brand-600" aria-hidden="true" />
-                                            {item.label}
-                                        </span>
-                                    ) : item.href ? (
-                                        <Link href={item.href} className="group flex items-center gap-2 text-xs font-medium text-slate-600 transition-colors hover:text-brand-700">
-                                            <Circle className="h-3.5 w-3.5 shrink-0 text-slate-300" aria-hidden="true" />
-                                            {item.label}
-                                            <ArrowRight className="h-3 w-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true" />
-                                        </Link>
-                                    ) : (
-                                        <span className="flex items-center gap-2 text-xs text-slate-500">
-                                            <Circle className="h-3.5 w-3.5 shrink-0 text-slate-300" aria-hidden="true" />
-                                            {item.label}
-                                        </span>
-                                    )}
-                                </li>
-                            ))}
-                        </ul>
-                    </section>
-
-                    <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-soft">
-                        <h2 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
-                            <Sparkles className="h-3.5 w-3.5 text-brand-600" aria-hidden="true" />
-                            Jump straight in
-                        </h2>
-
-                        <div className="mt-3 grid grid-cols-2 gap-2">
-                            {quickActions.map((action) => (
-                                <Link
-                                    key={action.label}
-                                    href={action.href}
-                                    className="rounded-md border border-slate-200 p-3 text-xs font-semibold text-slate-700 transition-colors hover:border-brand-200 hover:bg-brand-50 hover:text-brand-700"
-                                >
-                                    <action.icon className="mb-2 h-4 w-4" aria-hidden="true" />
-                                    {action.label}
-                                </Link>
-                            ))}
-                        </div>
-                    </section>
-
-                    {can('users.view') && recentUsers.length > 0 && (
-                        <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-soft">
-                            <div className="flex items-center justify-between gap-3">
-                                <h2 className="text-sm font-semibold text-slate-900">Your team</h2>
-                                <Link
-                                    href={route('tenant.admin.administration.users.index')}
-                                    className="text-xs font-semibold text-brand-700 transition-colors hover:text-brand-800"
-                                >
-                                    Manage
-                                </Link>
-                            </div>
-
-                            <div className="mt-3 flex items-center">
-                                <div className="flex -space-x-2">
-                                    {recentUsers.slice(0, 6).map((member) => (
-                                        <Avatar key={member.id} name={member.name} size="sm" className="ring-2 ring-white dark:ring-slate-900" />
-                                    ))}
-                                </div>
-
-                                <span className="ml-3 text-xs text-slate-500">
-                                    {count(stats.users ?? recentUsers.length, 'person', 'people')} in this workspace
-                                </span>
-                            </div>
-                        </section>
-                    )}
-                </div>
             </div>
         </AuthenticatedLayout>
     );

@@ -6,20 +6,17 @@ use App\Enums\Connections\ConnectionStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Channel\Channel;
 use App\Models\Connections\Connection;
-use App\Models\Customer\Contact;
 use App\Models\Inbox\Conversation;
-use App\Models\Setting;
 use App\Models\Task\Task;
-use App\Models\TenantPermission;
-use App\Models\TenantRole;
 use App\Models\Ticket\Ticket;
-use App\Models\User;
+use App\Services\Inbox\InboxSetup;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function __invoke(): Response
+    public function __invoke(Request $request, InboxSetup $setup): Response
     {
         $startDate = now()->subDays(6)->startOfDay();
         $conversationVolume = Conversation::query()
@@ -34,6 +31,7 @@ class DashboardController extends Controller
             ->pluck('aggregate', 'activity_date');
 
         return Inertia::render('Tenant/Admin/Dashboard', [
+            'inboxSetup' => fn () => $setup->state($request),
             // Deliberately not passing 'tenant' here: HandleInertiaRequests
             // already shares a richer 'tenant' prop (id, companyName, logoUrl,
             // faviconUrl, colors) on every request. A page-local prop with the
@@ -41,21 +39,12 @@ class DashboardController extends Controller
             // broke the header logo/branding specifically on the dashboard —
             // the first page a user lands on after login.
             'stats' => [
-                'users' => User::query()->count(),
-                'roles' => TenantRole::query()->count(),
-                'permissions' => TenantPermission::query()->count(),
-                'settings' => Setting::query()->count(),
                 'openConversations' => Conversation::query()->whereIn('status', ['open', 'pending', 'waiting_on_customer'])->count(),
                 'unreadConversations' => Conversation::query()->where('unread_count', '>', 0)->count(),
                 'unresolvedTickets' => Ticket::query()->whereHas('status', fn ($query) => $query->whereNotIn('category', ['resolved', 'closed']))->count(),
                 'openTasks' => Task::query()->whereNotIn('status', ['completed', 'cancelled'])->count(),
                 'overdueTasks' => Task::query()->whereNotIn('status', ['completed', 'cancelled'])->where('due_at', '<', now())->count(),
-                'contacts' => Contact::query()->count(),
                 'activeChannels' => Channel::query()->where('status', 'active')->count(),
-                // Overview.jsx was removed from the Platform section; this is what
-                // replaced it as the at-a-glance connections signal, gated the same
-                // way that page was — behind 'connections.view'.
-                'activeConnections' => Connection::query()->where('status', ConnectionStatus::Active)->count(),
                 'connectionsNeedingAttention' => Connection::query()->whereIn('status', [
                     ConnectionStatus::NeedsAttention,
                     ConnectionStatus::AuthenticationRequired,
@@ -86,11 +75,6 @@ class DashboardController extends Controller
                 ->orderBy('due_at')
                 ->limit(5)
                 ->get(['id', 'public_uuid', 'title', 'status', 'priority', 'assigned_to', 'due_at']),
-            'recentUsers' => User::query()
-                ->with('roles:id,name,label')
-                ->latest()
-                ->limit(6)
-                ->get(['id', 'name', 'email', 'created_at']),
         ]);
     }
 }

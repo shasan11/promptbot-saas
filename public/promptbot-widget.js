@@ -10,8 +10,10 @@
     if (!widgetKey) return;
 
     var origin = scriptUrl.origin;
-    var storageKey = 'promptbot_widget_' + widgetKey;
-    var token = localStorage.getItem(storageKey);
+    var preview = script.hasAttribute('data-promptbot-preview') && window.parent !== window && window.location.origin === origin;
+    var storage = preview ? sessionStorage : localStorage;
+    var storageKey = (preview ? 'promptbot_preview_' : 'promptbot_widget_') + widgetKey;
+    var token = storage.getItem(storageKey);
     var lastSeenId = 0;
     var config;
     var seenMessages = {};
@@ -754,7 +756,7 @@
                 body: JSON.stringify({ name: name || '', email: email || '', locale: navigator.language }),
             }).then(function (response) {
                 token = response.token;
-                localStorage.setItem(storageKey, token);
+                storage.setItem(storageKey, token);
             });
         }
 
@@ -820,6 +822,9 @@
                         // from future polls — belt-and-suspenders against ever
                         // rendering the same message twice.
                         seenMessages[String(response.message.id)] = true;
+                    }
+                    if (preview) {
+                        window.parent.postMessage({ type: 'promptbot:preview-message', message: response.message.uuid }, origin);
                     }
                     showTyping();
                     pollSoonThenSettle();
@@ -888,6 +893,8 @@
                 })
                 .catch(function () {});
         }, 5000);
+
+        if (preview) openPanel();
     }
 
     api('/config')

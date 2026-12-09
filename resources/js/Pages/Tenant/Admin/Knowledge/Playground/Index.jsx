@@ -2,6 +2,7 @@ import KnowledgeShell from '@/Components/Knowledge/KnowledgeShell';
 import { SectionCard } from '@/Components/UI/Card';
 import EmptyState from '@/Components/UI/EmptyState';
 import FormField from '@/Components/UI/FormField';
+import Button from '@/Components/UI/Button';
 import Markdown from '@/Components/UI/Markdown';
 import Select from '@/Components/UI/Select';
 import Switch from '@/Components/UI/Switch';
@@ -18,7 +19,10 @@ import { useState } from 'react';
  */
 export default function RetrievalPlayground({ bases, collections, modes, defaults, canDebug }) {
     const page = usePage();
-    const requestedBase = new URLSearchParams((page.url || '').split('?')[1] || '').get('knowledge_base') || '';
+    const params = new window.URLSearchParams((page.url || '').split('?')[1] || '');
+    const requestedBase = params.get('knowledge_base') || '';
+    const aiSetup = params.get('ai_setup') === '1';
+    const permissions = page.props.auth?.permissions || [];
     const [query, setQuery] = useState('');
     const [selectedBase, setSelectedBase] = useState(bases.some((base) => base.uuid === requestedBase) ? requestedBase : '');
     const [collection, setCollection] = useState('');
@@ -164,7 +168,7 @@ export default function RetrievalPlayground({ bases, collections, modes, default
                             className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-navy-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-navy-800 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             {running ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Search className="h-4 w-4" aria-hidden="true" />}
-                            {running ? 'Searching…' : 'Run retrieval'}
+                            {running ? 'Searching…' : generateAnswer ? 'Preview answer' : 'Find sources'}
                         </button>
                     </form>
                 </SectionCard>
@@ -196,6 +200,11 @@ export default function RetrievalPlayground({ bases, collections, modes, default
                                         <section className="overflow-hidden rounded-2xl border border-brand-200 bg-white shadow-soft">
                                             <div className="flex items-center gap-2 border-b border-brand-100 bg-brand-50 px-5 py-3 text-xs font-semibold text-brand-800"><Sparkles className="h-4 w-4" aria-hidden="true" /> Answer preview</div>
                                             <div className="p-5"><Markdown text={result.answer_preview.answer} className="text-sm leading-7 text-slate-700" /><p className="mt-4 text-xs font-medium text-slate-500">{result.answer_preview.note} · {result.answer_preview.confidence} confidence</p></div>
+                                            {aiSetup && permissions.includes('ai.agents.view') && permissions.includes('ai.agents.manage') && (
+                                                <div className="px-5 pb-5">
+                                                    <Button href={route('tenant.admin.ai.agents.index', { draft_only: 1 })} variant="brand">Configure drafts</Button>
+                                                </div>
+                                            )}
                                         </section>
                                     )}
                                     <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500"><FileText className="h-3.5 w-3.5" aria-hidden="true" /> Grounded in {result.results.length} source{result.results.length === 1 ? '' : 's'} · {result.timings?.total_ms ?? 0}ms</div>
